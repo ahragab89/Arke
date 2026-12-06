@@ -381,10 +381,13 @@ impl Explorer {
                 }
                 // Single-click mode: resting on the item selects it (#46).
                 this.on_row_pointer_move(ix, event, window, cx);
+                // The preview card, once the pointer has rested here long enough (Settings › Hover).
+                this.hover_pointer_moved(ix, event.position, window, cx);
             }))
-            .on_hover(cx.listener(move |this, hovered: &bool, _, _| {
+            .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
                 if !*hovered {
                     this.on_row_pointer_left(ix);
+                    this.hover_pointer_left(window, cx);
                 }
             }))
             // Released on the item before the window-wide listener exists (a quick tap).

@@ -11910,3 +11910,68 @@ filter.no_values:
   es: "No hay tipos de archivo en esta carpeta"
   pt-BR: "Nenhum tipo de arquivo nesta pasta"
   ja: "このフォルダーにファイルの種類はありません"
+
+# ─── Hover preview: the card a resting pointer shows, and the window Pin opens
+settings.hover:
+  en: "Hover preview"
+  ar: "معاينة المرور"
+settings.hover_desc:
+  en: "A small preview of the item under the pointer, without clicking it. It waits out the delay below and closes when the pointer leaves. The side preview pane shows the same content, so the card is used while that pane is off."
+  ar: "معاينة صغيرة للعنصر الذي يتوقف عليه المؤشر دون النقر عليه. تنتظر المدة أدناه وتُغلق عندما يترك المؤشر العنصر. لوحة المعاينة الجانبية تعرض المحتوى نفسه، لذا تُستخدم البطاقة عندما تكون تلك اللوحة مغلقة."
+settings.hover_delay:
+  en: "Before it shows"
+  ar: "قبل أن تظهر"
+settings.hover_delay_desc:
+  en: "How long the pointer rests on an item first."
+  ar: "كم يبقى المؤشر على العنصر قبل أن تظهر البطاقة."
+settings.hover_size:
+  en: "Card size"
+  ar: "حجم البطاقة"
+settings.hover_size_small:
+  en: "Small"
+  ar: "صغير"
+settings.hover_size_medium:
+  en: "Medium"
+  ar: "متوسط"
+settings.hover_size_large:
+  en: "Large"
+  ar: "كبير"
+settings.hover_kinds:
+  en: "What the card previews"
+  ar: "ما تعاينه البطاقة"
+settings.hover_kinds_desc:
+  en: "A kind switched off opens no card; it shows its icon and details in the list as usual."
+  ar: "النوع المُوقف لا يفتح بطاقة؛ يظهر بأيقونته وتفاصيله في القائمة كالمعتاد."
+settings.hover_kinds_images:
+  en: "Images"
+  ar: "الصور"
+settings.hover_kinds_documents:
+  en: "PDF and Office"
+  ar: "PDF وOffice"
+settings.hover_kinds_text:
+  en: "Text and code"
+  ar: "النص والكود"
+settings.hover_kinds_media:
+  en: "Video and audio"
+  ar: "الفيديو والصوت"
+settings.hover_kinds_folders:
+  en: "Folders and archives"
+  ar: "المجلدات والأرشيفات"
+settings.hover_pin:
+  en: "Pinned preview window"
+  ar: "نافذة المعاينة المثبتة"
+settings.hover_pin_desc:
+  en: "Pin on the card opens the item in a window of its own; it stays open until it is closed, and reopens where it was left."
+  ar: "زر التثبيت على البطاقة يفتح العنصر في نافذة مستقلة تبقى مفتوحة حتى تُغلق، وتُفتح في المرة التالية حيث تُركت."
+settings.group_hover:
+  en: "The card"
+  ar: "البطاقة"
+settings.group_hover_pin:
+  en: "Pinned window"
+  ar: "النافذة المثبتة"
+hover.pin:
+  en: "Pin to a window"
+  ar: "تثبيت في نافذة"
+hover.close:
+  en: "Close"
+  ar: "إغلاق"

@@ -81,6 +81,11 @@ pub(crate) enum PreviewEvent {
     Step { forward: bool },
     /// Quick Look's Close, or a click on the veil around it.
     CloseLook,
+    /// The hover card's Pin: the item it shows opens in a window of its own that stays open
+    /// (`preview/pin.rs`).
+    PinHover,
+    /// The hover card's Close.
+    CloseHover,
     /// A press on the boundary under the preview's frame, which goes no further: what a press
     /// anywhere in the preview does (it leaves the path and filter boxes, and in split view the
     /// side becomes the active one).
@@ -1202,7 +1207,9 @@ impl PreviewPane {
         clippy::too_many_lines,
         reason = "Layouts for each kind (no selection, archive, folder, other) are kept together for easy comparison"
     )]
-    fn preview_column(&self, pane: gpui::Div, cx: &mut Context<Self>) -> AnyElement {
+    /// A row of the card: the pane's column, `pub(super)` so the hover card draws the same
+    /// content at card size.
+    pub(super) fn preview_column(&self, pane: gpui::Div, cx: &mut Context<Self>) -> AnyElement {
         let Some(preview) = &self.preview else {
             return pane
                 .items_center()
@@ -1454,6 +1461,44 @@ impl Render for PreviewPane {
             frame.border_l_1().border_color(theme::line())
         });
         self.preview_column(frame, cx)
+    }
+}
+
+/// Results of the pane's own reads, and the question "is this generation mine": the Explorer hands
+/// the pane what comes back on its channel (`Explorer::preview_result`), and the pinned preview
+/// window hands it what comes back on its own channel.
+impl PreviewPane {
+    /// One of the background results the pane's reads send: handled by the read it belongs to (an
+    /// older generation's is dropped).
+    pub(crate) fn handle_app_event(&mut self, event: AppEvent, cx: &mut Context<Self>) {
+        match event {
+            AppEvent::Preview { generation, data } => self.handle_preview(generation, data, cx),
+            AppEvent::PanePdfPage(page) => self.handle_pane_pdf_page(page, cx),
+            AppEvent::PreviewText { generation, update } => {
+                self.handle_preview_text(generation, update, cx);
+            }
+            AppEvent::PreviewCreated {
+                generation,
+                created,
+            } => {
+                self.handle_preview_created(generation, created, cx);
+            }
+            AppEvent::PreviewMedia {
+                generation,
+                details,
+            } => {
+                self.handle_preview_media(generation, details, cx);
+            }
+            AppEvent::ZoomImage { generation, image } => {
+                self.handle_zoom_image(generation, image, cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether `generation` is the read this pane is showing.
+    pub(crate) fn owns(&self, generation: u64) -> bool {
+        generation == self.previewer.generation
     }
 }
 

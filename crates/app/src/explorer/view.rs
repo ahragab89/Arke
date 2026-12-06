@@ -165,6 +165,8 @@ impl Explorer {
         [
             self.render_path_overlays(window, cx),
             self.render_context_menu(cx),
+            // The hover card under Quick Look: Space on the item takes over from the card.
+            self.render_hover_card(window, cx),
             self.preview
                 .update(cx, |p, cx| p.render_quick_look(window, cx)),
             self.render_confirm(window, cx),

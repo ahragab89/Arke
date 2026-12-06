@@ -134,6 +134,7 @@ mod lenient {
         update_channel_choice,
         page,
         drag_default,
+        hover_size,
     );
 }
 
@@ -558,6 +559,84 @@ pub(crate) struct PropertiesPlace {
     /// were, as [`Settings::other`] is.
     #[serde(flatten)]
     pub(crate) other: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Hover preview: a small preview of the item under the pointer, without clicking it
+/// (`explorer/hover.rs`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one bool per kind of preview, as every on/off setting here"
+)]
+pub(crate) struct Hover {
+    /// Show the card when the pointer rests on an item.
+    pub(crate) on: bool,
+    /// How long the pointer rests before the card shows, in milliseconds.
+    pub(crate) delay_ms: u32,
+    /// How large the card is.
+    #[serde(deserialize_with = "lenient::hover_size")]
+    pub(crate) size: HoverSize,
+    /// Which previews the card draws. A kind switched off shows the item's icon and details
+    /// instead.
+    pub(crate) images: bool,
+    /// PDFs and Office documents.
+    pub(crate) documents: bool,
+    /// Text and code files.
+    pub(crate) text: bool,
+    /// Video and audio.
+    pub(crate) media: bool,
+    /// Folders and archives.
+    pub(crate) folders: bool,
+    /// The pinned preview window reopens where it was left.
+    pub(crate) pin_remember: bool,
+    /// Where the pinned window was left, in logical pixels.
+    pub(crate) pin_place: Option<PropertiesPlace>,
+    /// Keys this version doesn't know: kept and written back, as [`Settings::other`] is.
+    #[serde(flatten)]
+    pub(crate) other: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for Hover {
+    fn default() -> Self {
+        Self {
+            // The feature is what he asked for: it works out of the box, and the card waits long
+            // enough that moving the pointer across the list opens nothing.
+            on: true,
+            delay_ms: 400,
+            size: HoverSize::Medium,
+            images: true,
+            documents: true,
+            text: true,
+            media: true,
+            folders: true,
+            pin_remember: true,
+            pin_place: None,
+            other: serde_json::Map::new(),
+        }
+    }
+}
+
+/// How large the hover card is: the box it is drawn in, in logical pixels (scaled by the UI
+/// scale when drawn).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum HoverSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl HoverSize {
+    /// The card's width and height in logical pixels.
+    pub(crate) const fn card(self) -> (f32, f32) {
+        match self {
+            Self::Small => (300., 240.),
+            Self::Medium => (380., 340.),
+            Self::Large => (480., 460.),
+        }
+    }
 }
 
 /// Last window position and size in logical pixels. When maximized this is the restored size.
@@ -1123,6 +1202,8 @@ pub(crate) struct Settings {
     pub(crate) window: Option<WindowPlace>,
     /// Last position and size of the Properties window.
     pub(crate) properties_window: Option<PropertiesPlace>,
+    /// The preview shown when the pointer rests on an item.
+    pub(crate) hover: Hover,
     /// Keys this version doesn't know, such as a later version's settings: kept and written back
     /// as they were, so those settings survive going back to this version and forward again.
     /// Never holds [`HANDLED_KEYS`] (see [`unhandled_keys`]).
@@ -1256,6 +1337,7 @@ impl Default for Settings {
             session_windows: Vec::new(),
             window: None,
             properties_window: None,
+            hover: Hover::default(),
             other: serde_json::Map::new(),
         }
     }
@@ -2235,6 +2317,46 @@ mod tests {
         );
         s.search_network_auto = false;
         assert_eq!(s.searched_network(&[p(r"X:\")]), [p(r"\\nas\manual")]);
+    }
+
+    /// Hover preview: on by default, so it works out of the box; a file from before it has it
+    /// gets the defaults, and an unknown size falls back instead of costing the rest.
+    #[test]
+    fn hover_preview_settings_load_and_default() {
+        let path = Path::new("settings.json");
+        let d = Hover::default();
+        assert!(d.on, "hover preview works without being switched on");
+        assert!(d.images && d.documents && d.text && d.media && d.folders);
+        assert!(d.pin_remember);
+        assert_eq!(d.delay_ms, 400);
+        assert_eq!(d.size, HoverSize::Medium);
+
+        let old = parse_settings(br#"{"show_hidden": true}"#, path).unwrap();
+        assert_eq!(old.hover, d, "a file from before it gets the defaults");
+
+        let s = parse_settings(
+            br#"{"hover": {"on": false, "delay_ms": 900, "size": "large", "text": false}}"#,
+            path,
+        )
+        .unwrap();
+        assert!(!s.hover.on);
+        assert_eq!(s.hover.delay_ms, 900);
+        assert_eq!(s.hover.size, HoverSize::Large);
+        assert!(
+            !s.hover.text && s.hover.images,
+            "only what the file names changes"
+        );
+
+        let s = parse_settings(br#"{"hover": {"size": "huge"}}"#, path).unwrap();
+        assert_eq!(
+            s.hover.size,
+            HoverSize::Medium,
+            "an unknown size falls back"
+        );
+
+        let saved = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(saved["hover"]["delay_ms"], 400);
+        assert_eq!(saved["hover"]["size"], "medium");
     }
 
     /// A UTF-8 BOM from Notepad or PowerShell still loads instead of falling back to defaults,

@@ -1,0 +1,351 @@
+//! Hover preview: a small card with the item's preview, shown when the pointer rests on it
+//! without clicking (Settings › Hover switches it on and off).
+//!
+//! - The card waits out the delay in the settings, so moving the pointer across a list opens
+//!   nothing; resting on one item opens it once.
+//! - It draws in the pane's own preview entity, at card size, so images, PDF pages, text,
+//!   documents, folders, archives and video posters all come from the code the side pane uses.
+//!   The card is only used while the side pane is off: the pane already shows the item under the
+//!   cursor, and two previews of one item would only fight.
+//! - It closes when the pointer leaves the row and the card, and at once when the item changes,
+//!   the list is dragged or renamed, or Quick Look opens.
+//! - Pin opens the item in a window of its own that stays open (`preview/pin.rs`); the card's
+//!   Close closes it.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use arke_core::Entry;
+use arke_core::filetype::{FileKind, known_kind};
+use gpui::{
+    AnyElement, Context, Entity, Pixels, Point, Task, Window, anchored, deferred, div, point,
+    prelude::*, px,
+};
+
+use super::Explorer;
+use super::preview::PreviewPane;
+use crate::settings::{Hover as HoverSettings, SettingsStore};
+use crate::theme;
+
+/// How long the pointer has to be off the row and the card before the card closes: long enough to
+/// cross the gap between them.
+const HOVER_GRACE: Duration = Duration::from_millis(220);
+
+/// Whether the settings let the card show this kind of item.
+pub(crate) fn shows(kind: FileKind, hover: &HoverSettings) -> bool {
+    match kind {
+        FileKind::Image => hover.images,
+        FileKind::Pdf | FileKind::Document | FileKind::Spreadsheet | FileKind::Presentation => {
+            hover.documents
+        }
+        FileKind::Text | FileKind::Code => hover.text,
+        FileKind::Video | FileKind::Audio => hover.media,
+        FileKind::Folder | FileKind::Archive => hover.folders,
+        // Nothing to preview: the card would only repeat the icon and the details.
+        FileKind::Executable
+        | FileKind::Shortcut
+        | FileKind::Font
+        | FileKind::DiskImage
+        | FileKind::Other => false,
+    }
+}
+
+/// The hover card's state (`Explorer::hover`): the item it shows, where the pointer asked for it,
+/// and the timers that open and close it.
+pub(crate) struct Hover {
+    /// The item the card shows, if it is up.
+    shown: Option<(PathBuf, Entry)>,
+    /// The item the pointer rests on while the delay runs.
+    pending: Option<(usize, Arc<str>)>,
+    /// Where the pointer was when the card was asked for, in window pixels.
+    at: Point<Pixels>,
+    /// The card's size, from the settings when it was asked for.
+    card: (Pixels, Pixels),
+    /// The pointer is on the card itself: leaving the row doesn't close it.
+    on_card: bool,
+    /// The timer waiting out the delay, or closing after the pointer left.
+    timer: Option<Task<()>>,
+    /// The preview the card draws in: the pane's own, since only one of them shows at a time.
+    pane: Entity<PreviewPane>,
+}
+
+impl Hover {
+    pub(crate) fn new(pane: Entity<PreviewPane>) -> Self {
+        Self {
+            shown: None,
+            pending: None,
+            at: point(px(0.), px(0.)),
+            card: (px(380.), px(340.)),
+            on_card: false,
+            timer: None,
+            pane,
+        }
+    }
+
+    /// The card is on screen.
+    pub(crate) fn is_visible(&self) -> bool {
+        self.shown.is_some()
+    }
+
+    /// The card's width: the pane sizes its content from it.
+    pub(crate) fn card_w(&self) -> Pixels {
+        self.card.0
+    }
+
+    /// Where the card's top-left corner goes: beside the pointer, moved so it stays in the window.
+    fn place(&self, window: &Window) -> Point<Pixels> {
+        let (w, h) = self.card;
+        let view = window.viewport_size();
+        let gap = px(16.);
+        let margin = px(8.);
+        let mut x = self.at.x + gap;
+        let mut y = self.at.y + gap;
+        if x + w + margin > view.width {
+            x = (self.at.x - w - gap).max(margin);
+        }
+        if y + h + margin > view.height {
+            y = (view.height - h - margin).max(margin);
+        }
+        point(x, y)
+    }
+}
+
+impl Explorer {
+    /// The item under `ix`: its path and entry, in the folder or in the search results.
+    fn hover_target(&self, ix: usize) -> Option<(PathBuf, Entry)> {
+        if self.search.mode {
+            let hit = self.search_hit(Some(ix))?;
+            let root = &self.search.results.as_ref()?.root;
+            return Some((root.join(&*hit.rel), hit.entry.clone()));
+        }
+        let entry = self.view()?.get(ix)?.clone();
+        let dir = self.model.as_ref()?.path.clone();
+        Some((dir.join(&*entry.name), entry))
+    }
+
+    /// The pointer moved over item `ix`: the card opens once it rests there for the delay.
+    pub(super) fn hover_pointer_moved(
+        &mut self,
+        ix: usize,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
+        if !hover.on
+            || self.preview_shown()
+            || self.quick_look.open
+            || self.renaming.is_some()
+            || self.marquee.is_some()
+            || cx.has_active_drag()
+            || self.press.hover_pick.is_some()
+        {
+            self.hover_close(cx);
+            return;
+        }
+        let Some((path, entry)) = self.hover_target(ix) else {
+            return;
+        };
+        if !shows(known_kind(&path, &entry), &hover) {
+            self.hover_close(cx);
+            return;
+        }
+        // Already up for this item: the pointer moving inside the row changes nothing.
+        if self
+            .hover
+            .shown
+            .as_ref()
+            .is_some_and(|(shown, _)| *shown == path)
+        {
+            return;
+        }
+        let name = Arc::clone(&entry.name);
+        if self
+            .hover
+            .pending
+            .as_ref()
+            .is_some_and(|(p, n)| *p == ix && *n == name)
+        {
+            return;
+        }
+        let delay = Duration::from_millis(u64::from(hover.delay_ms));
+        self.hover.pending = Some((ix, Arc::clone(&name)));
+        self.hover.at = position;
+        self.hover.timer = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.hover_ready(ix, &name, window, cx)
+            });
+        }));
+    }
+
+    /// The delay ran out on item `ix`, still named `name`: the card shows it. Checked again here
+    /// because the list, the settings and the pointer can all change while the timer runs.
+    fn hover_ready(
+        &mut self,
+        ix: usize,
+        name: &Arc<str>,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self
+            .hover
+            .pending
+            .as_ref()
+            .is_some_and(|(p, n)| *p == ix && *n == *name)
+        {
+            return;
+        }
+        self.hover.pending = None;
+        if self.preview_shown() || self.quick_look.open || cx.has_active_drag() {
+            return;
+        }
+        let Some((path, entry)) = self.hover_target(ix) else {
+            return;
+        };
+        if entry.name != *name {
+            return;
+        }
+        let (w, h) = SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .hover
+            .size
+            .card();
+        self.hover.card = (theme::scaled_px(w), theme::scaled_px(h));
+        self.hover.shown = Some((path.clone(), entry.clone()));
+        // The pane sizes its content from its props: the card's width, before it reads the item.
+        self.push_preview_props(cx);
+        self.preview.update(cx, |p, cx| p.show(path, entry, cx));
+        cx.notify();
+    }
+
+    /// The pointer left a row: the card closes unless the pointer is on the card or resting on
+    /// another item (whose own delay is running).
+    pub(super) fn hover_pointer_left(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.hover.pending = None;
+        if !self.hover.is_visible() || self.hover.on_card {
+            return;
+        }
+        self.hover.timer = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(HOVER_GRACE).await;
+            let _ = this.update_in(cx, |this, _window, cx| {
+                if !this.hover.on_card && this.hover.pending.is_none() {
+                    this.hover_close(cx);
+                }
+            });
+        }));
+    }
+
+    /// The pointer went onto the card (or left it): while it is there the card stays.
+    pub(super) fn hover_card_hover(
+        &mut self,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.hover.on_card = on;
+        if !on && self.hover.is_visible() {
+            self.hover_pointer_left(window, cx);
+        }
+    }
+
+    /// Takes the card down, and the item with it.
+    pub(super) fn hover_close(&mut self, cx: &mut Context<Self>) {
+        self.hover.pending = None;
+        self.hover.timer = None;
+        self.hover.on_card = false;
+        if self.hover.shown.take().is_some() {
+            self.preview.update(cx, PreviewPane::clear);
+            cx.notify();
+        }
+    }
+
+    /// The card's Pin: the item opens in a window of its own that stays open.
+    pub(super) fn hover_pin(&mut self, cx: &mut Context<Self>) {
+        let Some((path, entry)) = self.hover.shown.clone() else {
+            return;
+        };
+        let services = self.services.clone();
+        cx.defer(move |cx| {
+            super::preview::pin::open(services, path, entry, cx);
+        });
+        self.hover_close(cx);
+    }
+
+    /// The card, over the list at the pointer: drawn while it is up.
+    pub(super) fn render_hover_card(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.hover.is_visible() {
+            return None;
+        }
+        let (w, h) = self.hover.card;
+        let at = self.hover.place(window);
+        let pane = self.preview.clone();
+        Some(
+            deferred(
+                anchored().position(at).child(
+                    div()
+                        .id("hover-card-layer")
+                        .w(w)
+                        .h(h)
+                        // The list under it takes neither the wheel nor the pointer while the card
+                        // is up: it belongs to the card, which closes when the pointer leaves both.
+                        .occlude()
+                        .on_hover(cx.listener(
+                            |this, hovered: &bool, window, cx| {
+                                this.hover_card_hover(*hovered, window, cx);
+                            },
+                        ))
+                        .child(pane),
+                ),
+            )
+            .with_priority(2)
+            .into_any_element(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each kind of preview has its own switch, and nothing with no preview to show opens a card.
+    #[test]
+    fn each_kind_follows_its_own_switch() {
+        let all = HoverSettings::default();
+        assert!(shows(FileKind::Image, &all));
+        assert!(shows(FileKind::Pdf, &all));
+        assert!(shows(FileKind::Document, &all));
+        assert!(shows(FileKind::Code, &all));
+        assert!(shows(FileKind::Video, &all));
+        assert!(shows(FileKind::Audio, &all));
+        assert!(shows(FileKind::Folder, &all));
+        assert!(shows(FileKind::Archive, &all));
+        assert!(!shows(FileKind::Font, &all));
+        assert!(!shows(FileKind::Executable, &all));
+        assert!(!shows(FileKind::Other, &all));
+
+        let images_off = HoverSettings {
+            images: false,
+            ..HoverSettings::default()
+        };
+        assert!(!shows(FileKind::Image, &images_off));
+        assert!(
+            shows(FileKind::Pdf, &images_off),
+            "the other switches stay on"
+        );
+
+        let text_off = HoverSettings {
+            text: false,
+            ..HoverSettings::default()
+        };
+        assert!(!shows(FileKind::Text, &text_off));
+        assert!(!shows(FileKind::Code, &text_off));
+        assert!(shows(FileKind::Image, &text_off));
+    }
+}

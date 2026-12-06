@@ -59,10 +59,12 @@ use rust_i18n::t;
 use super::{AppEvent, Explorer, kind_icon, spawn_thread};
 use office::{SlidesView, WorkbookView};
 
+mod hover_card;
 mod load;
 mod office;
 mod pane;
 mod pdf_pane;
+pub(super) mod pin;
 mod quick_look;
 mod text;
 mod video;
@@ -420,7 +422,12 @@ impl Explorer {
                 .as_ref()
                 .map(|ghost| ghost.id("quick-look-leave")),
             screen: self.measured.screen,
-            width: self.preview_w(),
+            // The hover card sizes its content from the card; the side pane from its own width.
+            width: if self.hover.is_visible() {
+                self.hover.card_w()
+            } else {
+                self.preview_w()
+            },
             bordered: !self.hosts_shared_preview(),
             search_mode: self.search.mode,
             show_hidden: self.display.show_hidden,
@@ -492,6 +499,8 @@ impl Explorer {
             }
             PreviewEvent::Step { forward } => self.look_step(*forward, cx),
             PreviewEvent::CloseLook => self.close_quick_look(cx),
+            PreviewEvent::PinHover => self.hover_pin(cx),
+            PreviewEvent::CloseHover => self.hover_close(cx),
             PreviewEvent::Pressed => self.pressed_preview(window, cx),
             PreviewEvent::SplitMoved => Self::save_preview_split(cx),
         }

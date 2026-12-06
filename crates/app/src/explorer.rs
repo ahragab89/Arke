@@ -43,6 +43,7 @@ mod fold;
 mod folder_view;
 mod frame;
 pub(crate) mod groups;
+mod hover;
 mod icons;
 mod layout;
 mod localized_names;
@@ -902,6 +903,9 @@ pub(crate) struct Explorer {
     /// The preview pane and Quick Look: the item they show, its reads, scrolling, zoom and video
     /// (an entity of its own, `preview/pane.rs`, which redraws on its own when a read lands).
     pub(crate) preview: Entity<preview::PreviewPane>,
+    /// The card a resting pointer shows (`hover.rs` keeps it): the item, where it goes and the
+    /// timers that open and close it.
+    pub(crate) hover: hover::Hover,
     /// The preview pane's edge, which this pane drags (`preview.rs` keeps it).
     preview_edge: preview::PaneEdge,
     /// Cloud sync states of the current folder (`explorer/cloud.rs`).
@@ -1087,6 +1091,8 @@ impl Explorer {
         let folder_views = crate::folder_views::FolderViewStore::global(cx);
         let preview =
             cx.new(|cx| preview::PreviewPane::new(services.clone(), events_tx.clone(), cx));
+        // The hover card draws in the pane's own preview: only one of the two shows at a time.
+        let hover = hover::Hover::new(preview.clone());
         let mut subscriptions = vec![
             cx.subscribe_in(&preview, window, Self::on_preview_event),
             cx.observe(&media, |_, _, cx| cx.notify()),
@@ -1215,6 +1221,7 @@ impl Explorer {
             folder_sizes: sizes::FolderSizes::default(),
             sel_totals: selection_totals::TotalsCache::default(),
             preview,
+            hover,
             preview_edge: preview::PaneEdge::default(),
             cloud: cloud::CloudStates::default(),
             measured: view::Measured::new(),

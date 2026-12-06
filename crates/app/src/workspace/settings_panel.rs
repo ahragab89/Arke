@@ -44,6 +44,7 @@ mod appearance;
 mod backup;
 mod context_menu;
 mod files;
+mod hover;
 mod rows;
 mod search;
 mod search_page;
@@ -276,7 +277,7 @@ struct PageDef {
 
 /// The categories, in the order the list shows them. The search notes each page's rows under its
 /// index here (#400).
-const PAGES: [PageDef; 8] = [
+const PAGES: [PageDef; 9] = [
     PageDef {
         title: "settings.appearance",
         icon: Icon::Theme,
@@ -291,6 +292,11 @@ const PAGES: [PageDef; 8] = [
         title: "settings.sorting",
         icon: Icon::Sort,
         draw: sorting::draw,
+    },
+    PageDef {
+        title: "settings.hover",
+        icon: Icon::Image,
+        draw: hover::draw,
     },
     PageDef {
         title: "settings.startup",
@@ -320,7 +326,7 @@ const PAGES: [PageDef; 8] = [
 ];
 
 /// Index of the About category; the "Import Arke settings" context menu opens it directly.
-pub(super) const ABOUT: usize = 7;
+pub(super) const ABOUT: usize = 8;
 
 /// A category's name in the UI language.
 fn page_title(def: &PageDef) -> SharedString {
