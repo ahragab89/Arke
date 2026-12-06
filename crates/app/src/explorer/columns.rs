@@ -373,9 +373,10 @@ impl Explorer {
         let dir = listing.model.path.clone();
         let here = self.current_path().map(Path::to_path_buf);
         let shares = super::view::cells::lists_shares(Some(&dir));
-        // System icons for .exe/.lnk/.ico like the middle column, loaded after it so they don't
-        // compete.
-        let images: Vec<Option<Arc<gpui::RenderImage>>> = if self.media_ok(&dir, cx) {
+        // Same shell icons as the main list, queued after it. Unsafe per-path reads stay
+        // disabled on remote locations; their safe association icons still work.
+        let allowed = self.media_ok(&dir, cx);
+        let images: Vec<Option<Arc<gpui::RenderImage>>> = {
             let icon_px =
                 crate::media::icon_source_px(f32::from(theme::icon()), self.measured.ui_scale);
             let keys: Vec<Option<MediaKey>> = range
@@ -383,13 +384,17 @@ impl Explorer {
                 .map(|ix| {
                     entries
                         .get(ix)
-                        .and_then(|e| MediaKey::for_entry(&dir, e, false))
+                        .and_then(|e| {
+                            if allowed {
+                                MediaKey::for_entry(&dir, e, false)
+                            } else {
+                                Some(MediaKey::safe_type_icon(e))
+                            }
+                        })
                         .map(|k| k.with_icon_px(icon_px))
                 })
                 .collect();
             self.side_images(&keys, cx)
-        } else {
-            Vec::new()
         };
         let show_ext = self.display.show_extensions;
         let width = self.parent_column_drawn();

@@ -290,6 +290,7 @@ struct FakeShell {
     /// Copies and moves count each item they were given as done, as Windows' engine does.
     counts_done: std::sync::atomic::AtomicBool,
     icons: Mutex<Vec<PathBuf>>,
+    icon_sizes: Mutex<Vec<(PathBuf, u32)>>,
     /// Extensions asked for their registered type icon. Only `dwg` has one (a CAD program's).
     type_icons: Mutex<Vec<String>>,
     /// The sizes those type icons were asked at, in the same order.
@@ -1641,6 +1642,7 @@ impl Shell for FakeShell {
             "file_icon called on the UI thread"
         );
         self.icons.lock().push(path.to_path_buf());
+        self.icon_sizes.lock().push((path.to_path_buf(), size));
         Some(arke_core::thumbs::Thumbnail {
             width: size,
             height: size,

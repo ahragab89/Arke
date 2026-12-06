@@ -572,28 +572,46 @@ impl Explorer {
                 if allowed {
                     MediaKey::sized(&dir, e, thumb_px)
                 } else {
-                    MediaKey::type_icon(e)
+                    Some(MediaKey::safe_type_icon(e))
                 }
                 .map(|k| k.with_icon_px(icon_px))
             })
         };
         let keys: Vec<Option<MediaKey>> = range.clone().map(key).collect();
-        // A page ahead, then a page back (scrolling back finds them still decoded).
+        let fallback = |ix: usize| {
+            entries.get(ix).and_then(|entry| {
+                if allowed {
+                    MediaKey::sized(&dir, entry, None)
+                } else {
+                    Some(MediaKey::safe_type_icon(entry))
+                }
+                .map(|k| k.with_icon_px(icon_px))
+            })
+        };
+        let fallbacks: Vec<Option<MediaKey>> = range.clone().map(fallback).collect();
+        // A page ahead, then back. Shell fallbacks follow content requests and share the
+        // same budget/visibility pins, so a failed thumbnail still gets a Windows icon.
         let prefetch_end = (range.end + range.len()).min(entries.len());
         let prefetch_start = range.start.saturating_sub(range.len());
-        let wanted: Vec<MediaKey> = keys
-            .iter()
+        let indices = range
+            .clone()
+            .chain(range.end..prefetch_end)
+            .chain((prefetch_start..range.start).rev());
+        let wanted: Vec<MediaKey> = indices
+            .flat_map(|ix| [key(ix), fallback(ix)])
             .flatten()
-            .cloned()
-            .chain((range.end..prefetch_end).filter_map(key))
-            .chain((prefetch_start..range.start).rev().filter_map(key))
             .collect();
         let view = cx.entity_id();
         self.media.update(cx, |m, cx| m.want(view, wanted, cx));
         let media = self.media.read(cx);
         // A thumbnail decoded for another icon size stands in until this size's arrives.
         keys.iter()
-            .map(|k| k.as_ref().and_then(|k| media.get_or_nearby(k)))
+            .zip(&fallbacks)
+            .map(|(k, fallback)| {
+                k.as_ref()
+                    .and_then(|k| media.get_or_nearby(k))
+                    .or_else(|| fallback.as_ref().and_then(|k| media.get(k)))
+            })
             .collect()
     }
 

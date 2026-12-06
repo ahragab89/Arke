@@ -1238,6 +1238,11 @@ impl Shell for WinShell {
         crate::platform::windows::dragimage::registered_type_icon(ext, px)
     }
 
+    fn folder_type_icon(&self, px: u32) -> Option<arke_core::thumbs::Thumbnail> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        crate::platform::windows::dragimage::folder_type_icon(px)
+    }
+
     fn video_thumbnail(
         &self,
         path: &Path,

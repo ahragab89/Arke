@@ -322,29 +322,29 @@ fn home_cards_show_a_favorites_custom_icon(cx: &mut TestAppContext) {
     refresh(cx);
     let scale = cx.update(|window, _| window.scale_factor());
     let card = crate::media::icon_source_px(f32::from(crate::home::card_icon()), scale);
-    let cover = PathBuf::from(r"C:\w\a\cover.ico");
+    let cover = PathBuf::from(r"C:\w\a");
     let deadline = Instant::now() + Duration::from_secs(20);
     while !shell
-        .resource_icons
+        .icon_sizes
         .lock()
         .iter()
-        .any(|(file, _, px)| *file == cover && *px == card)
+        .any(|(file, px)| *file == cover && *px == card)
     {
         assert!(
             Instant::now() < deadline,
             "Home never asked for the icon at its card's size {card}: {:?}",
-            shell.resource_icons.lock()
+            shell.icon_sizes.lock()
         );
         refresh(cx);
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(
         shell
-            .resource_icons
+            .icon_sizes
             .lock()
             .iter()
-            .all(|(file, ..)| !file.starts_with(p("b"))),
-        "a favorite without a custom icon asks for none"
+            .any(|(file, _)| file == &p("b")),
+        "an ordinary favorite also uses its shell icon"
     );
 }
 
@@ -378,20 +378,20 @@ fn the_collapsed_sidebar_shows_a_favorites_custom_icon(cx: &mut TestAppContext) 
     refresh(cx);
     let scale = cx.update(|window, _| window.scale_factor());
     let rail = crate::media::icon_source_px(f32::from(crate::theme::icon()), scale);
-    let cover = PathBuf::from(r"C:\w\a\cover.ico");
+    let cover = PathBuf::from(r"C:\w\a");
     let asked = |shell: &FakeShell| {
         shell
-            .resource_icons
+            .icon_sizes
             .lock()
             .iter()
-            .any(|(file, _, px)| *file == cover && *px == rail)
+            .any(|(file, px)| *file == cover && *px == rail)
     };
     let deadline = Instant::now() + Duration::from_secs(20);
     while !asked(&shell) {
         assert!(
             Instant::now() < deadline,
             "the column never asked for the icon at its size {rail}: {:?}",
-            shell.resource_icons.lock()
+            shell.icon_sizes.lock()
         );
         refresh(cx);
         std::thread::sleep(Duration::from_millis(5));

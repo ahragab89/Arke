@@ -1003,14 +1003,19 @@ pub(crate) trait Shell: Send + Sync + 'static {
         let _ = path;
         true
     }
-    /// System icon (only requested for `.exe`, `.lnk`, `.ico`). Background thread (COM, may read the file).
+    /// Per-path shell icon, including custom folders. Background thread (COM, may read the file).
     fn file_icon(&self, path: &Path, size: u32) -> Option<arke_core::thumbs::Thumbnail>;
 
     /// The icon Windows has for files of type `ext` (lowercase, no dot) from the program
-    /// registered for it; `None` when none is registered (the theme icon stays). Reads no file.
+    /// registered for it, or Windows' blank document for unregistered types. Reads no file.
     /// `px` is the physical size it will be drawn at (the system's own frame for it is used when
     /// it has one; 0 for the largest available). Background thread.
     fn type_icon(&self, _ext: &str, _px: u32) -> Option<arke_core::thumbs::Thumbnail> {
+        None
+    }
+
+    /// Generic Windows folder icon without accessing a directory. Background thread.
+    fn folder_type_icon(&self, _px: u32) -> Option<arke_core::thumbs::Thumbnail> {
         None
     }
 
