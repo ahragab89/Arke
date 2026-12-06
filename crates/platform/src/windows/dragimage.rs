@@ -200,8 +200,9 @@ fn direct_type_icon(name: &std::ffi::OsStr, attributes: u32) -> Option<Thumbnail
     let mut parts = ICONINFO::default();
     // SAFETY: icon is valid and parts is a correctly sized output buffer.
     unsafe { GetIconInfo(*icon, &raw mut parts) }.ok()?;
-    // SAFETY: GetIconInfo hands both bitmaps to the caller, deleted after reading.
+    // SAFETY: GetIconInfo hands the colour bitmap to the caller, deleted after reading.
     let color = unsafe { Owned::new(parts.hbmColor) };
+    // SAFETY: the mask bitmap comes from the same call and is the caller's to delete too.
     let mask = unsafe { Owned::new(parts.hbmMask) };
     icon_pixels(*color, *mask)
 }
@@ -935,4 +936,4 @@ mod tests {
         // Nothing visible at all: nothing to show.
         assert_eq!(pick_icon([Some(square(48, (0, 0, 0, 0)))]), None);
     }
-}
+            }
