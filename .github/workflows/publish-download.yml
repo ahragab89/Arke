@@ -1,0 +1,50 @@
+name: Publish download
+# Puts the exe from a finished custom build on a release page, so the file can be downloaded
+# without a GitHub sign-in (an artifact needs one). It downloads that run's artifact and uploads
+# what is inside it: nothing is rebuilt, so the bytes are the ones that run produced.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The windows-custom-build run to take the artifact from
+        required: true
+      artifact_id:
+        description: That run's arke-windows-x64 artifact id
+        required: true
+      tag:
+        description: Release tag to attach the exe to
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch the artifact from that run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" > artifact.zip
+          unzip -o artifact.zip -d dist
+          ls -l dist
+      - name: Publish the exe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          exe=$(find dist -name arke.exe -type f | head -1)
+          test -n "$exe"
+          bytes=$(stat -c%s "$exe")
+          sha=$(sha256sum "$exe" | cut -d' ' -f1)
+          md5=$(md5sum "$exe" | cut -d' ' -f1)
+          echo "arke.exe path=$exe"
+          echo "arke.exe bytes=$bytes"
+          echo "SHA256=$sha"
+          echo "MD5=$md5"
+          gh release create "${{ inputs.tag }}" "$exe#arke.exe" \
+            --repo "${{ github.repository }}" \
+            --target "$(cat dist/SOURCE-COMMIT.txt 2>/dev/null || echo main)" \
+            --title "Arke for Windows, icon build" \
+            --notes "The Windows build with Windows shell icons in place of Arke's own. Portable: keep arke.exe in a folder of its own. Updates are disabled in this build; it is a download, not an update channel." \
+            --prerelease
