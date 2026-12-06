@@ -24,8 +24,9 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IDataO
 use windows::Win32::UI::Controls::{IImageList, ILD_TRANSPARENT};
 use windows::Win32::UI::Shell::{
     CLSID_DragDropHelper, DSH_ALLOWDROPDESCRIPTIONTEXT, IDragSourceHelper, IDragSourceHelper2,
-    SHDRAGIMAGE, SHFILEINFOW, SHGFI_SYSICONINDEX, SHGFI_TYPENAME, SHGFI_USEFILEATTRIBUTES,
-    SHGetFileInfoW, SHGetImageList, SHIL_EXTRALARGE, SHIL_JUMBO, SHIL_LARGE, SHIL_SMALL,
+    SHDRAGIMAGE, SHFILEINFOW, SHGFI_ICON, SHGFI_SYSICONINDEX, SHGFI_TYPENAME,
+    SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHGetImageList, SHIL_EXTRALARGE, SHIL_JUMBO,
+    SHIL_LARGE, SHIL_SMALL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO};
 use windows::core::{Interface, Owned, PCWSTR, w};
@@ -151,6 +152,7 @@ fn bitmap_info(width: i32, height: i32) -> BITMAPINFO {
 }
 
 /// System icon for this file type or folder, from name and attributes only.
+/// Includes the small image list as a fallback on Windows installations without larger frames.
 fn type_icon(path: &Path, is_dir: bool) -> Option<Thumbnail> {
     let _com = Com::init().ok()?;
     // Pass only the extension; the real location and existence don't matter.
@@ -171,7 +173,37 @@ fn type_icon(path: &Path, is_dir: bool) -> Option<Thumbnail> {
     } else {
         FILE_ATTRIBUTE_NORMAL
     };
-    index_icon(icon_index(&name, attributes.0)?)
+    icon_index(&name, attributes.0)
+        .and_then(|index| sized_index_icon(index, SIDE))
+        .or_else(|| direct_type_icon(&name, attributes.0))
+}
+
+/// The shell's large icon when image-list frames are unavailable (for example on a server).
+fn direct_type_icon(name: &std::ffi::OsStr, attributes: u32) -> Option<Thumbnail> {
+    let name = wide(name);
+    let mut info = SHFILEINFOW::default();
+    // SAFETY: name and info are valid; USEFILEATTRIBUTES prevents access to a real file.
+    let ok = unsafe {
+        SHGetFileInfoW(
+            PCWSTR(name.as_ptr()),
+            windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES(attributes),
+            Some(&raw mut info),
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_USEFILEATTRIBUTES,
+        )
+    };
+    if ok == 0 || info.hIcon.is_invalid() {
+        return None;
+    }
+    // SAFETY: SHGFI_ICON returns a caller-owned icon, destroyed when this guard drops.
+    let icon = unsafe { Owned::new(info.hIcon) };
+    let mut parts = ICONINFO::default();
+    // SAFETY: icon is valid and parts is a correctly sized output buffer.
+    unsafe { GetIconInfo(*icon, &raw mut parts) }.ok()?;
+    // SAFETY: GetIconInfo hands both bitmaps to the caller, deleted after reading.
+    let color = unsafe { Owned::new(parts.hbmColor) };
+    let mask = unsafe { Owned::new(parts.hbmMask) };
+    icon_pixels(*color, *mask)
 }
 
 /// Windows' associated type icon, including its blank-document icon for unknown types.
@@ -363,15 +395,6 @@ fn icon_index(name: &std::ffi::OsStr, attributes: u32) -> Option<i32> {
         )
     };
     (ok != 0).then_some(info.iIcon)
-}
-
-/// The system image list's icon at `index`, as large as Windows has it.
-fn index_icon(index: i32) -> Option<Thumbnail> {
-    pick_icon(
-        [SHIL_JUMBO, SHIL_EXTRALARGE, SHIL_LARGE]
-            .into_iter()
-            .map(|list| list_icon(list, index)),
-    )
 }
 
 /// Nominal sides of the system image lists, smallest first.
