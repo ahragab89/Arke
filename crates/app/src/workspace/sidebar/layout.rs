@@ -139,6 +139,14 @@ impl Sidebar {
                 settings.is_hidden(SidebarSection::Network),
             )
         };
+        // Classic sidebar: This PC and Network stay open, the way Windows Explorer's tree always
+        // shows the drives, whatever the headings' folds say.
+        let classic = SettingsStore::global(cx).read(cx).settings.sidebar_classic;
+        let (this_pc_collapsed, network_collapsed) = if classic {
+            (false, false)
+        } else {
+            (this_pc_collapsed, network_collapsed)
+        };
         // Places (pins, This PC, Network) and the vertical tab list each scroll on their own. When
         // they don't both fit, the tab list gives way first, down to three tabs, so opening many
         // tabs doesn't squeeze the places; only then do the places shrink too. The tabs never
@@ -177,6 +185,7 @@ impl Sidebar {
         // After the favorites are drawn: whether the current folder is one of them is known.
         if !this_pc_collapsed && !this_pc_hidden {
             self.schedule_follow(current.as_ref(), &places, cx);
+            self.schedule_classic(&places, cx);
         }
         if this_pc_hidden {
             // Hidden (#323): no row of the current folder to scroll to.

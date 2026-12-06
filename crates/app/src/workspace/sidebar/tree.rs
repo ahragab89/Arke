@@ -1040,6 +1040,45 @@ impl Sidebar {
             });
         });
     }
+
+    /// Classic sidebar: every drive under This PC opens in place once, when the setting is turned
+    /// on (or at startup with it on), the way Windows Explorer shows drives with their folders
+    /// under them. Drawing can't change the tree, so this runs right after the frame, as
+    /// following the current folder does. A drive the user folds afterwards stays folded.
+    pub(super) fn schedule_classic(&self, places: &[Place], cx: &mut Context<Self>) {
+        let classic = SettingsStore::global(cx).read(cx).settings.sidebar_classic;
+        if !classic {
+            self.classic_opened.set(false);
+            return;
+        }
+        if self.classic_opened.replace(true) {
+            return;
+        }
+        let mapped = SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .is_hidden(SidebarSection::Network);
+        let drives: Vec<PathBuf> = places
+            .iter()
+            .filter(|p| in_this_pc(p.kind, mapped))
+            .map(|p| p.path.clone())
+            .filter(|path| !self.tree.is_open(path, false))
+            .collect();
+        if drives.is_empty() {
+            return;
+        }
+        let workspace = self.workspace.clone();
+        cx.defer(move |cx| {
+            let _ = workspace.update(cx, |this, cx| {
+                for path in drives {
+                    let open = this.sidebar.read(cx).tree.is_open(&path, false);
+                    if !open {
+                        this.toggle_expand(path, false, cx);
+                    }
+                }
+            });
+        });
+    }
 }
 
 /// Tree row label. Drives add their free space on the right and a usage bar under both, which

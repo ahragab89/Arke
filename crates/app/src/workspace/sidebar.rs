@@ -331,6 +331,8 @@ pub(crate) struct Sidebar {
     pub(super) followed: Option<(PathBuf, usize)>,
     /// A follow is already scheduled for after this frame (the sidebar draws from `&self`).
     pub(super) follow_pending: std::cell::Cell<bool>,
+    /// Classic sidebar: the drives were opened once already, so the user's own folding stands.
+    pub(super) classic_opened: std::cell::Cell<bool>,
     /// Set to stop the previous follow's listing when the current folder changes again.
     pub(super) follow_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// The current folder's row is to be scrolled into view the next time it is drawn.
@@ -406,6 +408,7 @@ impl Sidebar {
             tree_auto: HashSet::new(),
             followed: None,
             follow_pending: std::cell::Cell::new(false),
+            classic_opened: std::cell::Cell::new(false),
             follow_cancel: None,
             reveal: std::cell::Cell::new(false),
             fav_here: std::cell::Cell::new(false),

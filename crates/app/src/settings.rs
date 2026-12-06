@@ -975,6 +975,10 @@ pub(crate) struct Settings {
     /// only opens where the user opens it (#299). Off for new installs, as in File Explorer
     /// (#416); a settings file that stores a value keeps it.
     pub(crate) sidebar_follow: bool,
+    /// The sidebar keeps the whole tree open the way classic Windows Explorer does: This PC and
+    /// Network never fold, and every drive opens in place once when the setting is turned on. Off,
+    /// a section folds and a drive opens when the user opens it.
+    pub(crate) sidebar_classic: bool,
     /// Sidebar sections collapsed to their heading. Before 0.8 only This PC could collapse
     /// (`this_pc_collapsed`, see [`Settings::migrate_this_pc_collapsed`]).
     #[serde(deserialize_with = "known_sections")]
@@ -1252,6 +1256,7 @@ impl Default for Settings {
             sidebar_collapsed: false,
             sidebar_peek: false,
             sidebar_follow: false,
+            sidebar_classic: false,
             collapsed_sections: Vec::new(),
             hidden_sections: Vec::new(),
             font: String::new(),

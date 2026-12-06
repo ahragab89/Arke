@@ -266,6 +266,12 @@ fn tabs_card(s: &Settings, ui: &Ui) -> AnyElement {
             }),
         ))
         .child(sub_row(
+            t!("settings.sidebar_classic"),
+            switch("sidebar-classic", s.sidebar_classic, |st| {
+                st.sidebar_classic = !st.sidebar_classic;
+            }),
+        ))
+        .child(sub_row(
             t!("settings.bookmarks_bar"),
             switch("bookmarks-bar", s.bookmarks_bar, |st| {
                 st.bookmarks_bar = !st.bookmarks_bar;
