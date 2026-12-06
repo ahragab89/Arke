@@ -1,0 +1,49 @@
+name: Windows custom build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: "2"
+      ARKE_RELEASES_REPO: ""
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply temporary icon proof patch
+        shell: pwsh
+        run: |
+          git apply --check arke-windows-icons.patch
+          git apply arke-windows-icons.patch
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Check
+        run: cargo check --locked -p arke-app --target x86_64-pc-windows-msvc
+      - name: Core icon classification tests
+        run: cargo test --locked -p arke-core filetype::tests --lib
+      - name: Windows shell icon tests
+        run: cargo test --locked -p arke-platform windows::icons --lib
+      - name: Windows type icon tests
+        run: cargo test --locked -p arke-platform windows::dragimage --lib
+      - name: App icon integration tests
+        run: cargo test --locked -p arke-app --lib thumbnails
+      - name: Build unsigned custom application
+        run: cargo build --locked --release -p arke-app --bin arke --target x86_64-pc-windows-msvc
+      - name: Prepare artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist
+          Copy-Item target/x86_64-pc-windows-msvc/release/arke.exe dist/arke.exe
+          git rev-parse HEAD | Set-Content dist/SOURCE-COMMIT.txt
+          Get-FileHash dist/arke.exe -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: arke-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
