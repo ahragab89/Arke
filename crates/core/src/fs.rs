@@ -23,7 +23,7 @@ pub trait ReadSeek: io::Read + io::Seek + Send {}
 impl<T: io::Read + io::Seek + Send> ReadSeek for T {}
 
 /// Largest file the default [`Fs::open`] reads fully into memory.
-const OPEN_IN_MEMORY_MAX: u64 = 64 * 1024 * 1024;
+pub(crate) const OPEN_IN_MEMORY_MAX: u64 = 64 * 1024 * 1024;
 /// Watch event handler; called on the watcher's background thread.
 pub type WatchCallback = Box<dyn Fn(WatchEvent) + Send + Sync>;
 

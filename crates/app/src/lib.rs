@@ -482,7 +482,8 @@ fn app_main(mut args: Args) {
         let remotes = remote_shell::start(&store, cx);
         let services = Services {
             fs: Arc::new(arke_remote::RoutingFs::new(
-                Arc::new(RealFs),
+                // Archive folders: a zip's contents list, sort and preview like a folder's.
+                Arc::new(arke_core::archive_fs::ArchiveFs::new(RealFs)),
                 Arc::clone(&remotes),
             )),
             shell: Arc::new(remote_shell::RemoteShell::new(

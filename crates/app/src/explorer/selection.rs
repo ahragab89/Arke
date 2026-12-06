@@ -8,6 +8,7 @@ use std::time::Instant;
 use arke_core::{Entry, NavKind, SearchHit, Selection};
 use gpui::{App, Context, KeyDownEvent, MouseDownEvent, Pixels, ScrollStrategy, Window};
 
+use super::menu::archive::is_archive;
 use super::{
     AppEvent, Escape, Explorer, ExplorerEvent, ExtendFirst, ExtendLast, ExtendNext, ExtendPageDown,
     ExtendPageUp, ExtendPrev, GoUp, MoveLeft, MoveRight, OpenInNewTab, OpenLocation, OpenSelected,
@@ -530,7 +531,9 @@ impl Explorer {
         if self.hold_open_for_rename(&path, is_dir) {
             return;
         }
-        if is_dir {
+        // An archive opens as a folder, as File Explorer's own zip folders do: Enter on
+        // `photos.zip` lists what is in it. "Open with" still hands it to an archiver.
+        if is_dir || is_archive(&path) {
             self.navigate(path, NavKind::New, cx);
         } else {
             self.open_file(path, cx);
@@ -541,6 +544,36 @@ impl Explorer {
     /// it). ShellExecuteExW loads third-party shell extensions, so it runs on a dedicated STA
     /// thread. Shortcuts (`.lnk`) to folders open in Arke instead of Explorer.
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
+        // An item inside an archive has no path of its own on disk: it is extracted into the temp
+        // folder first and that file is opened, as Explorer opens a file from its zip folder.
+        if let Some((archive, inner)) = arke_core::archive_fs::split(&path)
+            && !inner.is_empty()
+        {
+            let shell = Arc::clone(&self.services.shell);
+            let tx = self.events_tx.clone();
+            let sort = self.sort;
+            let stem = archive.file_name().map_or_else(
+                || "archive".to_owned(),
+                |n| n.to_string_lossy().into_owned(),
+            );
+            spawn_thread("shell-open", move || {
+                let dest = std::env::temp_dir()
+                    .join("arke-archive")
+                    .join(stem)
+                    .join(inner.replace('/', std::path::MAIN_SEPARATOR_STR));
+                match arke_core::archive_fs::extract_member(&archive, &inner, &dest) {
+                    Ok(_) => {
+                        if let Err(error) = shell.open(&dest, Some(sort)) {
+                            let _ = tx.send(AppEvent::OpenFailed { path: dest, error });
+                        }
+                    }
+                    Err(error) => {
+                        let _ = tx.send(AppEvent::OpenFailed { path: dest, error });
+                    }
+                }
+            });
+            return;
+        }
         // Opened files rank first among same-name results in "This PC" search.
         crate::search_history::SearchHistory::record(&path, false, cx);
         let shell = Arc::clone(&self.services.shell);

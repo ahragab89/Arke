@@ -5664,6 +5664,9 @@ menu.expired:
   es: Este menú ha caducado; ábralo de nuevo
   pt-BR: Este menu expirou; abra-o novamente
   ja: このメニューは期限切れです。もう一度開いてください
+ops.archive_read_only:
+  en: "A folder inside an archive is read-only. Extract it first to change what is in it."
+  ar: "المجلد داخل الأرشيف للقراءة فقط. استخرجه أولًا لتغيير محتواه."
 menu.no_subfolders:
   en: "No subfolders"
   ar: "لا توجد مجلدات فرعية"

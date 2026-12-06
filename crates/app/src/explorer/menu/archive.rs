@@ -33,7 +33,7 @@ pub(crate) struct ExtractJob {
 }
 
 /// The file's name says it is an archive Arke extracts.
-pub(super) fn is_archive(path: &Path) -> bool {
+pub(in crate::explorer) fn is_archive(path: &Path) -> bool {
     path.file_name()
         .is_some_and(|name| archive_kind(&name.to_string_lossy()).is_some())
 }

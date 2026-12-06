@@ -95,6 +95,7 @@ pub(crate) mod alloc_peak {
 pub use arke_formats::{design, exif, highlight, markdown, office, text, text_lines};
 
 pub mod archive;
+pub mod archive_fs;
 pub mod collate;
 pub mod compare;
 pub mod content;

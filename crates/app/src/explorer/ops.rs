@@ -2580,6 +2580,13 @@ impl Explorer {
     }
 
     pub(crate) fn run_op(&mut self, op: FileOp, follow: OpFollowUp, cx: &mut Context<Self>) {
+        // A folder inside an archive is read-only: its items live in one file, which Arke does not
+        // rewrite. Saying so beats letting the change fail at the OS with a path it can't find.
+        if self.current_path().is_some_and(in_archive_folder) {
+            self.notice.text = Some(t!("ops.archive_read_only").into_owned());
+            cx.notify();
+            return;
+        }
         let env = self.job_env(false, cx);
         let tx = self.events_tx.clone();
         self.running.start();
@@ -3188,4 +3195,10 @@ mod tests {
             "only failures for properties run again"
         );
     }
+}
+
+/// Whether `path` is a folder inside an archive (`C:\\photos.zip\\2024`): the archive's own path is
+/// a file on disk, not this.
+fn in_archive_folder(path: &std::path::Path) -> bool {
+    arke_core::archive_fs::split(path).is_some_and(|(_, inner)| !inner.is_empty())
 }
