@@ -37,6 +37,9 @@ pub(in crate::workspace) enum MenuFor {
 
 /// The icon on the left of a menu row, as the file list's menu has one on each of Arke's own
 /// rows. `None`: the row keeps the icon's room empty.
+/// How many closed tabs the Recently closed list shows: the rest stay for Ctrl+Shift+T.
+const CLOSED_ROWS_MAX: usize = 8;
+
 const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
     use SidebarAction as A;
     Some(match action {
@@ -67,7 +70,7 @@ const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::CloseTab(_)
         | A::CloseSide(_) => Icon::Close,
         A::DuplicateTab(_) => Icon::TabNew,
-        A::ReopenClosedTab => Icon::Restore,
+        A::ReopenClosedTab | A::ReopenClosedAt(_) => Icon::Restore,
         A::Unsplit(_) => Icon::Split,
         A::ShelfToHere { is_move: false } => Icon::Copy,
         A::ShelfToHere { is_move: true } => Icon::Cut,
@@ -117,6 +120,7 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::CloseOtherTabs(_) => "close_others",
         A::CloseAllTabs => "close_all",
         A::ReopenClosedTab => "reopen_tab",
+        A::ReopenClosedAt(_) => "reopen_tab",
         A::Unsplit(_) => "unsplit",
         A::CloseSide(_) => "close_side",
         A::WindowMinimize => "win_min",
@@ -183,7 +187,11 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::MapDrive => 2,
         A::OpenTerminal(_) | A::OpenInExplorer(_) | A::CopyPath(_) | A::Properties(..) => 3,
         A::TogglePinTab(_) | A::DuplicateTab(_) => 4,
-        A::CloseTab(_) | A::CloseOtherTabs(_) | A::CloseAllTabs | A::ReopenClosedTab => 5,
+        A::CloseTab(_)
+        | A::CloseOtherTabs(_)
+        | A::CloseAllTabs
+        | A::ReopenClosedTab
+        | A::ReopenClosedAt(_) => 5,
         A::Unsplit(_) | A::CloseSide(_) => 6,
         A::WindowMinimize | A::WindowMaximize | A::WindowRestore | A::WindowClose => 7,
         A::OpenSettings => 8,
@@ -818,6 +826,8 @@ impl Workspace {
             }
             A::CloseSide(ix) if *ix == self.active => key("close_tab"),
             A::ReopenClosedTab => key("reopen_closed_tab"),
+            // One of the list's own rows: it carries its date instead.
+            A::ReopenClosedAt(_) => None,
             A::OpenSettings => key("open_settings"),
             A::WindowClose => Some("Alt+F4".into()),
             _ => None,
@@ -1004,7 +1014,7 @@ impl Workspace {
         } else {
             (t!("window.maximize"), SidebarAction::WindowMaximize)
         };
-        let items = vec![
+        let mut items = vec![
             // As in a browser's menu on the tab bar's empty space (#668).
             (
                 t!("sidebar.reopen_closed_tab").to_string().into(),
@@ -1024,10 +1034,39 @@ impl Workspace {
                 SidebarAction::OpenSettings,
             ),
         ];
+        items.extend(self.closed_rows());
         self.open_sidebar_menu(position, items, cx);
     }
 
     // --- Tabs ---
+
+    /// The Recently closed list: the last few closed tabs, newest first, each with the time it
+    /// closed (its date too, when it was not today).
+    fn closed_rows(&self) -> Vec<(SharedString, SidebarAction)> {
+        let now = self
+            .services
+            .shell
+            .local_parts(std::time::SystemTime::now());
+        self.closed_tabs()
+            .into_iter()
+            .take(CLOSED_ROWS_MAX)
+            .map(|(id, name, at)| {
+                let when = match (self.services.shell.local_parts(at), now) {
+                    (Some(t), Some(n)) if t[..3] == n[..3] => {
+                        format!("{:02}:{:02}", t[3], t[4])
+                    }
+                    (Some(t), _) => format!("{:02}/{:02} {:02}:{:02}", t[2], t[1], t[3], t[4]),
+                    (None, _) => String::new(),
+                };
+                let label = if when.is_empty() {
+                    name
+                } else {
+                    format!("{name} · {when}")
+                };
+                (label.into(), SidebarAction::ReopenClosedAt(id))
+            })
+            .collect()
+    }
 
     pub(super) fn tab_menu(&self, ix: usize, cx: &App) -> Vec<(SharedString, SidebarAction)> {
         let pinned = self.tabs.get(ix).is_some_and(|t| t.pinned);
@@ -1098,6 +1137,9 @@ impl Workspace {
             t!("sidebar.reopen_closed_tab").to_string().into(),
             SidebarAction::ReopenClosedTab,
         ));
+        // What closed, and when, so a tab from earlier in the day is found by its date instead of
+        // reopening the stack one Ctrl+Shift+T at a time.
+        items.extend(self.closed_rows());
         if split {
             items.push((
                 t!("sidebar.unsplit").to_string().into(),

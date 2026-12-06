@@ -90,6 +90,8 @@ pub(super) enum SidebarAction {
     CloseAllTabs,
     TogglePinTab(usize),
     ReopenClosedTab,
+    /// Reopen the tab the Recently closed list named.
+    ReopenClosedAt(u64),
     Unsplit(usize),
     /// Close a split tab's active side (Ctrl+W).
     CloseSide(usize),

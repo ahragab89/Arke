@@ -214,6 +214,7 @@ impl Workspace {
             SidebarAction::ReopenClosedTab => {
                 self.reopen_closed_tab(&super::super::ReopenClosedTab, window, cx);
             }
+            SidebarAction::ReopenClosedAt(id) => self.reopen_closed_at(id, window, cx),
             SidebarAction::Unsplit(ix) => {
                 let keep = self.tabs.get(ix).map_or(0, |t| t.active_pane);
                 self.unsplit(ix, keep, window, cx);

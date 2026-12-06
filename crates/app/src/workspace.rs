@@ -367,6 +367,8 @@ pub(crate) struct Workspace {
     pub(crate) active: usize,
     /// Recently closed tabs, newest last (Ctrl+Shift+T).
     closed: Vec<tabs::ClosedTab>,
+    /// Numbers the closed tabs, so the Recently closed list can name one after others close.
+    closed_seq: u64,
     /// The sidebar's own state: trees, menu, scrolling, keyboard, peek (`sidebar.rs` keeps it).
     sidebar: Entity<sidebar::Sidebar>,
     /// The window's small menu while open: a place's or heading's in the sidebar, a tab's, or the
@@ -610,6 +612,7 @@ impl Workspace {
         let sidebar_events = cx.subscribe_in(&sidebar, window, Self::on_sidebar_event);
         let mut this = Self {
             closed: Vec::new(),
+            closed_seq: 0,
             services,
             tabs: Vec::new(),
             active: 0,

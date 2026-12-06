@@ -2,7 +2,7 @@
 //! them, and opening the folders clicked in the sidebar.
 
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use arke_core::NavKind;
 use gpui::{App, Context, Focusable, KeyDownEvent, Window};
@@ -15,6 +15,10 @@ const CLOSED_TABS_MAX: usize = 20;
 
 /// A closed tab: folder of each pane, its index, and which pane was active.
 pub(super) struct ClosedTab {
+    /// Names it in the Recently closed list, after other tabs have closed behind it.
+    id: u64,
+    /// When it closed, which that list shows.
+    closed_at: SystemTime,
     paths: Vec<PathBuf>,
     at: usize,
     active_pane: usize,
@@ -320,7 +324,10 @@ impl Workspace {
         if self.closed.len() >= CLOSED_TABS_MAX {
             self.closed.remove(0);
         }
+        self.closed_seq += 1;
         self.closed.push(ClosedTab {
+            id: self.closed_seq,
+            closed_at: SystemTime::now(),
             page,
             active_pane: tab.active_pane.min(paths.len() - 1),
             ratio: tab.ratio,
@@ -341,6 +348,43 @@ impl Workspace {
         let Some(closed) = self.closed.pop() else {
             return;
         };
+        self.restore_closed(closed, window, cx);
+    }
+
+    /// Reopens the tab the Recently closed list named, wherever it sits in the stack.
+    pub(super) fn reopen_closed_at(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ix) = self.closed.iter().position(|c| c.id == id) else {
+            return;
+        };
+        let closed = self.closed.remove(ix);
+        self.restore_closed(closed, window, cx);
+    }
+
+    /// What the Recently closed list shows, newest first: the id to ask for, the name to show and
+    /// when it closed.
+    pub(super) fn closed_tabs(&self) -> Vec<(u64, String, SystemTime)> {
+        self.closed
+            .iter()
+            .rev()
+            .map(|c| {
+                let name = c.paths.first().map_or_else(String::new, |p| {
+                    p.file_name().map_or_else(
+                        || p.display().to_string(),
+                        |n| n.to_string_lossy().into_owned(),
+                    )
+                });
+                (c.id, name, c.closed_at)
+            })
+            .collect()
+    }
+
+    /// Puts a closed tab back: its folders, its split, and the page it showed.
+    fn restore_closed(&mut self, closed: ClosedTab, window: &mut Window, cx: &mut Context<Self>) {
         // Settings and the Recycle Bin exist once: when one is open in another tab, that tab
         // comes forward instead of a second copy.
         let existing = match closed.page {
@@ -587,7 +631,10 @@ impl Workspace {
                 self.closed.remove(0);
             }
             // Reopens next to the tab, on the side it was on.
+            self.closed_seq += 1;
             self.closed.push(ClosedTab {
+                id: self.closed_seq,
+                closed_at: SystemTime::now(),
                 paths: vec![path],
                 at: tab_ix + side,
                 active_pane: 0,

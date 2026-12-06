@@ -4448,3 +4448,49 @@ fn new_tabs_go_to_the_end_and_tabs_from_content_follow_their_opener(cx: &mut Tes
     assert_eq!(ws.update(cx, |ws, _| ws.tab_views().count()), 10);
     assert_eq!(active(&ws, cx), 1);
 }
+
+/// The Recently closed list: the tab menu names the tabs that closed, newest first, and picking
+/// an older one brings back that tab instead of the newest.
+#[gpui::test]
+fn the_tab_menu_lists_closed_tabs(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    let first = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &first, "load", loaded(r"C:\a"));
+    open_tabs(&ws, cx, &[r"C:\b", r"C:\c"]);
+    cx.run_until_parked();
+
+    // b closes, then c: both are remembered, c last.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.close_tab(1, window, cx);
+        ws.close_tab(1, window, cx);
+    });
+    cx.run_until_parked();
+
+    let rows = side_menus::tab_menu_drawn(cx, 0);
+    let listed: Vec<&String> = rows
+        .iter()
+        .filter(|r| {
+            ["b", "c"]
+                .iter()
+                .any(|n| r.as_str() == *n || r.starts_with(&format!("{n} ·")))
+        })
+        .collect();
+    assert_eq!(listed.len(), 2, "{rows:?}");
+    assert!(listed[0].starts_with('c'), "newest first: {listed:?}");
+    assert!(listed[1].starts_with('b'), "newest first: {listed:?}");
+
+    // Picking the older one brings back that tab, not the newest.
+    side_menus::run_tab_menu(cx, 0, listed[1]);
+    cx.run_until_parked();
+    ws.update(cx, |ws, cx| {
+        assert!(
+            tab_paths(ws, cx).contains(&Some(p(r"C:\b"))),
+            "{:?}",
+            tab_paths(ws, cx)
+        );
+    });
+}
