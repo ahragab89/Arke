@@ -700,6 +700,8 @@ impl Workspace {
             .map_or_else(|| default.clone(), str::to_owned);
         let input = cx.new(|cx| {
             let mut input = TextInput::new("", cx);
+            // As wide as the name it edits, up to the sidebar's edge.
+            input.set_fit_content(true, cx);
             input.set_text(text, cx);
             input.select_all_text(cx);
             input
