@@ -936,4 +936,4 @@ mod tests {
         // Nothing visible at all: nothing to show.
         assert_eq!(pick_icon([Some(square(48, (0, 0, 0, 0)))]), None);
     }
-            }
+}
