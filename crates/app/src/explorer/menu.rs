@@ -174,6 +174,8 @@ pub(crate) enum MenuCommand {
     SortBy(arke_core::SortColumn),
     /// Background menu "Sort by": ascending (`true`) or descending.
     SortDirection(bool),
+    /// Background menu "Sort by": where folders go, as the flyout's last section does.
+    SortFolder(crate::settings::FolderOrder),
     RevealInExplorer,
     MoreOptions,
     /// Pin or unpin (the current folder if nothing is selected). Goes to the tiles if one is free,

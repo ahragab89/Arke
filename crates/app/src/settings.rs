@@ -720,8 +720,23 @@ pub(crate) enum FolderOrder {
     First,
     /// Always first: on top in both directions (#499).
     AlwaysFirst,
+    /// Files first: the folder block goes last in both directions, the opposite of
+    /// [`Self::AlwaysFirst`].
+    FilesFirst,
     /// Mixed with files.
     Mixed,
+}
+
+impl FolderOrder {
+    /// `sort` with the folder ordering this setting names.
+    pub(crate) fn in_sort(self, sort: SortSpec) -> SortSpec {
+        let sort = sort.with_always_first(self == Self::AlwaysFirst);
+        let sort = sort.with_files_first(self == Self::FilesFirst);
+        SortSpec {
+            mixed: self == Self::Mixed,
+            ..sort
+        }
+    }
 }
 
 /// UI language.
@@ -1252,12 +1267,11 @@ const NET_PLACES_MAX: usize = 6;
 impl Settings {
     /// Default sort from settings.
     pub(crate) fn default_sort(&self) -> SortSpec {
-        SortSpec::by(
+        self.folders.in_sort(SortSpec::by(
             self.sort_by.column(),
             !self.sort_descending,
-            self.folders == FolderOrder::Mixed,
-        )
-        .with_always_first(self.folders == FolderOrder::AlwaysFirst)
+            false,
+        ))
     }
 
     pub(crate) fn remember(&mut self, path: &Path) {
@@ -2257,6 +2271,17 @@ mod tests {
         assert!(
             SortSpec {
                 ascending: false,
+                ..spec
+            }
+            .folders_lead()
+        );
+        let files = load(br#"{"folders": "files_first"}"#);
+        assert_eq!(files.folders, FolderOrder::FilesFirst);
+        let spec = files.default_sort();
+        assert!(!spec.mixed && spec.files_first && !spec.always_first);
+        assert!(
+            !SortSpec {
+                ascending: true,
                 ..spec
             }
             .folders_lead()

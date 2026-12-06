@@ -140,6 +140,8 @@ icons![
     WinClose => "win-close",
     // Menu check mark
     Check => "check",
+    // Filter (funnel)
+    Filter => "filter",
     Settings => "settings",
     Menu => "menu",
     Sidebar => "sidebar",

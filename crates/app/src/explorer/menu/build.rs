@@ -436,7 +436,22 @@ impl Explorer {
                 C::SortDirection(false),
                 !sort.ascending,
             ),
+            MenuEntry::Separator,
         ]);
+        // Where folders go, the same rows the flyout's last section has (#499).
+        let folder_order = self.folder_order();
+        children.extend(
+            crate::explorer::sortopts::FOLDER_ORDERS
+                .into_iter()
+                .map(|order| {
+                    checked_item(
+                        crate::explorer::sortopts::folder_order_label(order),
+                        None,
+                        C::SortFolder(order),
+                        folder_order == order,
+                    )
+                }),
+        );
         let label = t!("settings.sort_by");
         let access = own_access("sort_by", &label, None);
         MenuEntry::Submenu {
@@ -973,6 +988,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             | C::ViewColumns
             | C::SortBy(_)
             | C::SortDirection(_)
+            | C::SortFolder(_)
             | C::Refresh => Some("view"),
             C::KeepOnDevice | C::FreeUpSpace => Some("cloud"),
             C::AddToShelf => Some("shelf"),

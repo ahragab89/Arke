@@ -152,14 +152,16 @@ pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElem
     )
 }
 
-/// The "Folders" dropdown's options (#499): before files (File Explorer), always first, mixed.
-fn folder_order_options() -> [(FolderOrder, Cow<'static, str>); 3] {
+/// The "Folders" dropdown's options (#499): before files (File Explorer), always first, files
+/// first, mixed.
+fn folder_order_options() -> [(FolderOrder, Cow<'static, str>); 4] {
     [
         (FolderOrder::First, t!("settings.folders_first")),
         (
             FolderOrder::AlwaysFirst,
             t!("settings.folders_always_first"),
         ),
+        (FolderOrder::FilesFirst, t!("settings.folders_files_first")),
         (FolderOrder::Mixed, t!("settings.folders_mixed")),
     ]
 }
@@ -258,9 +260,9 @@ fn folder_views_card(s: &Settings, cx: &mut App) -> AnyElement {
 mod folder_order_tests {
     use super::*;
 
-    /// #499: the Folders dropdown has three choices, each with its own words and value.
+    /// #499: the Folders dropdown has four choices, each with its own words and value.
     #[test]
-    fn the_folders_dropdown_has_three_options() {
+    fn the_folders_dropdown_has_four_options() {
         let options = folder_order_options();
         let values: Vec<FolderOrder> = options.iter().map(|(v, _)| *v).collect();
         assert_eq!(
@@ -268,6 +270,7 @@ mod folder_order_tests {
             [
                 FolderOrder::First,
                 FolderOrder::AlwaysFirst,
+                FolderOrder::FilesFirst,
                 FolderOrder::Mixed
             ]
         );
@@ -275,6 +278,6 @@ mod folder_order_tests {
         assert!(labels.iter().all(|l| !l.is_empty()));
         labels.sort();
         labels.dedup();
-        assert_eq!(labels.len(), 3, "three different labels");
+        assert_eq!(labels.len(), 4, "four different labels");
     }
 }

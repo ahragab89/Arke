@@ -73,13 +73,24 @@ fn the_sort_flyout_sorts_the_list(cx: &mut TestAppContext) {
     for id in [
         "sort-by-name",
         "sort-by-modified",
+        "sort-by-created",
         "sort-by-type",
         "sort-by-size",
-        "sort-by-created",
         "sort-by-extension",
         "sort-by-attributes",
+        "sort-then-name",
+        "sort-then-modified",
+        "sort-then-created",
+        "sort-then-type",
+        "sort-then-size",
+        "sort-then-extension",
+        "sort-then-attributes",
         "sort-ascending",
         "sort-descending",
+        "sort-folder-before",
+        "sort-folder-folders",
+        "sort-folder-files",
+        "sort-folder-mixed",
     ] {
         assert!(cx.debug_bounds(id).is_some(), "{id} in the flyout");
     }
@@ -186,14 +197,19 @@ fn the_background_menu_sorts_the_list(cx: &mut TestAppContext) {
             vec![
                 t!("col.name").into_owned(),
                 t!("col.modified").into_owned(),
+                t!("col.created").into_owned(),
                 t!("col.type").into_owned(),
                 t!("col.size").into_owned(),
-                t!("col.created").into_owned(),
                 t!("col.extension").into_owned(),
                 t!("col.attributes").into_owned(),
                 "—".to_owned(),
                 t!("settings.ascending").into_owned(),
                 t!("settings.descending").into_owned(),
+                "—".to_owned(),
+                t!("settings.folders_first").into_owned(),
+                t!("sort.folders_first").into_owned(),
+                t!("sort.files_first").into_owned(),
+                t!("sort.folders_together").into_owned(),
             ]
         ))
     );
@@ -201,11 +217,12 @@ fn the_background_menu_sorts_the_list(cx: &mut TestAppContext) {
         submenu_checks(&view, cx),
         [
             t!("col.name").into_owned(),
-            t!("settings.ascending").into_owned()
+            t!("settings.ascending").into_owned(),
+            t!("settings.folders_first").into_owned()
         ]
     );
-    // Name, Date modified, Type, Size.
-    cx.simulate_keystrokes("down down down enter");
+    // Name, Date modified, Date created, Type, Size.
+    cx.simulate_keystrokes("down down down down enter");
     assert!(menu_labels(&view, cx).is_none(), "the menu closed");
     wait_until(cx, &view, "largest first", |v| {
         names(v) == ["b.txt", "a.txt", "c.jpg"]
@@ -224,7 +241,139 @@ fn the_background_menu_sorts_the_list(cx: &mut TestAppContext) {
         submenu_checks(&view, cx),
         [
             t!("col.size").into_owned(),
-            t!("settings.ascending").into_owned()
+            t!("settings.ascending").into_owned(),
+            t!("settings.folders_first").into_owned()
         ]
     );
+}
+
+/// The flyout's three levels: the columns' + makes a second and a third key, the "Then by" rows
+/// turn and remove them, and the last section moves the folders.
+#[gpui::test]
+fn the_sort_flyout_builds_three_keys_and_moves_the_folders(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\s", vec![dir("z"), file("a.txt", 5), file("b.txt", 9)]);
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\s");
+    wait_until(cx, &view, "load", loaded(r"C:\s"));
+    click(cx, "sort-options");
+
+    click(cx, "sort-by-size");
+    assert_eq!(
+        view.update(cx, |v, _| (v.sort.column, v.sort.key_count())),
+        (SortColumn::Size, 1)
+    );
+
+    // A + adds the column as the next key, without making it the one sorted by.
+    click(cx, "sort-then-name");
+    assert_eq!(
+        view.update(cx, |v, _| {
+            (
+                v.sort.column,
+                v.sort.then[0].map(|k| (k.column, k.ascending)),
+            )
+        }),
+        (SortColumn::Size, Some((SortColumn::Name, true))),
+        "Name second, in its own direction"
+    );
+    click(cx, "sort-then-created");
+    assert_eq!(view.update(cx, |v, _| v.sort.key_count()), 3);
+
+    // The row under "Then by" turns the key; its × takes it away and the keys close up.
+    click(cx, "sort-then-row-2");
+    assert_eq!(
+        view.update(cx, |v, _| v.sort.then[0].map(|k| k.ascending)),
+        Some(false)
+    );
+    click(cx, "sort-then-remove-2");
+    assert_eq!(
+        view.update(cx, |v, _| {
+            (v.sort.key_count(), v.sort.then[0].map(|k| k.column))
+        }),
+        (2, Some(SortColumn::Created)),
+        "the third key moved up"
+    );
+
+    // Where folders go is the setting, and this tab's sort follows it.
+    click(cx, "sort-folder-files");
+    assert!(
+        view.update(cx, |v, _| v.sort.files_first && !v.sort.always_first),
+        "files lead, so the folder block goes last"
+    );
+    assert_eq!(
+        cx.update(|_, cx| {
+            crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .folders
+        }),
+        crate::settings::FolderOrder::FilesFirst
+    );
+    assert!(is_open(&view, cx), "stays open");
+    cx.simulate_keystrokes("escape");
+    assert!(!is_open(&view, cx));
+}
+
+/// The funnel beside Sort lists the folder's own extensions and writes the terms the search
+/// panel's filters write, so the two always agree (`explorer/funnel.rs`).
+#[gpui::test]
+fn the_funnel_narrows_the_folder(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\s",
+        vec![file("a.txt", 5), file("b.txt", 9), file("c.jpg", 1)],
+    );
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\s");
+    wait_until(cx, &view, "load", loaded(r"C:\s"));
+    click(cx, "funnel");
+    assert!(view.update(cx, |v, _| v.funnel.is_open()));
+    for id in [
+        "funnel-ext-txt",
+        "funnel-ext-jpg",
+        "funnel-size-any",
+        "funnel-size-1",
+        "funnel-date-1",
+        "funnel-contents",
+    ] {
+        assert!(cx.debug_bounds(id).is_some(), "{id} in the funnel");
+    }
+
+    click(cx, "funnel-ext-txt");
+    assert!(
+        view.update(cx, |v, _| v.query.contains("ext:txt")),
+        "the extension became a term: {}",
+        view.update(cx, |v, _| v.query.clone())
+    );
+    wait_until(cx, &view, "text files only", |v| {
+        names(v) == ["a.txt", "b.txt"]
+    });
+
+    // A second extension joins the same term; the rows read their checks back from it.
+    click(cx, "funnel-ext-jpg");
+    assert!(
+        view.update(cx, |v, _| v.query.contains("ext:txt;jpg")),
+        "both extensions in one term: {}",
+        view.update(cx, |v, _| v.query.clone())
+    );
+    wait_until(cx, &view, "all three again", |v| names(v).len() == 3);
+
+    // The presets are the search panel's own.
+    click(cx, "funnel-size-1");
+    assert!(
+        view.update(cx, |v, _| v.query.contains("size:>1mb")),
+        "the size preset: {}",
+        view.update(cx, |v, _| v.query.clone())
+    );
+    wait_until(cx, &view, "nothing over a megabyte", |v| {
+        names(v).is_empty()
+    });
+
+    click(cx, "funnel-contents");
+    assert!(
+        view.update(cx, |v, _| v.query.contains("content:")),
+        "contents on: {}",
+        view.update(cx, |v, _| v.query.clone())
+    );
+
+    cx.simulate_keystrokes("escape");
+    assert!(!view.update(cx, |v, _| v.funnel.is_open()));
 }

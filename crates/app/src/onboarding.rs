@@ -272,6 +272,7 @@ impl Item {
             | Self::ConfirmRecycle(v) => on_off(v),
             Self::Folders(FolderOrder::First) => t!("settings.folders_first"),
             Self::Folders(FolderOrder::AlwaysFirst) => t!("settings.folders_always_first"),
+            Self::Folders(FolderOrder::FilesFirst) => t!("settings.folders_files_first"),
             Self::Folders(FolderOrder::Mixed) => t!("settings.folders_mixed"),
             Self::Sort(by, descending) => Cow::Owned(format!(
                 "{}, {}",

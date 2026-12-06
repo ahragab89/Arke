@@ -257,6 +257,10 @@ impl Explorer {
             .when(!self.search.mode && !fold.sort_folded(), |d| {
                 d.child(self.render_sort_options(window, cx))
             })
+            // Search results are narrowed by the search panel; the funnel is the folder's own.
+            .when(!self.search.mode && !fold.sort_folded(), |d| {
+                d.child(self.render_funnel(window, cx))
+            })
             .when(switcher, |d| d.child(self.render_view_switcher(window, cx)))
             .when(!switcher, |d| {
                 d.child(self.render_view_options(false, window, cx))

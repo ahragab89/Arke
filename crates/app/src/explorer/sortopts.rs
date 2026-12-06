@@ -1,8 +1,10 @@
-//! Sort flyout, opened from the Sort button beside the view switcher (#179). Like the Files app's
-//! sort menu: the columns the list can be sorted by, the current one checked, then Ascending and
-//! Descending. Icons and Columns have no column headers, so this is how they are sorted; in
-//! Details it is the same as the headers. The background menu's "Sort by" submenu offers the same
-//! choices (`explorer/menu/build.rs`).
+//! Sort flyout, opened from the Sort button beside the view switcher (#179). Three sections, like
+//! the sort menu people know from other file managers: the columns the list can be sorted by (the
+//! current one checked, a `+` on the others adding that column as the next key), Ascending and
+//! Descending, "Then by" with the further keys those `+` added, and where folders go. Icons and
+//! Columns have no column headers, so this is how they are sorted; in Details it is the same as the
+//! headers (Shift+click adds a further key there too). The background menu's "Sort by" submenu
+//! offers the same choices (`explorer/menu/build.rs`).
 //!
 //! A choice goes through [`Explorer::set_sort`], as a header click does: the list resorts and the
 //! sort is remembered for the folder. The flyout stays open, so a column and a direction can be
@@ -19,26 +21,35 @@ use gpui::{
 use rust_i18n::t;
 
 use super::Explorer;
-use super::toolbar::{Choice, Mark, ToolbarStop as _};
+use super::toolbar::{Choice, Mark, ToolbarStop as _, change};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
+use crate::settings::FolderOrder;
 use crate::theme;
 use crate::workspace::TooltipBelowExt as _;
 
 fn panel_w() -> gpui::Pixels {
-    crate::theme::scaled_px(240.)
+    crate::theme::scaled_px(250.)
 }
 
-/// The columns offered, in the order of the Files app's menu and then the extra ones. Link target
-/// has nothing to sort by (see `Col::sort_column`).
+/// The columns offered, in the order of the sort menu: the four people sort by most, then the
+/// columns of their own. Link target has nothing to sort by (see `Col::sort_column`).
 pub(super) const SORT_COLUMNS: [SortColumn; 7] = [
     SortColumn::Name,
     SortColumn::Modified,
+    SortColumn::Created,
     SortColumn::Type,
     SortColumn::Size,
-    SortColumn::Created,
     SortColumn::Extension,
     SortColumn::Attributes,
+];
+
+/// Where folders go, in the order the flyout and the menu list them.
+pub(super) const FOLDER_ORDERS: [FolderOrder; 4] = [
+    FolderOrder::First,
+    FolderOrder::AlwaysFirst,
+    FolderOrder::FilesFirst,
+    FolderOrder::Mixed,
 ];
 
 /// The column's name, as its Details header shows it.
@@ -51,6 +62,17 @@ pub(super) fn column_label(column: SortColumn) -> Cow<'static, str> {
         SortColumn::Created => t!("col.created"),
         SortColumn::Extension => t!("col.extension"),
         SortColumn::Attributes => t!("col.attributes"),
+    }
+}
+
+/// Where folders go, as the sort menu words it: File Explorer's "before files", folders always on
+/// top, files first, or the two mixed.
+pub(super) fn folder_order_label(order: FolderOrder) -> Cow<'static, str> {
+    match order {
+        FolderOrder::First => t!("settings.folders_first"),
+        FolderOrder::AlwaysFirst => t!("sort.folders_first"),
+        FolderOrder::FilesFirst => t!("sort.files_first"),
+        FolderOrder::Mixed => t!("sort.folders_together"),
     }
 }
 
@@ -67,13 +89,25 @@ const fn column_key(column: SortColumn) -> &'static str {
     }
 }
 
-/// The flyout's choices in order: the columns, then the directions.
-pub(super) fn sort_choices() -> Vec<Choice> {
-    SORT_COLUMNS
-        .into_iter()
-        .map(Choice::SortBy)
-        .chain([Choice::SortOrder(true), Choice::SortOrder(false)])
-        .collect()
+/// The flyout's choices in order, as drawn: the columns (each with its `+` when it is not the
+/// primary one), the directions, the further keys, then where folders go.
+pub(super) fn sort_choices(sort: &SortSpec) -> Vec<Choice> {
+    let mut choices = Vec::new();
+    for column in SORT_COLUMNS {
+        choices.push(Choice::SortBy(column));
+        if column != sort.column {
+            choices.push(Choice::SortThen(column));
+        }
+    }
+    choices.extend([Choice::SortOrder(true), Choice::SortOrder(false)]);
+    choices.extend(
+        sort.then
+            .iter()
+            .flatten()
+            .map(|key| Choice::SortThenFlip(key.column)),
+    );
+    choices.extend(FOLDER_ORDERS.map(Choice::SortFolder));
+    choices
 }
 
 /// The sort flyout's own state: whether it is open and its fade out. Only this module changes
@@ -99,6 +133,19 @@ impl SortOptions {
 }
 
 impl Explorer {
+    /// The folder ordering the list on screen is in, as the setting names it.
+    pub(super) fn folder_order(&self) -> FolderOrder {
+        if self.sort.mixed {
+            FolderOrder::Mixed
+        } else if self.sort.files_first {
+            FolderOrder::FilesFirst
+        } else if self.sort.always_first {
+            FolderOrder::AlwaysFirst
+        } else {
+            FolderOrder::First
+        }
+    }
+
     /// Opens or closes the flyout from the keyboard or a screen reader: open, it takes the focus
     /// on the column sorted by.
     fn toggle_sort_options_by_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -153,6 +200,35 @@ impl Explorer {
             ..self.sort
         };
         self.set_sort(sort, cx);
+    }
+
+    /// A column's `+` in the flyout: the column becomes the next further key, or stops being one
+    /// when it already is (as Shift+click on its header does).
+    pub(super) fn toggle_then_key(&mut self, column: SortColumn, cx: &mut Context<Self>) {
+        if self.sort.column == column {
+            return;
+        }
+        let sort = self.sort.then_toggled(column);
+        self.set_sort(sort, cx);
+    }
+
+    /// A further key's row in the flyout: its direction turns.
+    pub(super) fn flip_then_key(&mut self, column: SortColumn, cx: &mut Context<Self>) {
+        let sort = self.sort.then_flipped(column);
+        if sort == self.sort {
+            return;
+        }
+        self.set_sort(sort, cx);
+    }
+
+    /// Where folders go, from the flyout or the menu: the setting (every tab follows) and the
+    /// sort of this one.
+    pub(super) fn pick_folder_order(&mut self, order: FolderOrder, cx: &mut Context<Self>) {
+        change(cx, |s| s.folders = order);
+        let sort = order.in_sort(self.sort);
+        if sort != self.sort {
+            self.set_sort(sort, cx);
+        }
     }
 
     /// The Sort button with the open flyout under it. Beside the sort icon, a small arrow shows
@@ -265,27 +341,87 @@ impl Explorer {
         root.into_any_element()
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the panel's sections, in the order shown"
+    )]
     fn sort_options_panel(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let sort = self.sort;
-        let choices = sort_choices();
+        let choices = sort_choices(&sort);
         let mark =
             |choice: Choice| self.flyout_mark(choices.iter().position(|c| *c == choice), window);
         let columns: Vec<AnyElement> = SORT_COLUMNS
             .into_iter()
             .map(|column| {
-                choice_row(
-                    ("sort-by", column as usize).into(),
-                    format!("sort-by-{}", column_key(column)),
-                    column_label(column),
-                    (sort.column == column, mark(Choice::SortBy(column))),
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.pick_sort_column(column, cx);
-                    }),
-                )
+                let label = column_label(column).into_owned();
+                let level = sort.key_of(column).map(|(ix, _)| ix + 1);
+                let primary = level == Some(1);
+                let (claim, ring) = mark(Choice::SortBy(column));
+                // A further key's `+` takes it away again; another column's adds it.
+                let further = column != sort.column;
+                let (add_claim, add_ring) = mark(Choice::SortThen(column));
+                let plus = further.then(|| {
+                    key_button(
+                        ("sort-then", column as usize).into(),
+                        format!("sort-then-{}", column_key(column)),
+                        if level.is_some() {
+                            t!("sort.then_remove").into_owned()
+                        } else {
+                            t!("sort.then_add").into_owned()
+                        },
+                        level.is_some(),
+                        (add_claim, add_ring),
+                        cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            this.toggle_then_key(column, cx);
+                        }),
+                    )
+                });
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(theme::s_2())
+                    .child(
+                        div()
+                            .id(("sort-by", column as usize))
+                            .debug_selector(move || format!("sort-by-{}", column_key(column)))
+                            .a11y(gpui::Role::RadioButton, label.clone())
+                            .aria_toggled(crate::a11y::toggled(primary))
+                            .when(
+                                claim,
+                                gpui::StatefulInteractiveElement::aria_active_descendant,
+                            )
+                            .when(ring, |d| d.shadow(crate::theme::focus_ring()))
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap(theme::s_8())
+                            .h(theme::h_ctl_md())
+                            .px(theme::s_8())
+                            .rounded(theme::r_8())
+                            .cursor_pointer()
+                            .hover(|s| s.bg(theme::wash()))
+                            .child(level_marker(level))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .when(primary, |d| d.font_weight(theme::FW_STRONG))
+                                    .child(label),
+                            )
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.pick_sort_column(column, cx);
+                            })),
+                    )
+                    .children(plus)
+                    .into_any_element()
             })
             .collect();
         let directions: Vec<AnyElement> = [true, false]
@@ -310,6 +446,91 @@ impl Explorer {
                 )
             })
             .collect();
+        // "Then by": the further keys the columns' + added, each with its direction and a way out.
+        let further: Vec<AnyElement> = sort
+            .keys()
+            .skip(1)
+            .enumerate()
+            .map(|(i, key)| {
+                let level = i + 2;
+                let label = column_label(key.column).into_owned();
+                let (claim, ring) = mark(Choice::SortThenFlip(key.column));
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(theme::s_2())
+                    .child(
+                        div()
+                            .id(("sort-then-row", level))
+                            .debug_selector(move || format!("sort-then-row-{level}"))
+                            .a11y(
+                                gpui::Role::Button,
+                                format!("{label}, {}, {}", t!("sort.then_flip"), level),
+                            )
+                            .when(
+                                claim,
+                                gpui::StatefulInteractiveElement::aria_active_descendant,
+                            )
+                            .when(ring, |d| d.shadow(crate::theme::focus_ring()))
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap(theme::s_8())
+                            .h(theme::h_ctl_md())
+                            .px(theme::s_8())
+                            .rounded(theme::r_8())
+                            .cursor_pointer()
+                            .hover(|s| s.bg(theme::wash()))
+                            .child(level_marker(Some(level)))
+                            .child(div().flex_1().min_w_0().truncate().child(label.clone()))
+                            .child(direction_arrow(key.ascending))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.flip_then_key(key.column, cx);
+                            })),
+                    )
+                    .child(key_button(
+                        ("sort-then-remove", level).into(),
+                        format!("sort-then-remove-{level}"),
+                        format!("{}, {}", t!("sort.then_remove"), label),
+                        true,
+                        (false, false),
+                        cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.toggle_then_key(key.column, cx);
+                        }),
+                    ))
+                    .into_any_element()
+            })
+            .collect();
+        let then_rows: Vec<AnyElement> = if further.is_empty() {
+            vec![
+                div()
+                    .px(theme::s_8())
+                    .py(theme::s_2())
+                    .text_size(theme::fs_12())
+                    .text_color(theme::text_subtle())
+                    .child(t!("sort.then_hint").to_string())
+                    .into_any_element(),
+            ]
+        } else {
+            further
+        };
+        let folders: Vec<AnyElement> = FOLDER_ORDERS
+            .into_iter()
+            .map(|order| {
+                let checked = self.folder_order() == order;
+                choice_row(
+                    ("sort-folder", order as usize).into(),
+                    format!("sort-folder-{}", folder_order_key(order)),
+                    folder_order_label(order),
+                    (checked, mark(Choice::SortFolder(order))),
+                    cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.pick_folder_order(order, cx);
+                    }),
+                )
+            })
+            .collect();
         div()
             .id("sort-options-panel")
             .a11y(gpui::Role::Dialog, t!("view.sort"))
@@ -327,9 +548,109 @@ impl Explorer {
             .text_color(theme::text())
             .child(super::viewopts::section_label(t!("settings.sort_by")))
             .children(columns)
-            .child(div().my(theme::s_4()).h(px(1.)).bg(theme::line()))
+            .child(divider())
             .children(directions)
+            .child(divider())
+            .child(super::viewopts::section_label(t!("sort.then_by")))
+            .children(then_rows)
+            .child(divider())
+            .child(super::viewopts::section_label(t!("settings.folders")))
+            .children(folders)
     }
+}
+
+/// Short stable name of a folder ordering, for test selectors.
+const fn folder_order_key(order: FolderOrder) -> &'static str {
+    match order {
+        FolderOrder::First => "before",
+        FolderOrder::AlwaysFirst => "folders",
+        FolderOrder::FilesFirst => "files",
+        FolderOrder::Mixed => "mixed",
+    }
+}
+
+fn divider() -> impl IntoElement {
+    div().my(theme::s_4()).h(px(1.)).bg(theme::line())
+}
+
+/// The column's place in the sort: a check for the one it is sorted by, its number for the
+/// further keys, and the width of a check when it is not in the sort at all.
+fn level_marker(level: Option<usize>) -> AnyElement {
+    match level {
+        None => div().flex_none().size(theme::icon()).into_any_element(),
+        Some(1) => svg()
+            .path(Icon::Check.path())
+            .flex_none()
+            .size(theme::icon())
+            .text_color(theme::signal())
+            .into_any_element(),
+        Some(n) => div()
+            .flex_none()
+            .size(theme::icon())
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(theme::fs_11())
+            .text_color(theme::signal())
+            .child(n.to_string())
+            .into_any_element(),
+    }
+}
+
+/// The direction of a further key: the header's small arrow, up for ascending.
+fn direction_arrow(ascending: bool) -> AnyElement {
+    svg()
+        .path(Icon::ChevronRight.path())
+        .size(theme::icon_sm())
+        .flex_none()
+        .text_color(theme::text_muted())
+        .with_transformation(gpui::Transformation::rotate(gpui::radians(if ascending {
+            -std::f32::consts::FRAC_PI_2
+        } else {
+            std::f32::consts::FRAC_PI_2
+        })))
+        .into_any_element()
+}
+
+/// The `+` that adds a column as a further key, the `×` that takes one away.
+fn key_button(
+    id: ElementId,
+    selector: String,
+    label: String,
+    remove: bool,
+    (claim, ring): Mark,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> AnyElement {
+    div()
+        .id(id)
+        .debug_selector(move || selector)
+        .a11y(gpui::Role::Button, label)
+        .when(
+            claim,
+            gpui::StatefulInteractiveElement::aria_active_descendant,
+        )
+        .when(ring, |d| d.shadow(crate::theme::focus_ring()))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(theme::icon_sm())
+        .rounded(theme::r_4())
+        .cursor_pointer()
+        .text_color(theme::text_subtle())
+        .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
+        .child(
+            svg()
+                .path(if remove {
+                    Icon::Close.path()
+                } else {
+                    Icon::Plus.path()
+                })
+                .flex_none()
+                .size(theme::icon_sm()),
+        )
+        .on_click(on_click)
+        .into_any_element()
 }
 
 /// One choice in the flyout: a check when it is the current one, then its name; `(claim, ring)`:

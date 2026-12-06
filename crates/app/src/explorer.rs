@@ -57,6 +57,7 @@ mod preview;
 mod refresh_flash;
 #[cfg(test)]
 pub(crate) use refresh_flash::TINT as REFRESH_TINT;
+mod funnel;
 pub(crate) mod scope;
 mod search;
 pub(crate) mod search_select;
@@ -835,6 +836,8 @@ pub(crate) struct Explorer {
     pub(crate) view_options: viewopts::ViewOptions,
     /// The sort flyout (`sortopts.rs` keeps it).
     pub(crate) sort_options: sortopts::SortOptions,
+    /// The filter panel (`funnel.rs` keeps it).
+    pub(crate) funnel: funnel::Funnel,
     /// Details view tree: expanded folders and their listings (`explorer/tree.rs`).
     tree: tree::Tree,
     pub(crate) media: Entity<MediaStore>,
@@ -1183,6 +1186,7 @@ impl Explorer {
             icons: icons::IconZoom::default(),
             view_options: viewopts::ViewOptions::new(),
             sort_options: sortopts::SortOptions::new(),
+            funnel: funnel::Funnel::new(),
             tree: tree::Tree::new(settings.read(cx).settings.details_tree),
             media,
             owner: Self::owner_from(window),

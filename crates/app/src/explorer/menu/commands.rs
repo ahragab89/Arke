@@ -127,6 +127,7 @@ impl Explorer {
             C::ViewColumns => self.view_columns(&crate::explorer::ViewColumns, window, cx),
             C::SortBy(column) => self.pick_sort_column(column, cx),
             C::SortDirection(ascending) => self.pick_sort_direction(ascending, cx),
+            C::SortFolder(order) => self.pick_folder_order(order, cx),
             C::CopyPath => self.copy_paths(&targets),
             C::CopyRelativePath => self.copy_relative_paths(&targets),
             C::CopyAddress => self.copy_address(&targets),

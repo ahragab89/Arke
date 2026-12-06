@@ -3372,6 +3372,14 @@ settings.folders_always_first:
   es: Siempre primero
   pt-BR: Sempre primeiro
   ja: 常に先頭
+settings.folders_files_first:
+  en: "Files before folders"
+  zh-TW: "排在資料夾前面"
+  zh-CN: "排在文件夹前面"
+  de: Vor Ordnern
+  es: Antes que las carpetas
+  pt-BR: Antes das pastas
+  ja: "フォルダーより前"
 settings.folders_mixed:
   en: "Mixed with files"
   zh-TW: "和檔案一起排"
@@ -11820,3 +11828,85 @@ elevate.continue:
   es: "Continuar"
   pt-BR: "Continuar"
   ja: "続行"
+
+sort.folders_first:
+  en: "Folders first"
+  zh-TW: "資料夾排前面"
+  zh-CN: "文件夹排前面"
+  de: Ordner zuerst
+  es: Carpetas primero
+  pt-BR: Pastas primeiro
+  ja: "フォルダーを先頭"
+sort.files_first:
+  en: "Files first"
+  zh-TW: "檔案排前面"
+  zh-CN: "文件排前面"
+  de: Dateien zuerst
+  es: Archivos primero
+  pt-BR: Arquivos primeiro
+  ja: "ファイルを先頭"
+sort.folders_together:
+  en: "Files and folders together"
+  zh-TW: "檔案和資料夾一起排"
+  zh-CN: "文件和文件夹一起排"
+  de: Dateien und Ordner gemischt
+  es: Archivos y carpetas juntos
+  pt-BR: Arquivos e pastas juntos
+  ja: "ファイルとフォルダーを混在"
+sort.then_by:
+  en: "Then by"
+  zh-TW: "其次依"
+  zh-CN: "其次按"
+  de: "Dann nach"
+  es: "Luego por"
+  pt-BR: "Depois por"
+  ja: "次に"
+sort.then_add:
+  en: "Add as a further key"
+  zh-TW: "加為下一個排序依據"
+  zh-CN: "加为下一个排序依据"
+  de: "Als weiteren Schlüssel hinzufügen"
+  es: "Añadir como clave siguiente"
+  pt-BR: "Adicionar como chave seguinte"
+  ja: "次の並べ替え条件に追加"
+sort.then_remove:
+  en: "Remove from the sort"
+  zh-TW: "從排序中移除"
+  zh-CN: "从排序中移除"
+  de: "Aus der Sortierung entfernen"
+  es: "Quitar de la ordenación"
+  pt-BR: "Remover da ordenação"
+  ja: "並べ替えから外す"
+sort.then_flip:
+  en: "Turn this key"
+  zh-TW: "切換這個依據的方向"
+  zh-CN: "切换这个依据的方向"
+  de: "Richtung dieses Schlüssels umkehren"
+  es: "Cambiar la dirección de esta clave"
+  pt-BR: "Inverter esta chave"
+  ja: "この条件の向きを変える"
+sort.then_hint:
+  en: "Add a second key with +"
+  zh-TW: "用 + 加入第二個排序依據"
+  zh-CN: "用 + 添加第二个排序依据"
+  de: "Zweiten Schlüssel mit + hinzufügen"
+  es: "Añade una segunda clave con +"
+  pt-BR: "Adicione uma segunda chave com +"
+  ja: "+ で次の条件を追加"
+
+filter.funnel:
+  en: "Filter"
+  zh-TW: "篩選"
+  zh-CN: "筛选"
+  de: "Filtern"
+  es: "Filtrar"
+  pt-BR: "Filtrar"
+  ja: "絞り込み"
+filter.no_values:
+  en: "No file types in this folder"
+  zh-TW: "這個資料夾沒有檔案類型"
+  zh-CN: "这个文件夹没有文件类型"
+  de: "Keine Dateitypen in diesem Ordner"
+  es: "No hay tipos de archivo en esta carpeta"
+  pt-BR: "Nenhum tipo de arquivo nesta pasta"
+  ja: "このフォルダーにファイルの種類はありません"

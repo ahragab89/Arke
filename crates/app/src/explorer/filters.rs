@@ -166,7 +166,7 @@ fn type_label(t: TypeFilter) -> Cow<'static, str> {
     }
 }
 
-fn size_label(p: SizePreset) -> Cow<'static, str> {
+pub(super) fn size_label(p: SizePreset) -> Cow<'static, str> {
     match p {
         SizePreset::Over1Mb => t!("filter.size_over", size = "1 MB"),
         SizePreset::Over100Mb => t!("filter.size_over", size = "100 MB"),
@@ -175,7 +175,7 @@ fn size_label(p: SizePreset) -> Cow<'static, str> {
     }
 }
 
-fn date_label(p: DatePreset) -> Cow<'static, str> {
+pub(super) fn date_label(p: DatePreset) -> Cow<'static, str> {
     match p {
         DatePreset::Today => t!("filter.date_today"),
         DatePreset::ThisWeek => t!("filter.date_week"),
@@ -324,6 +324,21 @@ impl Explorer {
         if focus_box || !self.panel.focus.is_focused(window) {
             window.focus(&focus, cx);
         }
+        cx.notify();
+    }
+
+    /// Writes the box text without opening the search panel: the funnel narrows the folder from
+    /// the toolbar, and the panel under the box would open over the list for no reason.
+    pub(super) fn write_query_quiet(&mut self, text: String, cx: &mut Context<Self>) {
+        let (terms, rest) = iq::take_conditions(&text, false);
+        self.filter_terms = terms;
+        self.filter_input.update(cx, |input, cx| {
+            input.replace_text(rest.clone(), cx);
+            let at = rest.len();
+            input.select_range(at..at, cx);
+        });
+        self.query = iq::join_conditions(&self.filter_terms, &rest);
+        self.on_query_changed(cx);
         cx.notify();
     }
 

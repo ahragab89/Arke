@@ -112,6 +112,7 @@ impl Explorer {
             // Where folders go is one setting for every folder
             mixed: self.folder_view.defaults.0.mixed,
             always_first: self.folder_view.defaults.0.always_first,
+            files_first: self.folder_view.defaults.0.files_first,
             then: view.then,
             sections: None,
         }
@@ -193,7 +194,8 @@ impl Explorer {
         if self.is_downloads(path) {
             return (
                 SortSpec::by(SortColumn::Modified, false, sort.mixed)
-                    .with_always_first(sort.always_first),
+                    .with_always_first(sort.always_first)
+                    .with_files_first(sort.files_first),
                 view,
             );
         }

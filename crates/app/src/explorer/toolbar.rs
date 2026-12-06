@@ -300,8 +300,22 @@ impl FlyoutKeys {
 /// A choice in a flyout, in the order the keyboard goes through them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Choice {
-    /// Sort: a column.
+    /// Sort: a column, as the primary key.
     SortBy(arke_core::SortColumn),
+    /// Sort: a column's `+`, which adds it as the next further key or takes it away.
+    SortThen(arke_core::SortColumn),
+    /// Sort: a further key turned the other way.
+    SortThenFlip(arke_core::SortColumn),
+    /// Sort: where folders go.
+    SortFolder(crate::settings::FolderOrder),
+    /// Funnel: the nth extension of the panel's list.
+    FunnelExt(usize),
+    /// Funnel: a size preset (`None`: any size).
+    FunnelSize(Option<arke_core::index_query::SizePreset>),
+    /// Funnel: a date preset (`None`: any date).
+    FunnelDate(Option<arke_core::index_query::DatePreset>),
+    /// Funnel: the Contents switch.
+    FunnelContents,
     /// Sort: ascending (`true`) or descending.
     SortOrder(bool),
     /// View options: a layout.
@@ -356,9 +370,11 @@ impl Explorer {
     /// The open flyout's choices, in order; none while neither is open.
     pub(super) fn flyout_choices(&self) -> Vec<Choice> {
         if self.sort_options.is_open() {
-            super::sortopts::sort_choices()
+            super::sortopts::sort_choices(&self.sort)
         } else if self.view_options.is_open() {
             self.view_choices()
+        } else if self.funnel.is_open() {
+            self.funnel_choices()
         } else {
             Vec::new()
         }
@@ -451,11 +467,14 @@ impl Explorer {
         if key == "escape" && !m.shift {
             let button = if self.sort_options.is_open() {
                 "sort-options"
-            } else {
+            } else if self.view_options.is_open() {
                 "view-options"
+            } else {
+                "funnel"
             };
             self.close_view_options(cx);
             self.close_sort_options(cx);
+            self.close_funnel(cx);
             self.flyout_return(button, window, cx);
             cx.stop_propagation();
             return;
@@ -508,6 +527,17 @@ impl Explorer {
         };
         match choice {
             Choice::SortBy(column) => self.pick_sort_column(column, cx),
+            Choice::SortThen(column) => self.toggle_then_key(column, cx),
+            Choice::SortThenFlip(column) => self.flip_then_key(column, cx),
+            Choice::SortFolder(order) => self.pick_folder_order(order, cx),
+            Choice::FunnelExt(ix) => {
+                if let Some((ext, _)) = self.funnel_exts().get(ix).cloned() {
+                    self.toggle_funnel_ext(&ext, cx);
+                }
+            }
+            Choice::FunnelSize(preset) => self.pick_funnel_size(preset, cx),
+            Choice::FunnelDate(preset) => self.pick_funnel_date(preset, cx),
+            Choice::FunnelContents => self.toggle_funnel_contents(cx),
             Choice::SortOrder(ascending) => self.pick_sort_direction(ascending, cx),
             Choice::Layout(ViewMode::Details) => {
                 self.view_details(&super::ViewDetails, window, cx);
@@ -525,6 +555,6 @@ impl Explorer {
 }
 
 /// Changes the settings (every tab follows).
-fn change(cx: &mut App, f: impl FnOnce(&mut Settings)) {
+pub(super) fn change(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     crate::settings::SettingsStore::global(cx).update(cx, |s, cx| s.update(f, cx));
 }
