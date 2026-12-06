@@ -330,6 +330,18 @@ impl TextInput {
             .map_or(self.content.len(), |(at, _)| at)
     }
 
+    /// The text drawn in the box: the content, dots for a password field, or the placeholder while
+    /// the content is empty.
+    fn drawn(&self) -> SharedString {
+        if self.content.is_empty() {
+            self.placeholder.clone()
+        } else if self.masked {
+            SharedString::from(MASK.repeat(self.content.chars().count()))
+        } else {
+            self.content.clone()
+        }
+    }
+
     /// The selected byte range (empty: the caret).
     pub fn selection(&self) -> Range<usize> {
         self.selected_range.clone()
@@ -568,7 +580,8 @@ impl TextInput {
     fn open_menu_from_keyboard(&mut self, _: &OpenMenu, _: &mut Window, cx: &mut Context<Self>) {
         let position = match (self.last_bounds, self.last_layout.as_ref()) {
             (Some(bounds), Some(line)) => point(
-                bounds.left() + line.x_for_index(self.display_offset(self.cursor_offset()))
+                bounds.left()
+                    + caret_x(&caret_stops_of(line), self.display_offset(self.cursor_offset()))
                     - self.scroll_x,
                 bounds.bottom(),
             ),
@@ -874,8 +887,9 @@ impl TextInput {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        let offset = self
-            .content_offset(line.closest_index_for_x(position.x - bounds.left() + self.scroll_x));
+        let stops = caret_stops_of(line);
+        let offset =
+            self.content_offset(offset_for_x(&stops, position.x - bounds.left() + self.scroll_x));
         // `line` is from the last frame. If the text changed since (Tab completing the path during
         // a drag), the offset may be past the end or inside a character of the new text.
         self.content.floor_char_boundary(offset)
@@ -1128,9 +1142,10 @@ impl EntityInputHandler for TextInput {
         }
         let range = self.range_from_utf16(&range_utf16);
         let left = bounds.left() - self.scroll_x;
+        let stops = caret_stops_of(last_layout);
         Some(Bounds::from_corners(
-            point(left + last_layout.x_for_index(range.start), bounds.top()),
-            point(left + last_layout.x_for_index(range.end), bounds.bottom()),
+            point(left + caret_x(&stops, range.start), bounds.top()),
+            point(left + caret_x(&stops, range.end), bounds.bottom()),
         ))
     }
 
@@ -1157,7 +1172,7 @@ impl EntityInputHandler for TextInput {
         if last_layout.text != self.content {
             return None;
         }
-        let utf8_index = last_layout.closest_index_for_x(line_point.x + self.scroll_x);
+        let utf8_index = offset_for_x(&caret_stops_of(last_layout), line_point.x + self.scroll_x);
         Some(self.offset_to_utf16(utf8_index))
     }
 }
@@ -1237,6 +1252,114 @@ fn spans_of_sorted(
     if let Some(start) = open {
         emit(start..width);
     }
+}
+
+/// Where the caret at `offset` is drawn on a line whose caret positions are `stops`.
+fn caret_x(stops: &[(Pixels, usize)], offset: usize) -> Pixels {
+    // The leftmost place for that offset: between right-to-left and left-to-right text one offset
+    // can sit at two places, and the left one reads as where the pair starts.
+    stops
+        .iter()
+        .find(|&&(_, at)| at == offset)
+        .map_or(Pixels::ZERO, |&(x, _)| x)
+}
+
+/// The text offset nearest to `x`: where a click or a drag puts the caret.
+fn offset_for_x(stops: &[(Pixels, usize)], x: Pixels) -> usize {
+    let mut nearest = stops.first().map_or(0, |&(_, offset)| offset);
+    let mut nearest_d = None;
+    for &(at, offset) in stops {
+        let d = if at > x { at - x } else { x - at };
+        if nearest_d.is_none_or(|best| d < best) {
+            nearest_d = Some(d);
+            nearest = offset;
+        }
+    }
+    nearest
+}
+
+/// The caret positions of `line`, left to right: where each is drawn and the text offset there.
+///
+/// Shaping puts right-to-left text (Arabic, Hebrew) in visual order, so its glyphs run backwards
+/// through the text and a glyph's own byte index is not the offset at its left edge. Looking a
+/// caret up by glyph index alone draws it at the wrong end of such a name and lands a click a
+/// character off, so the offsets are worked out from the edges instead.
+fn caret_stops_of(line: &ShapedLine) -> Vec<(Pixels, usize)> {
+    let glyphs: Vec<(Pixels, usize)> = glyph_edges(line).collect();
+    caret_stops(&glyphs, line.width(), &line.text)
+}
+
+/// [`caret_stops_of`] for the glyphs of a line: their left edges and text offsets, left to right
+/// or not, with the line's `width` and the text they draw.
+fn caret_stops(glyphs: &[(Pixels, usize)], width: Pixels, text: &str) -> Vec<(Pixels, usize)> {
+    if glyphs.is_empty() {
+        return vec![(Pixels::ZERO, 0)];
+    }
+    let mut glyphs = glyphs.to_vec();
+    glyphs.sort_by_key(|&(x, _)| x);
+    // Where each glyph's text starts, in text order: one glyph can draw several characters (an
+    // Arabic lam-alef ligature), so the next start is where this glyph's text ends.
+    let mut starts: Vec<usize> = glyphs.iter().map(|&(_, index)| index).collect();
+    starts.sort_unstable();
+    starts.dedup();
+    let text_len = text.len();
+    let end_of = |index: usize| match starts.binary_search(&index) {
+        Ok(pos) => starts.get(pos + 1).copied().unwrap_or(text_len),
+        Err(_) => text_len,
+    };
+    let mut stops = Vec::with_capacity(glyphs.len() * 2);
+    for (ix, &(x, index)) in glyphs.iter().enumerate() {
+        let next_x = glyphs.get(ix + 1).map_or(width, |&(x, _)| x);
+        let end = end_of(index);
+        if glyph_is_rtl(&glyphs, ix, text) {
+            // A right-to-left glyph starts at its right edge: the caret before it is on its right,
+            // the caret after it on its left.
+            stops.push((next_x, index));
+            stops.push((x, end));
+        } else {
+            stops.push((x, index));
+            stops.push((next_x, end));
+        }
+    }
+    stops.sort_by_key(|&(x, _)| x);
+    // The same place twice (two glyphs share an edge) is one caret position.
+    stops.dedup();
+    stops
+}
+
+/// Whether the glyph at `ix` (glyphs left to right) draws right-to-left text: the glyph to its
+/// right starts earlier in the text.
+fn glyph_is_rtl(glyphs: &[(Pixels, usize)], ix: usize, text: &str) -> bool {
+    let index = glyphs[ix].1;
+    if let Some(&(_, next)) = glyphs.get(ix + 1) {
+        if next != index {
+            return next < index;
+        }
+    }
+    // Another glyph at the same offset (a mark on the character before): the last glyph that
+    // starts somewhere else tells the direction.
+    for &(_, earlier) in glyphs[..ix].iter().rev() {
+        if earlier != index {
+            return earlier > index;
+        }
+    }
+    is_rtl_text(text)
+}
+
+/// Whether the text reads right to left, from its first letter.
+fn is_rtl_text(text: &str) -> bool {
+    text.chars()
+        .find(|c| c.is_alphabetic())
+        .is_some_and(is_rtl_char)
+}
+
+/// Whether `c` is a letter of a right-to-left script: Hebrew, Arabic, Syriac, Thaana, NKo,
+/// Samaritan, Mandaic and the Arabic presentation forms, with their supplementary blocks.
+fn is_rtl_char(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF
+    )
 }
 
 /// Every glyph of `line`: its left edge and the text offset it draws.
@@ -1363,7 +1486,7 @@ impl Element for TextElement {
             .text_system()
             .shape_line(display_text, font_size, &runs, None);
 
-        let cursor_pos = line.x_for_index(cursor);
+        let cursor_pos = caret_x(&caret_stops_of(&line), cursor);
         let scroll_x = if input.content.is_empty() {
             Pixels::ZERO
         } else {
@@ -1552,7 +1675,8 @@ impl TextInput {
     pub fn point_at(&self, offset: usize) -> Option<Point<Pixels>> {
         let (bounds, line) = (self.last_bounds?, self.last_layout.as_ref()?);
         Some(point(
-            bounds.left() + line.x_for_index(self.display_offset(offset)) - self.scroll_x,
+            bounds.left() + caret_x(&caret_stops_of(line), self.display_offset(offset))
+                - self.scroll_x,
             bounds.center().y,
         ))
     }
@@ -2170,3 +2294,80 @@ pub fn next_word(text: &str, offset: usize) -> usize {
     }
     text.len()
 }
+
+#[cfg(test)]
+mod caret_tests {
+    use super::*;
+
+    /// The glyphs shaping produces for `text`, `advance` apart and left to right: in text order
+    /// for left-to-right text, reversed for right-to-left.
+    fn glyphs(text: &str, advance: f32, rtl: bool) -> Vec<(Pixels, usize)> {
+        let mut indices: Vec<usize> = text.char_indices().map(|(index, _)| index).collect();
+        if rtl {
+            indices.reverse();
+        }
+        indices
+            .into_iter()
+            .enumerate()
+            .map(|(ix, index)| (px(ix as f32 * advance), index))
+            .collect()
+    }
+
+    fn stops(text: &str, advance: f32, rtl: bool) -> Vec<(Pixels, usize)> {
+        let glyphs = glyphs(text, advance, rtl);
+        let width = px(glyphs.len() as f32 * advance);
+        caret_stops(&glyphs, width, text)
+    }
+
+    #[test]
+    fn left_to_right_carets_sit_before_and_after_each_character() {
+        let stops = stops("abc", 10., false);
+        assert_eq!(
+            stops,
+            vec![(px(0.), 0), (px(10.), 1), (px(20.), 2), (px(30.), 3)]
+        );
+        assert_eq!(caret_x(&stops, 0), px(0.));
+        assert_eq!(caret_x(&stops, 3), px(30.));
+        // A click belongs to the nearer edge.
+        assert_eq!(offset_for_x(&stops, px(4.)), 0);
+        assert_eq!(offset_for_x(&stops, px(16.)), 2);
+    }
+
+    #[test]
+    fn right_to_left_carets_run_the_other_way() {
+        // Three Arabic letters, two bytes each: the text starts at the right edge.
+        let text = "\u{0627}\u{0628}\u{062C}";
+        let stops = stops(text, 10., true);
+        assert_eq!(
+            stops,
+            vec![(px(0.), 6), (px(10.), 4), (px(20.), 2), (px(30.), 0)]
+        );
+        // The caret at the start of the text is drawn at the right, and at the end at the left.
+        assert_eq!(caret_x(&stops, 0), px(30.));
+        assert_eq!(caret_x(&stops, 6), px(0.));
+        assert_eq!(caret_x(&stops, 4), px(10.));
+        // A click on the left half of the name is nearer the end of the text.
+        assert_eq!(offset_for_x(&stops, px(3.)), 6);
+        assert_eq!(offset_for_x(&stops, px(27.)), 0);
+    }
+
+    #[test]
+    fn a_ligature_still_has_carets_on_both_sides() {
+        // Lam-alef: one glyph drawing two characters (four bytes).
+        let text = "\u{0644}\u{0627}";
+        let stops = caret_stops(&[(px(0.), 0)], px(12.), text);
+        assert_eq!(stops, vec![(px(0.), 4), (px(12.), 0)]);
+        assert_eq!(caret_x(&stops, 0), px(12.));
+        assert_eq!(caret_x(&stops, 4), px(0.));
+    }
+
+    #[test]
+    fn direction_comes_from_the_letters() {
+        assert!(is_rtl_text("\u{062A}\u{0642}\u{0631}\u{064A}\u{0631}.pdf"));
+        assert!(is_rtl_text("\u{05E9}\u{05DC}\u{05D5}\u{05DD}"));
+        assert!(!is_rtl_text("report.pdf"));
+        assert!(!is_rtl_text("2026-12-06"));
+        // The digits of an Arabic name don't make it right to left; its letters do.
+        assert!(is_rtl_text("\u{0645}\u{0644}\u{0641} 12"));
+    }
+        }
