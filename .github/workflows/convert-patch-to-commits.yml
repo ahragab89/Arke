@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  workflows: write
 jobs:
   convert:
     runs-on: ubuntu-latest
@@ -41,20 +40,8 @@ jobs:
             crates/app/src/tests/tests_home_favorites.rs
           git commit -q -m "Show shell icons for files and folders in the explorer"
 
-          python3 - <<'PY'
-          p = '.github/workflows/windows-custom-build.yml'
-          s = open(p).read()
-          start = s.index('      - name: Apply temporary icon proof patch')
-          end = s.index('      - uses: Swatinem/rust-cache@')
-          open(p, 'w').write(s[:start] + s[end:])
-          PY
-
-          git add .github/workflows/windows-custom-build.yml
           git rm -q arke-windows-icons.patch
-          if [ -f .github/workflows/convert-patch-to-commits.yml ]; then
-            git rm -q .github/workflows/convert-patch-to-commits.yml
-          fi
-          git commit -q -m "Drop the temporary patch step and build the checked-out source"
+          git commit -q -m "Remove the temporary patch file"
 
           git log --oneline -8
       - name: Push to main
