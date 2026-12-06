@@ -5,7 +5,9 @@
 //! with the read-only or system attribute, and so does Arke. Icons are only read: Arke never
 //! writes a `desktop.ini` for one.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 
 /// Windows `FILE_ATTRIBUTE_READONLY` and `FILE_ATTRIBUTE_SYSTEM`: a folder with either may have a
 /// `desktop.ini` Windows reads.
@@ -31,21 +33,16 @@ pub(crate) fn read(fs: &dyn arke_core::Fs, dir: &Path) -> Option<String> {
 
 /// A folder's custom icon as its `desktop.ini` names it: the file as written (relative to the
 /// folder, environment variables unexpanded) and the index in it (negative: a resource id).
+#[cfg(test)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct IconSpec {
     pub(crate) file: String,
     pub(crate) index: i32,
 }
 
-/// The custom icon the `desktop.ini` of the folder `dir` names; `None` without one. Reads the
-/// disk: background thread.
-pub(crate) fn read_icon(fs: &dyn arke_core::Fs, dir: &Path) -> Option<IconSpec> {
-    let bytes = fs.read(&dir.join("desktop.ini"), MAX_INI).ok()?;
-    icon_in(&decode(&bytes, ANSI).0)
-}
-
 /// The icon file of `spec_file` for the folder `dir`: environment variables expanded by `expand`
 /// (`%SystemRoot%`), and a relative name taken from the folder, as Windows does.
+#[cfg(test)]
 pub(crate) fn icon_file(dir: &Path, spec_file: &str, expand: impl Fn(&str) -> String) -> PathBuf {
     let expanded = expand(spec_file);
     let file = Path::new(expanded.trim());
@@ -60,6 +57,7 @@ pub(crate) fn icon_file(dir: &Path, spec_file: &str, expand: impl Fn(&str) -> St
 /// Downloads, Music...: a resource id, negative, in a library under the Windows folder `windows`).
 /// Those keep Arke's own icons; an icon the user picked, even from a Windows library (a positive
 /// index, as the Change Icon dialog writes it), is shown.
+#[cfg(test)]
 pub(crate) fn is_windows_default(file: &Path, index: i32, windows: &Path) -> bool {
     if index >= 0 {
         return false;
@@ -70,6 +68,7 @@ pub(crate) fn is_windows_default(file: &Path, index: i32, windows: &Path) -> boo
 
 /// The icon named in the `[.ShellClassInfo]` section: `IconResource=file,index`, else the older
 /// `IconFile=file` with `IconIndex=index`. The file may be quoted.
+#[cfg(test)]
 fn icon_in(ini: &str) -> Option<IconSpec> {
     let mut in_section = false;
     let (mut resource, mut file, mut index) = (None, None, None);
