@@ -492,6 +492,7 @@ fn coming_row(key: &str, ix: usize) -> Option<MenuEntry> {
             lazy: None,
             key: None,
             pin: Some(key.to_string()),
+            dir: None,
         });
     }
     Some(MenuEntry::Item(MenuItem {

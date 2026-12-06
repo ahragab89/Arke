@@ -541,6 +541,7 @@ mod access_tests {
             lazy: None,
             key: None,
             pin: None,
+            dir: None,
         }
     }
 

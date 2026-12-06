@@ -43,6 +43,7 @@ mod access;
 mod archive;
 mod build;
 mod commands;
+mod dirs;
 mod drop_parts;
 mod keys;
 mod lazy;
@@ -121,6 +122,9 @@ pub(crate) enum MenuCommand {
     DropCancel,
     Open,
     OpenInNewTab,
+    /// Cascading folder menu: open the folder at this index in `ContextMenu::cascade_paths`
+    /// (`explorer/menu/dirs.rs`), in the active pane.
+    CascadeOpen(usize),
     ExtractToFolder,
     ExtractHere,
     Cut,
@@ -363,6 +367,15 @@ pub(crate) struct MenuItem {
     verb: Option<String>,
 }
 
+/// A folder's cascade submenu (`explorer/menu/dirs.rs`): the folder it lists, and whether its
+/// subfolders were read already. The rows fill the submenu when it is opened, as QTTabBar's
+/// folder menu does.
+#[derive(Clone, Debug)]
+pub(crate) struct DirMenu {
+    pub(crate) path: PathBuf,
+    pub(crate) filled: bool,
+}
+
 #[derive(Clone)]
 pub(crate) enum MenuEntry {
     Item(MenuItem),
@@ -384,6 +397,8 @@ pub(crate) enum MenuEntry {
         /// Windows submenus: key used to pin the whole submenu to the main menu (see
         /// [`pin_key`]), as for an item (#88).
         pin: Option<String>,
+        /// Arke's own folder cascade: the folder whose subfolders fill this submenu when it opens.
+        dir: Option<DirMenu>,
     },
     /// Row of icon buttons (a folder's new folder, cut, copy, rename, delete) at the bottom, as in
     /// the Windows 11 menu.
@@ -659,6 +674,8 @@ pub(crate) struct ContextMenu {
     /// Closes the menu when its window stops being the active one, or moves.
     watch: Vec<gpui::Subscription>,
     pub(crate) entries: Vec<MenuEntry>,
+    /// Folders the cascading folder menu can open, by `MenuCommand::CascadeOpen`'s index.
+    pub(crate) cascade_paths: Vec<PathBuf>,
     /// Open submenus: the parent row index at each level.
     open: Vec<usize>,
     /// Keyboard-highlighted row in the innermost level.
@@ -783,6 +800,7 @@ impl ContextMenu {
             popup_failed: false,
             watch: Vec::new(),
             entries,
+            cascade_paths: Vec::new(),
             open: Vec::new(),
             highlighted: None,
             action: 0,

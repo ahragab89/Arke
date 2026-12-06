@@ -11,9 +11,9 @@ use rust_i18n::t;
 use super::access::{Cues, add_rows, own_access};
 use super::archive::{is_archive, zip_stem_for_targets};
 use super::{
-    ContextMenu, EarlyMenu, Label, MenuCommand, MenuEntry, MenuItem, OpenContextMenu, OpenWithApp,
-    ShellMenuEvent, action, checked_item, decorate, glyph_for, item, item_if, lab, lab_with,
-    open_with_list, placeholder,
+    ContextMenu, DirMenu, EarlyMenu, Label, MenuCommand, MenuEntry, MenuItem, OpenContextMenu,
+    OpenWithApp, ShellMenuEvent, action, checked_item, decorate, glyph_for, item, item_if, lab,
+    lab_with, open_with_list, placeholder,
 };
 use crate::assets::Icon;
 use crate::explorer::drop_policy::{Choice, Offers, Transfer};
@@ -323,6 +323,31 @@ impl Explorer {
         cx.notify();
     }
 
+    /// The cascading folder menu's top row: this folder's subfolders, read when the submenu opens,
+    /// and each of those the same (`explorer/menu/dirs.rs`).
+    fn folder_cascade(path: &std::path::Path) -> MenuEntry {
+        let label = path.file_name().map_or_else(
+            || t!("menu.subfolders").into_owned(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        MenuEntry::Submenu {
+            label: label.into(),
+            access: None,
+            enabled: true,
+            icon: None,
+            glyph: Some(Icon::Folder),
+            children: vec![placeholder(t!("menu.loading"))],
+            shell: false,
+            lazy: None,
+            key: None,
+            pin: None,
+            dir: Some(DirMenu {
+                path: path.to_path_buf(),
+                filled: false,
+            }),
+        }
+    }
+
     /// Background menu "View" submenu: the three layouts, the current one checked, as in
     /// Explorer's and Files' menus.
     fn view_submenu(&self) -> MenuEntry {
@@ -360,6 +385,7 @@ impl Explorer {
             lazy: None,
             key: Some("view"),
             pin: None,
+            dir: None,
         }
     }
 
@@ -403,6 +429,7 @@ impl Explorer {
             lazy: None,
             key: Some("new"),
             pin: None,
+            dir: None,
         }
     }
 
@@ -466,6 +493,7 @@ impl Explorer {
             // No entry of its own in Settings › Context menu: it goes with View.
             key: None,
             pin: None,
+            dir: None,
         }
     }
 
@@ -568,6 +596,10 @@ impl Explorer {
                 Some("Ctrl+Enter"),
                 C::OpenInNewTab,
             ));
+            // QTTabBar's cascading folder menu: this folder's subfolders, each of them opening
+            // its own on hover, so a folder a few levels down is two hovers away
+            // (`explorer/menu/dirs.rs`).
+            entries.push(Self::folder_cascade(path));
             entries.push(MenuEntry::Separator);
             if new_in {
                 entries.push(Self::new_submenu(vec![
@@ -1118,6 +1150,7 @@ fn more_options() -> MenuEntry {
         lazy: None,
         key: None,
         pin: None,
+        dir: None,
     }
 }
 

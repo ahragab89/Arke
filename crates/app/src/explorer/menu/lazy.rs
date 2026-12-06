@@ -58,7 +58,7 @@ pub(crate) struct Filled {
 
 impl ContextMenu {
     /// The entries at `level`, to change.
-    fn level_mut(&mut self, level: usize) -> Option<&mut Vec<MenuEntry>> {
+    pub(super) fn level_mut(&mut self, level: usize) -> Option<&mut Vec<MenuEntry>> {
         let mut entries = &mut self.entries;
         for &ix in self.open.iter().take(level) {
             match entries.get_mut(ix) {
@@ -273,7 +273,11 @@ fn put_filled(
 impl Explorer {
     /// Row `ix` at `level` is a submenu opening: if Windows fills it only when opened, ask the
     /// menu host to, once.
-    pub(super) fn fill_lazy_submenu(&mut self, level: usize, ix: usize) {
+    pub(super) fn fill_lazy_submenu(&mut self, level: usize, ix: usize, cx: &mut Context<Self>) {
+        // Arke's own folder cascades fill from the disk, not from a Windows menu.
+        if self.fill_dir_submenu(level, ix, cx) {
+            return;
+        }
         let Some(menu) = self.context_menu.open.as_mut() else {
             return;
         };
@@ -310,7 +314,7 @@ impl Explorer {
             (ix < slot && ix + m.pinned_rows >= slot).then_some(ix)
         });
         if let Some(ix) = open_pin {
-            self.fill_lazy_submenu(0, ix);
+            self.fill_lazy_submenu(0, ix, cx);
         }
         let pinned = SettingsStore::global(cx)
             .read(cx)

@@ -234,7 +234,7 @@ impl Explorer {
         menu.keyboard = true;
         menu.cues.pressed();
         self.ensure_shell_menu();
-        self.fill_lazy_submenu(level, ix);
+        self.fill_lazy_submenu(level, ix, cx);
         cx.notify();
         true
     }
@@ -362,7 +362,7 @@ impl Explorer {
                     // every row the pointer passes over on its way: each fill holds up the
                     // Windows menu for a while.
                     if submenu {
-                        this.fill_lazy_submenu(level, ix);
+                        this.fill_lazy_submenu(level, ix, cx);
                     }
                     cx.notify();
                 }
@@ -380,7 +380,7 @@ impl Explorer {
             menu.hover_task = None;
             menu.keyboard = false;
             self.ensure_shell_menu();
-            self.fill_lazy_submenu(level, ix);
+            self.fill_lazy_submenu(level, ix, cx);
             cx.notify();
         }
     }

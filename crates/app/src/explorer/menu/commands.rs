@@ -80,6 +80,12 @@ impl Explorer {
                 }
             }
             C::Open => self.open_targets(&targets, cx),
+            // A folder picked from the cascading folder menu: opened in the active pane.
+            C::CascadeOpen(ix) => {
+                if let Some(path) = menu.cascade_paths.get(ix).cloned() {
+                    self.navigate(path, arke_core::NavKind::New, cx);
+                }
+            }
             C::OpenInNewTab => {
                 if let Some((path, true)) = targets.first().cloned() {
                     cx.emit(ExplorerEvent::OpenInNewTab {
