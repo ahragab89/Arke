@@ -1196,18 +1196,37 @@ impl Explorer {
             .filter(|(path, _)| !self.search.mode || path.parent() == Some(parent.as_path()))
             .map(|(_, n)| Arc::clone(n))
             .collect();
+        let paths: Vec<PathBuf> = targets.into_iter().map(|(p, _)| p).collect();
+        // Items picked inside an archive are copied out, never cut: a cut would have to remove them
+        // from the archive, and the archive is read-only here.
+        let inside = paths.iter().any(|path| in_archive_folder(path));
+        if cut && inside {
+            self.notice.text = Some(t!("clip.archive_copied").into_owned());
+        }
         let files = ClipboardFiles {
-            paths: targets.into_iter().map(|(p, _)| p).collect(),
-            cut,
+            paths,
+            cut: cut && !inside,
         };
         let count = files.paths.len();
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         spawn_thread("clipboard", move || {
-            let result = shell.set_clipboard_files(&files);
+            // The clipboard holds paths, and no program can read one that goes through a zip: an
+            // item inside an archive is written out as a real file first.
+            let result = arke_core::archive_fs::materialize(&files.paths)
+                .map_err(|err| err.to_string())
+                .and_then(|real| {
+                    shell
+                        .set_clipboard_files(&ClipboardFiles {
+                            paths: real,
+                            cut: files.cut,
+                        })
+                        .map_err(|err| err.to_string())
+                });
             let _ = tx.send(AppEvent::ClipboardSet {
                 result,
-                cut,
+                // What actually went on the clipboard: a cut inside an archive is a copy.
+                cut: files.cut,
                 count,
                 parent,
                 names,
@@ -1218,7 +1237,7 @@ impl Explorer {
 
     pub(super) fn handle_clipboard_set(
         &mut self,
-        result: Result<u32, crate::shell::ShellError>,
+        result: Result<u32, String>,
         cut: bool,
         _count: usize,
         parent: PathBuf,

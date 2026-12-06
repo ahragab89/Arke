@@ -189,18 +189,29 @@ fn hand_drag_to_windows(
     cx.set_global(crate::explorer::DraggingOutside);
     window.refresh();
     let shell = Arc::clone(shell);
+    let background = cx.background_executor().clone();
     let handle = window.window_handle();
     // Enter the Windows drag loop only after this mouse event is handled, outside GPUI's event
     // dispatch.
     cx.spawn(async move |cx| {
         let end = match &pending.remote {
             Some(items) => shell.drag_out_remote(items, pending.image.as_ref(), after_lost_press),
-            None => shell.drag_out(
-                &pending.paths,
-                offers,
-                pending.image.as_ref(),
-                after_lost_press,
-            ),
+            None => {
+                // A path through a zip is no path to a program: items picked inside an archive are
+                // written out first, off the UI thread, and the drag hands over the real files.
+                let mut paths = pending.paths.clone();
+                if paths.iter().any(|path| inside_archive(path)) {
+                    let wanted = paths.clone();
+                    match background
+                        .spawn(async move { arke_core::archive_fs::materialize(&wanted) })
+                        .await
+                    {
+                        Ok(real) => paths = real,
+                        Err(err) => log::warn!("dragging items out of an archive failed: {err}"),
+                    }
+                }
+                shell.drag_out(&paths, offers, pending.image.as_ref(), after_lost_press)
+            }
         };
         if let Err(err) = &end {
             log::warn!("drag out to another program failed: {err}");
@@ -220,4 +231,9 @@ fn hand_drag_to_windows(
         });
     })
     .detach();
+}
+
+/// Whether `path` goes inside an archive rather than naming a file on disk.
+fn inside_archive(path: &std::path::Path) -> bool {
+    arke_core::archive_fs::split(path).is_some_and(|(_, inner)| !inner.is_empty())
 }

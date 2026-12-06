@@ -327,7 +327,9 @@ pub(crate) enum AppEvent {
         error: crate::shell::ShellError,
     },
     ClipboardSet {
-        result: Result<u32, crate::shell::ShellError>,
+        /// Why it failed, already worded: putting files on the clipboard can fail at the shell or
+        /// while an item inside an archive is written out first.
+        result: Result<u32, String>,
         cut: bool,
         count: usize,
         parent: PathBuf,

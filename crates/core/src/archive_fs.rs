@@ -7,13 +7,15 @@
 //! to the wrapped file system, so the cost of this layer is one name check per path component
 //! (an archive extension) and, only for those, one stat.
 //!
-//! Only zip is read here for now. Other kinds list (the archive preview already reads their
-//! directory) but their members cannot be opened, and say so rather than failing obscurely.
+//! Only zip is read as a folder. Other kinds (7z, rar, tar) stay plain files that preview as they
+//! do today: a folder that opens and then refuses its own contents would be worse than a file that
+//! never claimed to be one.
 
 use std::collections::HashMap;
 use std::io::{self, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 use crate::archive::{self, ArchiveKind};
 use crate::entry::{Entry, EntryKind};
@@ -29,6 +31,16 @@ pub struct ArchiveFs<F> {
     /// Whether a path with an archive's name is really an archive file. Asked once per path, so a
     /// folder of a thousand zips stats each once, not on every listing.
     kinds: Mutex<HashMap<PathBuf, Option<ArchiveKind>>>,
+    /// Each archive's items, kept while the archive file is the same size and modified time.
+    listings: Mutex<HashMap<PathBuf, Cached>>,
+}
+
+/// One archive's items as last read, and what the archive looked like then.
+#[derive(Clone)]
+struct Cached {
+    /// The archive's size and modified time when its items were read.
+    stamp: (u64, Option<std::time::SystemTime>),
+    items: Arc<Vec<crate::archive::ArchiveItem>>,
 }
 
 impl<F> ArchiveFs<F> {
@@ -37,6 +49,7 @@ impl<F> ArchiveFs<F> {
         Self {
             inner,
             kinds: Mutex::new(HashMap::new()),
+            listings: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -86,30 +99,63 @@ impl<F: Fs> ArchiveFs<F> {
         None
     }
 
-    /// The archive kind of `path`, when a file is there and its name says so. Cached.
+    /// The archive kind of `path`, when a file is there and its name says so. Cached. Only zip:
+    /// the other kinds list, but their members cannot be read yet, and a folder that opens and
+    /// then refuses its own contents is worse than a file that never claimed to be one.
     fn archive_kind(&self, path: &Path) -> Option<ArchiveKind> {
         if let Some(known) = self.kinds.lock().ok().and_then(|k| k.get(path).copied()) {
             return known;
         }
         let name = path.file_name()?.to_string_lossy().into_owned();
-        let kind = archive::archive_kind(&name).filter(|_| {
-            self.inner
-                .stat(path)
-                .is_ok_and(|entry| entry.kind == EntryKind::File)
-        });
+        let kind = archive::archive_kind(&name)
+            .filter(|kind| *kind == ArchiveKind::Zip)
+            .filter(|_| {
+                self.inner
+                    .stat(path)
+                    .is_ok_and(|entry| entry.kind == EntryKind::File)
+            });
         if let Ok(mut kinds) = self.kinds.lock() {
             kinds.insert(path.to_path_buf(), kind);
         }
         kind
     }
 
-    /// The archive's items directly inside `inner`, as entries of that folder.
-    fn listing(&self, inside: &Inside) -> io::Result<Vec<Entry>> {
+    /// The archive's items in tree order, from the cache while the archive file is the same size
+    /// and modified time. Reading a zip's directory is cheap, but a folder is listed, sorted and
+    /// re-listed as it changes, and a big archive's directory is not free.
+    fn items(&self, inside: &Inside) -> io::Result<Arc<Vec<crate::archive::ArchiveItem>>> {
+        let file = self.inner.stat(&inside.archive)?;
+        let stamp = (file.size, file.modified);
+        if let Some(cached) = self
+            .listings
+            .lock()
+            .ok()
+            .and_then(|l| l.get(&inside.archive).cloned())
+            && cached.stamp == stamp
+        {
+            return Ok(cached.items);
+        }
         let listing = archive::list_path(inside.kind, &inside.archive, LIST_MAX, &legacy_name)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?
             .into_tree_order();
+        let items = Arc::new(listing.items);
+        if let Ok(mut listings) = self.listings.lock() {
+            listings.insert(
+                inside.archive.clone(),
+                Cached {
+                    stamp,
+                    items: Arc::clone(&items),
+                },
+            );
+        }
+        Ok(items)
+    }
+
+    /// The archive's items directly inside `inner`, as entries of that folder.
+    fn listing(&self, inside: &Inside) -> io::Result<Vec<Entry>> {
+        let items = self.items(inside)?;
         let mut seen: Vec<Entry> = Vec::new();
-        for item in listing.items {
+        for item in items.iter() {
             let Some(name) = direct_child(&item.path, &inside.inner) else {
                 continue;
             };
@@ -128,13 +174,8 @@ impl<F: Fs> ArchiveFs<F> {
 
     /// One item of the archive, by its path inside it.
     fn item(&self, inside: &Inside) -> Option<Entry> {
-        let listing = archive::list_path(inside.kind, &inside.archive, LIST_MAX, &legacy_name)
-            .ok()?
-            .into_tree_order();
-        let item = listing
-            .items
-            .into_iter()
-            .find(|item| item.path == inside.inner)?;
+        let items = self.items(inside).ok()?;
+        let item = items.iter().find(|item| item.path == inside.inner)?;
         let name = inside.inner.rsplit('/').next().unwrap_or(&inside.inner);
         Some(Entry::new(
             name.to_owned(),
@@ -187,8 +228,11 @@ pub fn split(path: &Path) -> Option<(PathBuf, String)> {
     let mut prefix = PathBuf::new();
     for (ix, part) in parts.iter().enumerate() {
         prefix.push(part.as_os_str());
-        let name = prefix.file_name()?.to_string_lossy().into_owned();
-        if archive::archive_kind(&name).is_none() {
+        // The root of an absolute path has no name; only a named component can be an archive.
+        let Some(name) = prefix.file_name() else {
+            continue;
+        };
+        if archive::archive_kind(&name.to_string_lossy()).is_none() {
             continue;
         }
         let mut inner = String::new();
@@ -220,6 +264,7 @@ pub fn extract_member(archive: &Path, inner: &str, dest: &Path) -> io::Result<u6
                 .by_name(inner)
                 .map_err(|err| io::Error::new(io::ErrorKind::NotFound, err.to_string()))?;
             if let Some(parent) = dest.parent() {
+                make_room(dest);
                 std::fs::create_dir_all(parent)?;
             }
             let mut out = std::fs::File::create(dest)?;
@@ -230,6 +275,131 @@ pub fn extract_member(archive: &Path, inner: &str, dest: &Path) -> io::Result<u6
             format!("{other:?} archives cannot be opened as folders yet"),
         )),
     }
+}
+
+/// A folder under the temp directory where items picked inside archives are written out, for the
+/// shell: the clipboard and a drag to another program both take real files, not archive paths.
+/// Named after the archive and what it looked like when its items were written, so a changed
+/// archive gets a fresh folder and an unchanged one is written once.
+pub fn out_folder(archive: &Path) -> PathBuf {
+    let stamp = std::fs::metadata(archive).ok().map_or(0, |meta| {
+        meta.modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |since| since.as_secs())
+    });
+    let name = archive.file_stem().map_or_else(
+        || "archive".into(),
+        |stem| stem.to_string_lossy().into_owned(),
+    );
+    std::env::temp_dir()
+        .join("arke-archive-out")
+        .join(format!("{name}-{stamp}"))
+}
+
+/// Real files for items picked inside an archive, so a program can take them: copying to the
+/// clipboard and dragging out both hand over paths. Each comes back under [`out_folder`] keeping
+/// the path it had inside the archive. One file is read on its own; a folder, or a name the archive
+/// does not hold as a file, writes the whole archive out once however many of its items are wanted.
+/// Paths that are not inside an archive come back as they are.
+pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
+    let mut out = Vec::with_capacity(paths.len());
+    let mut whole: HashMap<PathBuf, PathBuf> = HashMap::new();
+    for path in paths {
+        let Some((archive, inner)) = split(path) else {
+            out.push(path.clone());
+            continue;
+        };
+        if inner.is_empty() {
+            out.push(path.clone());
+            continue;
+        }
+        if let Some(root) = whole.get(&archive) {
+            out.push(root.join(&inner));
+            continue;
+        }
+        let root = out_folder(&archive);
+        let single = root.join(&inner);
+        if is_folder(&archive, &inner) {
+            make_room(&root.join(&inner));
+            extract_whole(&archive, &root)?;
+            let target = root.join(&inner);
+            if !target.is_dir() {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("{inner} is not in {}", archive.display()),
+                ));
+            }
+            whole.insert(archive, root);
+            out.push(target);
+            continue;
+        }
+        match extract_member(&archive, &inner, &single) {
+            Ok(_) => out.push(single),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                extract_whole(&archive, &root)?;
+                let target = root.join(&inner);
+                if !target.exists() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::NotFound,
+                        format!("{inner} is not in {}", archive.display()),
+                    ));
+                }
+                whole.insert(archive, root);
+                out.push(target);
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(out)
+}
+
+/// Makes room for `dest`: a file left where one of its folders has to go is removed, so an item
+/// that used to be written as a file and is now a folder (or the other way round) still comes out.
+fn make_room(dest: &Path) {
+    if dest.exists() && !dest.is_dir() {
+        let _ = std::fs::remove_file(dest);
+    }
+    let mut at = dest.parent();
+    while let Some(dir) = at {
+        if dir.exists() && !dir.is_dir() {
+            let _ = std::fs::remove_file(dir);
+        }
+        at = dir.parent();
+    }
+}
+
+/// Whether `inner` is a folder in the archive. A zip may hold a folder's own entry, or only the
+/// items under it, so a name that no entry has is not a folder here unless a folder entry says so.
+fn is_folder(archive: &Path, inner: &str) -> bool {
+    let Ok(file) = std::fs::File::open(archive) else {
+        return false;
+    };
+    let Ok(mut zip) = zip::ZipArchive::new(BufReader::new(file)) else {
+        return false;
+    };
+    zip.by_name(inner).is_ok_and(|entry| entry.is_dir())
+}
+
+/// Every item of an archive into `root`, on this thread and with no progress: a program is waiting
+/// for the files. The archive's own extractor does it, so names are made safe the same way.
+fn extract_whole(archive: &Path, root: &Path) -> io::Result<()> {
+    let cancel = AtomicBool::new(false);
+    let progress = |_: archive::ExtractProgress| {};
+    archive::extract(
+        archive,
+        root,
+        ArchiveKind::Zip,
+        &archive::ExtractOptions {
+            cancel: &cancel,
+            progress: &progress,
+            decode_legacy: &legacy_name,
+            password: None,
+            workers: 1,
+        },
+    )
+    .map(|_| ())
+    .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))
 }
 
 /// The name of `path` when it is directly inside `inner` (an archive path, `/`-separated, empty
@@ -397,6 +567,18 @@ mod tests {
     }
 
     #[test]
+    fn split_reads_an_absolute_path() {
+        // The app's paths start at the root, which has no name of its own.
+        let path = std::env::temp_dir()
+            .join("photos.zip")
+            .join("2024")
+            .join("beach.jpg");
+        let (archive, inner) = split(&path).unwrap();
+        assert_eq!(archive, std::env::temp_dir().join("photos.zip"));
+        assert_eq!(inner, "2024/beach.jpg");
+    }
+
+    #[test]
     fn an_item_extracts_to_a_real_file() {
         let dir = scratch("extract");
         let zip = make_zip(&dir);
@@ -405,6 +587,38 @@ mod tests {
         assert_eq!(written, 10);
         assert_eq!(std::fs::read(&out).unwrap(), b"jpeg bytes");
         assert!(extract_member(&zip, "photos/missing.jpg", &out).is_err());
+    }
+
+    #[test]
+    fn items_picked_inside_come_out_as_real_files() {
+        let dir = scratch("materialize");
+        let zip = make_zip(&dir);
+        // One file: read on its own, under the path it has in the archive.
+        let one = materialize(&[zip.join("photos").join("beach.jpg")]).unwrap();
+        assert_eq!(std::fs::read(&one[0]).unwrap(), b"jpeg bytes");
+        assert!(one[0].ends_with(Path::new("photos").join("beach.jpg")));
+        // A folder: the archive is written out, and the folder is there with what is under it.
+        let folder = materialize(&[zip.join("photos")]).unwrap();
+        assert!(folder[0].is_dir());
+        assert_eq!(
+            std::fs::read(folder[0].join("beach.jpg")).unwrap(),
+            b"jpeg bytes"
+        );
+        assert!(folder[0].join("2024").is_dir());
+        // A path outside any archive is handed back untouched.
+        let plain = dir.join("plain.txt");
+        assert_eq!(materialize(&[plain.clone()]).unwrap(), [plain]);
+    }
+
+    #[test]
+    fn only_zip_opens_as_a_folder() {
+        let dir = scratch("only-zip");
+        let tar = dir.join("bundle.tar");
+        std::fs::write(&tar, b"not really a tar").unwrap();
+        let fs = ArchiveFs::new(RealFs);
+        // A plain file: the listing fails the way it would for any file, and it stats as a file.
+        assert!(fs.read_dir(&tar).is_err());
+        assert_eq!(fs.stat(&tar).unwrap().kind, EntryKind::File);
     }
 
     #[test]

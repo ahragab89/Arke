@@ -6346,6 +6346,9 @@ extract.skipped_unsafe_other:
   ja: "、安全でない、またはサポートされていない %{count} 個の項目をスキップしました"
 
 # ─── Clipboard and file operations
+clip.archive_copied:
+  en: "Items inside an archive are copied out, not cut."
+  ar: "العناصر داخل الأرشيف تُنسخ للخارج ولا تُقص."
 clip.failed:
   en: "Couldn't put the files on the clipboard: %{error}"
   zh-TW: 無法放到剪貼簿：%{error}
