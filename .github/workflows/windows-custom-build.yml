@@ -25,8 +25,15 @@ jobs:
         run: cargo test --locked -p arke-platform windows::icons --lib
       - name: Windows type icon tests
         run: cargo test --locked -p arke-platform windows::dragimage --lib
+      # The app's tests share one process under `cargo test`, and some of them assert on a
+      # process-global (the thumbnail loader's counter, the media store's bytes), which only means
+      # anything when a test runs alone. nextest gives each test its own process, which is how ci
+      # runs them (`cargo nextest run --profile ci`), so the same tests mean the same thing here.
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-nextest
       - name: App icon integration tests
-        run: cargo test --locked -p arke-app --lib thumbnails
+        run: cargo nextest run --locked --profile ci -p arke-app --lib thumbnails
       - name: Build unsigned custom application
         run: cargo build --locked --release -p arke-app --bin arke --target x86_64-pc-windows-msvc
       - name: Prepare artifact
