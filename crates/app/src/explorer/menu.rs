@@ -496,6 +496,7 @@ impl MenuEntry {
                     lazy,
                     key: None,
                     pin,
+                    dir: None,
                 }
             }
             ShellMenuEntry::Separator => Self::Separator,
