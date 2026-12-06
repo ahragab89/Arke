@@ -302,7 +302,7 @@ impl Explorer {
         };
         let size_state = iq::size_state(&self.query);
         let mut size_rows: Vec<AnyElement> = vec![check_row(
-            ("funnel-size", 0).into(),
+            ("funnel-size", 0usize).into(),
             "funnel-size-any".to_owned(),
             t!("filter.any_size"),
             None,
@@ -327,7 +327,7 @@ impl Explorer {
         }));
         let date_state = iq::date_state(&self.query, crate::platform::sys::clock());
         let mut date_rows: Vec<AnyElement> = vec![check_row(
-            ("funnel-date", 0).into(),
+            ("funnel-date", 0usize).into(),
             "funnel-date-any".to_owned(),
             t!("filter.any_date"),
             None,
