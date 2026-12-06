@@ -1378,10 +1378,10 @@ fn caret_stops(glyphs: &[(Pixels, usize)], width: Pixels, text: &str) -> Vec<(Pi
 /// right starts earlier in the text.
 fn glyph_is_rtl(glyphs: &[(Pixels, usize)], ix: usize, text: &str) -> bool {
     let index = glyphs[ix].1;
-    if let Some(&(_, next)) = glyphs.get(ix + 1) {
-        if next != index {
-            return next < index;
-        }
+    if let Some(&(_, next)) = glyphs.get(ix + 1)
+        && next != index
+    {
+        return next < index;
     }
     // Another glyph at the same offset (a mark on the character before): the last glyph that
     // starts somewhere else tells the direction.
