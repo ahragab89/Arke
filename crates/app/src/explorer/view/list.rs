@@ -434,15 +434,16 @@ impl Explorer {
     }
 
     /// A row's Name column: checkbox, tree lead, icon and name, as wide as the header's Name
-    /// (filling the row in the column view).
-    fn name_block(&self) -> gpui::Div {
+    /// (filling the row in the column view). `wide`: the row is being renamed, so the name takes
+    /// the whole row (the columns after it are left out) and a long name fits in the box.
+    fn name_block(&self, wide: bool) -> gpui::Div {
         div()
             .flex()
             .items_center()
             .gap(layout::col_gap())
             .map(|d| match self.measured.cols {
-                Some(c) => d.w(c.name).flex_none(),
-                None => d.flex_1().min_w_0(),
+                Some(c) if !wide => d.w(c.name).flex_none(),
+                _ => d.flex_1().min_w_0(),
             })
     }
 
@@ -483,6 +484,7 @@ impl Explorer {
                     .as_ref()
                     .filter(|(name, _)| *name == entry.name)
                     .map(|(_, rename)| rename.clone());
+                let renaming_row = rename_input.is_some();
                 let is_selected = self.selection.contains(&entry.name);
                 let is_cursor = cursor == Some(ix) && !(single && is_selected);
                 let check = self
@@ -505,7 +507,7 @@ impl Explorer {
                     // Cut items pending paste are drawn semi-transparent, like Explorer.
                     .when(is_cut, |d| d.opacity(0.5))
                     .child(
-                        self.name_block()
+                        self.name_block(renaming_row)
                             .children(check)
                             .child(self.tree_lead(
                                 ix,
@@ -528,8 +530,12 @@ impl Explorer {
                                 cx,
                             )),
                     )
-                    .when(columns, |d| d.children(Self::column_row_tail(entry)))
-                    .when(!columns, |d| {
+                    // While the row is renamed the box has the whole row: the columns after the
+                    // name would otherwise cut a long name off.
+                    .when(columns && !renaming_row, |d| {
+                        d.children(Self::column_row_tail(entry))
+                    })
+                    .when(!columns && !renaming_row, |d| {
                         d.children(self.detail_cells(entry))
                     })
                     .into_any_element()
@@ -1183,7 +1189,7 @@ impl Explorer {
             // The Name column, as wide as the header's. A content match shows its line
             // after the name.
             .child(
-                self.name_block()
+                self.name_block(false)
                     .child(entry_visual(
                         entry,
                         None,
