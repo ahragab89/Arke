@@ -44,7 +44,6 @@ jobs:
           echo "MD5=$md5"
           gh release create "${{ inputs.tag }}" "$exe#arke.exe" \
             --repo "${{ github.repository }}" \
-            --target "$(cat dist/SOURCE-COMMIT.txt 2>/dev/null || echo main)" \
             --title "Arke for Windows, icon build" \
             --notes "The Windows build with Windows shell icons in place of Arke's own. Portable: keep arke.exe in a folder of its own. Updates are disabled in this build; it is a download, not an update channel." \
             --prerelease
