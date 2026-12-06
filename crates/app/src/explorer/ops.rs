@@ -18,7 +18,7 @@ use gpui::{
     Window, actions,
 };
 
-use super::{AppEvent, Explorer, spawn_thread};
+use super::{AppEvent, Explorer, ViewMode, spawn_thread};
 use crate::shell::WindowRef;
 use crate::shell::{
     ClipboardFiles, FileOp, Landing, OpOutcome, OpProgress, Placed, SettledOp, ShellError, Undo,
@@ -1659,11 +1659,15 @@ impl Explorer {
             arke_core::path::rename_selection(leaf, entry.is_dir_like())
         };
         let text = leaf.to_string();
+        // In a list row the box is as wide as the name, so the whole of it is in the box while it
+        // is edited; a tile keeps its width and scrolls a name too wide for it.
+        let fit_content = self.view_mode != ViewMode::Icons;
         let input = cx.new(|cx| {
             let mut input = TextInput::new("", cx);
             // No name can be longer, so typing or pasting stops there, as in File Explorer's
             // rename box (#645).
             input.set_max_len(arke_core::path::NAME_MAX);
+            input.set_fit_content(fit_content, cx);
             input.set_text(text, cx);
             input.select_range(range, cx);
             input
