@@ -129,9 +129,12 @@ pub(super) fn name_cell(
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
             .relative()
+            // In a row the box takes the width of its text (the input measures it), so the whole
+            // name shows instead of scrolling inside a column too narrow for it, and it stops at
+            // the edge of the space the row gives it. A tile keeps the box at the tile's width.
             .map(|d| {
                 if in_row {
-                    d.flex_1().ml(-rename_inset())
+                    d.flex_none().max_w(gpui::relative(1.)).ml(-rename_inset())
                 } else {
                     d.w_full().flex_none()
                 }
