@@ -265,6 +265,12 @@ fn tabs_card(s: &Settings, ui: &Ui) -> AnyElement {
                 st.sidebar_follow = !st.sidebar_follow;
             }),
         ))
+        .child(sub_row(
+            t!("settings.bookmarks_bar"),
+            switch("bookmarks-bar", s.bookmarks_bar, |st| {
+                st.bookmarks_bar = !st.bookmarks_bar;
+            }),
+        ))
         .into_any_element()
 }
 

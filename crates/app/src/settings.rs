@@ -1119,6 +1119,8 @@ pub(crate) struct Settings {
     pub(crate) decimal_sizes: bool,
     /// Notification area icon while running in the background.
     pub(crate) tray_icon: bool,
+    /// The bookmarks bar: the favorites as a strip under the tabs, as a browser has it.
+    pub(crate) bookmarks_bar: bool,
     /// Arke context menu entries turned off (keys from `workspace/menuprefs.rs`).
     pub(crate) menu_hidden: Vec<String>,
     /// Arke context menu entries in the order dragged to in Settings › Context menu (keys from
@@ -1304,6 +1306,7 @@ impl Default for Settings {
             column_order: Vec::new(),
             decimal_sizes: false,
             tray_icon: true,
+            bookmarks_bar: true,
             menu_hidden: Vec::new(),
             menu_order: Vec::new(),
             menu_pinned: Vec::new(),

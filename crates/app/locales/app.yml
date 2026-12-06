@@ -2948,6 +2948,9 @@ settings.sidebar_follow:
   es: Expandir Este equipo hasta la carpeta actual
   pt-BR: Expandir Este Computador até a pasta atual
   ja: PC を現在のフォルダーまで展開する
+settings.bookmarks_bar:
+  en: Show the bookmarks bar under the tabs
+  ar: إظهار شريط الإشارات المرجعية تحت التبويبات
 error.format_failed:
   en: The drive could not be formatted.
   zh-TW: 無法格式化這個磁碟機。

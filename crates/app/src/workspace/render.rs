@@ -257,6 +257,7 @@ impl Render for Workspace {
                     window.refresh();
                 }
             })
+            .children(self.render_bookmarks_bar(cx))
             .child(body)
             .children(self.render_split_drop_zone(cx))
             // Horizontal tabs: the pin zone floats under the start of the strip, where the pinned

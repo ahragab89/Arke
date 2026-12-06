@@ -51,7 +51,7 @@ mod pin_drag;
 mod sections;
 mod tabs;
 mod tiles;
-mod tree;
+pub(in crate::workspace) mod tree;
 
 pub(super) use favorites::favorite_tiles;
 pub(super) use layout::{TABS_GIVE_WAY, scrolling};
