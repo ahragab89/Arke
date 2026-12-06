@@ -9,8 +9,8 @@ use super::sidebar::tree::place_default_name;
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::settings::SettingsStore;
-use crate::theme::{self, UiFont as _};
-use gpui::{AnyElement, ClickEvent, Context, div, prelude::*};
+use crate::theme;
+use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*};
 
 /// How many favorites the bar shows. Past that the bar stops rather than pushing the panes down
 /// further; the sidebar still lists them all.
