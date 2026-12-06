@@ -2949,8 +2949,8 @@ settings.sidebar_follow:
   pt-BR: Expandir Este Computador até a pasta atual
   ja: PC を現在のフォルダーまで展開する
 settings.sidebar_classic:
-  en: Classic tree: drives and folders expanded in place
-  ar: شجرة كلاسيكية: الأقراص والمجلدات مفتوحة في مكانها
+  en: "Classic tree: drives and folders expanded in place"
+  ar: "شجرة كلاسيكية: الأقراص والمجلدات مفتوحة في مكانها"
 settings.bookmarks_bar:
   en: Show the bookmarks bar under the tabs
   ar: إظهار شريط الإشارات المرجعية تحت التبويبات
