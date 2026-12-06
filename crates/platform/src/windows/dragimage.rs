@@ -855,11 +855,23 @@ mod tests {
 
     #[test]
     fn every_type_including_unregistered_and_extensionless_has_a_windows_icon() {
+        let mut blank = Vec::new();
+        let mut missing = Vec::new();
         for ext in ["txt", "png", "arke-unregistered-type", ""] {
-            let icon = registered_type_icon(ext, 32).expect("Windows type icon");
-            assert!(icon.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 0));
+            match registered_type_icon(ext, 32) {
+                Some(icon) => {
+                    if !icon.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 0) {
+                        blank.push(ext);
+                    }
+                }
+                None => missing.push(ext),
+            }
         }
-        assert!(folder_type_icon(32).is_some());
+        let folder = folder_type_icon(32).is_some();
+        assert!(
+            blank.is_empty() && missing.is_empty() && folder,
+            "no shell icon for {missing:?}, blank for {blank:?}, folder icon {folder}"
+        );
     }
 
     #[test]
