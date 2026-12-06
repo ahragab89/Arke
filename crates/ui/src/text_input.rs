@@ -17,10 +17,10 @@ use std::sync::OnceLock;
 use gpui::{
     AnimationExt as _, AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, CursorStyle,
     DispatchPhase, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter,
-    FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString, Style,
-    TextRun, UTF16Selection, UnderlineStyle, Window, actions, anchored, deferred, div, fill, point,
-    prelude::*, px, relative, size, svg,
+    FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, Length, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString,
+    Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, anchored, deferred, div, fill,
+    point, prelude::*, px, relative, size, svg,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -175,6 +175,9 @@ pub struct TextInput {
     /// The most UTF-16 units the text may hold ([`Self::set_max_len`]); typing or pasting past it
     /// keeps what fits, as a Windows edit box does.
     max_len: Option<usize>,
+    /// The box takes the width of its text ([`Self::set_fit_content`]) instead of the width of the
+    /// space it is given.
+    fit_content: bool,
 }
 
 /// Steps kept for Undo.
@@ -289,6 +292,7 @@ impl TextInput {
             menu: None,
             activation: None,
             max_len: None,
+            fit_content: false,
         }
     }
 
@@ -296,6 +300,14 @@ impl TextInput {
     /// from outside ([`Self::set_text`]) isn't cut.
     pub fn set_max_len(&mut self, units: usize) {
         self.max_len = Some(units);
+    }
+
+    /// Sizes the box to its text instead of the space it is given: a rename box grows to show the
+    /// whole name, as File Explorer's does, rather than scrolling a name too wide for the column.
+    /// The text still scrolls once it is wider than the box it was allowed.
+    pub fn set_fit_content(&mut self, fit: bool, cx: &mut Context<Self>) {
+        self.fit_content = fit;
+        cx.notify();
     }
 
     /// Make this a password field: content drawn as dots, copy and cut do nothing (passwords stay
@@ -1254,6 +1266,36 @@ fn spans_of_sorted(
     }
 }
 
+/// The width a box that fits its text asks for, or `None` when it fills the space it is given:
+/// as wide as the text, and no wider than the window can show.
+fn fit_content_width(input: &TextInput, window: &mut Window) -> Option<Pixels> {
+    if !input.fit_content {
+        return None;
+    }
+    let text = input.drawn();
+    let style = window.text_style();
+    let font_size = style.font_size.to_pixels(window.rem_size());
+    let run = TextRun {
+        len: text.len(),
+        font: style.font(),
+        color: style.color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let width = window
+        .text_system()
+        .shape_line(text, font_size, &[run], None)
+        .width();
+    let room = window.viewport_size().width - crate::theme::scaled_px(48.);
+    Some(width.clamp(fit_min_w(), room.max(fit_min_w())))
+}
+
+/// Narrowest a box that fits its text gets: an empty name still shows its caret.
+fn fit_min_w() -> Pixels {
+    crate::theme::scaled_px(48.)
+}
+
 /// Where the caret at `offset` is drawn on a line whose caret positions are `stops`.
 fn caret_x(stops: &[(Pixels, usize)], offset: usize) -> Pixels {
     // The leftmost place for that offset: between right-to-left and left-to-right text one offset
@@ -1433,7 +1475,10 @@ impl Element for TextElement {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let mut style = Style::default();
-        style.size.width = relative(1.).into();
+        style.size.width = match fit_content_width(self.input.read(cx), window) {
+            Some(width) => Length::Definite(width.into()),
+            None => relative(1.).into(),
+        };
         style.size.height = window.line_height().into();
         (window.request_layout(style, [], cx), ())
     }
@@ -1887,6 +1932,7 @@ impl Render for TextInput {
         }
         let menu = self.render_menu(window, cx);
         let a11y = crate::a11y::active().then(|| self.a11y_text());
+        let fit = self.fit_content;
         div()
             .id("text-input")
             .role(if self.masked {
@@ -1899,7 +1945,7 @@ impl Render for TextInput {
                 gpui::StatefulInteractiveElement::a11y_synthetic_children,
             )
             .flex()
-            .flex_1()
+            .map(|d| if fit { d.flex_none() } else { d.flex_1() })
             .key_context(CONTEXT)
             .track_focus(&self.focus_handle(cx))
             .when(self.key_stop, crate::keynav::KeyStop::key_stop_plain)
@@ -2370,4 +2416,4 @@ mod caret_tests {
         // The digits of an Arabic name don't make it right to left; its letters do.
         assert!(is_rtl_text("\u{0645}\u{0644}\u{0641} 12"));
     }
-        }
+}
