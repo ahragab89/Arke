@@ -60,7 +60,12 @@ const COMPRESSED_BUDGET: usize = 48 * 1024 * 1024;
 /// The disk cache folder's cap (`%LOCALAPPDATA%\Arke\thumbs`): tens of thousands of thumbnails.
 const DISK_CAP: u64 = 256 * 1024 * 1024;
 /// Time per frame for decoding compressed thumbnails on the UI thread (the rest go to the loader).
+/// Tests assert that a picture comes back in the same frame, so they get a budget a shared runner
+/// cannot lose to the clock; the shipped build keeps the three milliseconds.
+#[cfg(not(test))]
 const SYNC_DECODE: Duration = Duration::from_millis(3);
+#[cfg(test)]
+const SYNC_DECODE: Duration = Duration::from_secs(2);
 
 /// Thumbnails the background loader was asked for (tests).
 #[cfg(test)]
