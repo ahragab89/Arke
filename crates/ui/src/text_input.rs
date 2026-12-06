@@ -18,9 +18,9 @@ use gpui::{
     AnimationExt as _, AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, CursorStyle,
     DispatchPhase, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter,
     FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, Length, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString,
-    Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, anchored, deferred, div, fill,
-    point, prelude::*, px, relative, size, svg,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine,
+    SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, anchored,
+    deferred, div, fill, point, prelude::*, px, relative, size, svg,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -593,7 +593,10 @@ impl TextInput {
         let position = match (self.last_bounds, self.last_layout.as_ref()) {
             (Some(bounds), Some(line)) => point(
                 bounds.left()
-                    + caret_x(&caret_stops_of(line), self.display_offset(self.cursor_offset()))
+                    + caret_x(
+                        &caret_stops_of(line),
+                        self.display_offset(self.cursor_offset()),
+                    )
                     - self.scroll_x,
                 bounds.bottom(),
             ),
@@ -900,8 +903,10 @@ impl TextInput {
             return self.content.len();
         }
         let stops = caret_stops_of(line);
-        let offset =
-            self.content_offset(offset_for_x(&stops, position.x - bounds.left() + self.scroll_x));
+        let offset = self.content_offset(offset_for_x(
+            &stops,
+            position.x - bounds.left() + self.scroll_x,
+        ));
         // `line` is from the last frame. If the text changed since (Tab completing the path during
         // a drag), the offset may be past the end or inside a character of the new text.
         self.content.floor_char_boundary(offset)
