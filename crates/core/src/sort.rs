@@ -67,6 +67,9 @@ pub struct SortSpec {
     /// Explorer: first when ascending, last when descending (by Type they lead either way).
     /// Ignored when `mixed`.
     pub always_first: bool,
+    /// Files lead in both directions: the folder block goes last, the opposite of
+    /// [`Self::always_first`]. Ignored when `mixed`.
+    pub files_first: bool,
     /// Secondary and tertiary keys, compared in order when the ones before tie. Filled from the
     /// front: a `None` is never followed by a key. A fixed array keeps the spec `Copy` and the
     /// comparison free of allocation.
@@ -170,6 +173,7 @@ impl SortSpec {
             ascending,
             mixed,
             always_first: false,
+            files_first: false,
             then: [None; MAX_SORT_KEYS - 1],
             sections: None,
         }
@@ -180,6 +184,20 @@ impl SortSpec {
     #[must_use]
     pub const fn with_always_first(mut self, always_first: bool) -> Self {
         self.always_first = always_first;
+        if always_first {
+            self.files_first = false;
+        }
+        self
+    }
+
+    /// The same spec with files leading in both directions (`true`), the folder block last; see
+    /// [`Self::files_first`].
+    #[must_use]
+    pub const fn with_files_first(mut self, files_first: bool) -> Self {
+        self.files_first = files_first;
+        if files_first {
+            self.always_first = false;
+        }
         self
     }
 
@@ -239,7 +257,9 @@ impl SortSpec {
         } else {
             column.starts_ascending()
         };
-        Self::by(column, ascending, self.mixed).with_always_first(self.always_first)
+        Self::by(column, ascending, self.mixed)
+            .with_always_first(self.always_first)
+            .with_files_first(self.files_first)
     }
 
     /// Shift+click on a column header: a column already in the sort flips its direction; a new one
@@ -267,6 +287,55 @@ impl SortSpec {
         next
     }
 
+    /// Adds `column` as the next further key, or takes it away when it already is one. A new key
+    /// starts in its natural direction ([`SortColumn::starts_ascending`]); the primary column is
+    /// left alone, and with both further slots taken the last one is replaced.
+    #[must_use]
+    pub fn then_toggled(mut self, column: SortColumn) -> Self {
+        if self.column == column {
+            return self;
+        }
+        if let Some(slot) = self
+            .then
+            .iter()
+            .position(|k| k.is_some_and(|k| k.column == column))
+        {
+            self.then[slot] = None;
+            self.close_then();
+            return self;
+        }
+        let slot = self
+            .then
+            .iter()
+            .position(Option::is_none)
+            .unwrap_or(MAX_SORT_KEYS - 2);
+        self.then[slot] = Some(SortKey {
+            column,
+            ascending: column.starts_ascending(),
+        });
+        self
+    }
+
+    /// The further key `column` turning the other way; unchanged when it is not one.
+    #[must_use]
+    pub fn then_flipped(mut self, column: SortColumn) -> Self {
+        if let Some(key) = self.then.iter_mut().flatten().find(|k| k.column == column) {
+            key.ascending = !key.ascending;
+        }
+        self
+    }
+
+    /// Moves the keys after a hole to the front, so no `None` is followed by a key.
+    fn close_then(&mut self) {
+        let mut kept = [None; MAX_SORT_KEYS - 1];
+        let mut at = 0;
+        for key in self.then.iter().flatten() {
+            kept[at] = Some(*key);
+            at += 1;
+        }
+        self.then = kept;
+    }
+
     /// Whether folders form their own block (everything but "folders and files together").
     #[must_use]
     pub const fn folders_apart(&self) -> bool {
@@ -278,6 +347,9 @@ impl SortSpec {
     /// key counts; Shift+click keys never move folders.
     #[must_use]
     pub const fn folders_lead(&self) -> bool {
+        if self.files_first {
+            return false;
+        }
         self.always_first || self.ascending || matches!(self.column, SortColumn::Type)
     }
 
@@ -1198,6 +1270,96 @@ mod tests {
         assert_eq!(single, SortSpec::by(SortColumn::Type, false, false));
         assert_eq!(spec.toggled(SortColumn::Size).key_count(), 1);
         assert!(spec.uses(SortColumn::Size) && !single.uses(SortColumn::Size));
+    }
+
+    /// The flyout's "then" rows: a column added as the next key, taken away again, and flipped
+    /// where it stands, without touching the primary column.
+    #[test]
+    fn then_keys_are_added_taken_away_and_flipped() {
+        let spec = SortSpec::by(SortColumn::Name, true, false);
+        let spec = spec.then_toggled(SortColumn::Size);
+        assert_eq!(spec.key_count(), 2);
+        assert_eq!(
+            spec.key_of(SortColumn::Size),
+            Some((1, false)),
+            "largest first"
+        );
+        let spec = spec.then_toggled(SortColumn::Created);
+        assert_eq!(spec.key_count(), 3);
+        assert_eq!(spec.key_of(SortColumn::Created), Some((2, false)));
+        // The primary column is never added as a further key.
+        let same = spec.then_toggled(SortColumn::Name);
+        assert_eq!(same, spec);
+        // Flipping one leaves the others where they are.
+        let flipped = spec.then_flipped(SortColumn::Size);
+        assert_eq!(flipped.key_of(SortColumn::Size), Some((1, true)));
+        assert_eq!(flipped.key_of(SortColumn::Created), Some((2, false)));
+        // Taking one away closes the gap: no key after a hole.
+        let removed = spec.then_toggled(SortColumn::Size);
+        assert_eq!(removed.key_count(), 2);
+        assert_eq!(removed.key_of(SortColumn::Created), Some((1, false)));
+        assert_eq!(removed.then[1], None);
+        // A third further key replaces the last slot rather than growing the sort.
+        let full = spec.then_toggled(SortColumn::Modified);
+        assert_eq!(full.key_count(), 3);
+        assert_eq!(full.key_of(SortColumn::Created), None);
+        assert_eq!(full.key_of(SortColumn::Modified), Some((2, false)));
+    }
+
+    /// "Sort files first": the folder block trails in both directions, the opposite of "always
+    /// first", and the two never hold at once.
+    #[test]
+    fn files_first_puts_the_folder_block_last_either_way() {
+        let at = |name: &str, kind: EntryKind, secs: u64| {
+            Entry::new(
+                name,
+                kind,
+                0,
+                Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)),
+                0,
+            )
+        };
+        let mut v = vec![
+            at("d1", EntryKind::Dir, 1),
+            at("f1", EntryKind::File, 2),
+            at("d2", EntryKind::Dir, 3),
+            at("f2", EntryKind::File, 4),
+        ];
+        let newest = SortSpec::by(SortColumn::Modified, false, false);
+        newest.sort(&mut v);
+        assert_eq!(
+            names(&v),
+            ["f2", "f1", "d2", "d1"],
+            "Explorer: folders trail a descending sort"
+        );
+        let oldest = SortSpec {
+            ascending: true,
+            ..newest
+        };
+        oldest.sort(&mut v);
+        assert_eq!(
+            names(&v),
+            ["d1", "d2", "f1", "f2"],
+            "Explorer: folders lead an ascending one"
+        );
+        let files_first = oldest.with_files_first(true);
+        files_first.sort(&mut v);
+        assert_eq!(
+            names(&v),
+            ["f1", "f2", "d1", "d2"],
+            "files first: folders last ascending too"
+        );
+        let files_first_newest = newest.with_files_first(true);
+        files_first_newest.sort(&mut v);
+        assert_eq!(names(&v), ["f2", "f1", "d2", "d1"]);
+        // The two settings exclude each other, whichever is set last.
+        let both = files_first.with_always_first(true);
+        assert!(both.always_first && !both.files_first);
+        let other = newest.with_always_first(true);
+        assert!(other.folders_lead());
+        let swapped = other.with_files_first(true);
+        assert!(!swapped.always_first && swapped.files_first);
+        assert!(!swapped.folders_lead());
     }
 
     /// Later keys only decide ties of the earlier ones; name breaks the rest, in the primary's
