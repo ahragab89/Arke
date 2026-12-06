@@ -1,0 +1,29 @@
+name: Thumbnail test on the upstream base
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  base:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: "2"
+      ARKE_RELEASES_REPO: ""
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fff996fe18ea64eb815028a930b1eecfdd755563
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: The thumbnail test twice on the upstream base
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($i in 1..2) {
+            cargo test --locked -p arke-app --lib freed_thumbnails_come_back_from_the_compressed_copy_at_once
+            if ($LASTEXITCODE -eq 0) { Write-Host "ATTEMPT $i PASSED" } else { Write-Host "ATTEMPT $i FAILED"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
