@@ -7,8 +7,8 @@
 //!   seeing it again costs a 0.1–0.2 ms decode instead of reading the original.
 //! - Design files (PSD, PSB, AI) get the thumbnail they carry, on the same threads
 //!   (`arke_core::design`, #365); one without falls back to its type's icon.
-//! - System icons: 1 background thread (COM STA), only for `.exe`, `.lnk`, `.ico`, and folders'
-//!   custom icons from their `desktop.ini` (#274).
+//! - System icons: 1 background thread (COM STA), all files and folders. Ordinary files share
+//!   an extension/physical-size key; executables, shortcuts and folders keep path keys.
 //! - Both only on local fixed drives (cached per drive letter; the check itself runs in the
 //!   background).
 //! - The visible tab calls [`MediaStore::want`] every frame with visible items first; requests
@@ -30,7 +30,7 @@ use arke_core::Entry;
 use arke_core::filetype::{
     FileKind, MAX_THUMBNAIL_SOURCE, can_audio_thumbnail, can_design_thumbnail,
     can_office_thumbnail, can_pdf_thumbnail, can_thumbnail, can_video_thumbnail, design_file,
-    maybe_transport_stream, sniffed_kind, wants_system_icon, wants_type_icon,
+    maybe_transport_stream, sniffed_kind, wants_system_icon,
 };
 use arke_core::loader::Loader;
 use arke_core::thumb_cache::{ThumbCache, ThumbKey};
@@ -50,6 +50,8 @@ pub(crate) const SYSTEM_ICON_SIZE: u32 = 64;
 const MAX_ICON_PX: u32 = 256;
 /// Path of a type icon's key: `*` can't be in a file name, so it never names a file.
 const TYPE_ICON_PREFIX: &str = "*.";
+/// A synthetic key that cannot name a Windows file.
+const FOLDER_TYPE_ICON: &str = "*<folder>";
 /// Decoded pixel bytes kept, counting what is on screen and a page around it (which stay even past
 /// it). A 192px thumbnail is about 150 KB, so roughly 100 fit; the compressed copies cover the rest.
 const CACHE_BUDGET: usize = 16 * 1024 * 1024;
@@ -83,8 +85,7 @@ pub(crate) enum MediaKind {
     Video,
     /// A PDF's first page, rendered by Windows in process (the same renderer as the preview).
     Pdf,
-    /// A folder's custom icon, named by its `desktop.ini` (#274), at `px` (up to the 256 px of
-    /// an `.ico`'s largest frame, which then fills a large tile like a thumbnail).
+    /// A folder's shell icon, including special and desktop.ini icons, at `px` (up to 256).
     FolderIcon,
 }
 
@@ -203,84 +204,63 @@ impl MediaKey {
         if entry.is_dir_like() {
             return Self::folder_icon(path, entry, thumbnail_px);
         }
-        // A design file's own thumbnail (#365), until it turns out to have none: then its type's
-        // icon, below. Without thumbnails (Details) that icon at once.
-        if let Some(px) = thumbnail_px
-            && can_design_thumbnail(entry)
-            && !has_no_preview(&path, entry)
-        {
+        // Keep content previews when enabled. If decoding fails the view asks for the shell
+        // icon as a separate, shared fallback, rather than falling straight to an SVG.
+        let picture = thumbnail_px.and_then(|px| {
+            let kind = if can_design_thumbnail(entry) && !has_no_preview(&path, entry) {
+                MediaKind::Thumbnail
+            } else if can_video_thumbnail(entry)
+                || can_audio_thumbnail(entry)
+                || maybe_transport_stream(entry)
+                || can_office_thumbnail(entry)
+            {
+                MediaKind::Video
+            } else if can_pdf_thumbnail(entry) {
+                MediaKind::Pdf
+            } else if can_thumbnail(entry) {
+                MediaKind::Thumbnail
+            } else {
+                return None;
+            };
+            Some((kind, px))
+        });
+        if let Some((kind, px)) = picture {
             return Some(Self {
                 path,
                 modified: entry.modified,
                 size: entry.size,
-                kind: MediaKind::Thumbnail,
+                kind,
                 px,
-            });
-        }
-        if wants_type_icon(entry)
-            && !entry.is_cloud_placeholder()
-            && icon_is_per_file(entry.extension())
-        {
-            // The registered icon is the file's own (`%1`): ask for this file, like `.ico`. Not
-            // for an online-only cloud file: reading it would download it.
-            return Some(Self {
-                path,
-                modified: entry.modified,
-                size: entry.size,
-                kind: MediaKind::SystemIcon,
-                px: 0,
             });
         }
         if let Some(key) = Self::type_icon(entry) {
             return Some(key);
         }
-        let (kind, px) = if wants_system_icon(entry) {
-            (MediaKind::SystemIcon, 0)
-        } else if can_video_thumbnail(entry)
-            || can_audio_thumbnail(entry)
-            || maybe_transport_stream(entry)
-            || can_office_thumbnail(entry)
-        {
-            // Made by Windows in the thumbnail host. A `.ts` file is a video only if its first
-            // bytes say so, which the loader reads (D703): TypeScript keeps its icon. An Office
-            // document without a thumbnail from Windows keeps its icon too.
-            (MediaKind::Video, thumbnail_px?)
-        } else if can_pdf_thumbnail(entry) {
-            (MediaKind::Pdf, thumbnail_px?)
-        } else {
-            (
-                MediaKind::Thumbnail,
-                thumbnail_px.filter(|_| can_thumbnail(entry))?,
-            )
-        };
         Some(Self {
             path,
             modified: entry.modified,
             size: entry.size,
-            kind,
-            px,
+            kind: MediaKind::SystemIcon,
+            px: 0,
         })
     }
 
-    /// Key for a folder's custom icon: only folders Windows would read a `desktop.ini` for (the
-    /// read-only or system attribute, `localized::may_have_name`), so most folders ask nothing; a
-    /// folder whose `desktop.ini` names no icon keeps the theme's. With thumbnails (the icons
-    /// view) it is asked at the thumbnail size, so it fills the tile as Explorer's extra large
-    /// icons do; otherwise at the list icon's size ([`Self::with_icon_px`]).
+    /// Folders keep path keys so shell-defined and desktop.ini icons stay distinct.
     fn folder_icon(path: PathBuf, entry: &Entry, thumbnail_px: Option<u32>) -> Option<Self> {
-        (crate::localized::may_have_name(entry.attributes) && !entry.is_cloud_placeholder()).then(
-            || Self {
-                path,
-                modified: entry.modified,
-                size: 0,
-                kind: MediaKind::FolderIcon,
-                px: thumbnail_px.map_or(0, |px| px.min(FOLDER_ICON_MAX)),
-            },
-        )
+        if entry.is_cloud_placeholder() {
+            return Self::type_icon(entry);
+        }
+        Some(Self {
+            path,
+            modified: entry.modified,
+            size: 0,
+            kind: MediaKind::FolderIcon,
+            px: thumbnail_px.map_or(0, |px| px.min(FOLDER_ICON_MAX)),
+        })
     }
 
     /// Key for the custom icon of the folder at `path`, as a favorite shows it (`px`: the
-    /// physical size it is drawn at). Not knowing the folder's attributes, the loader checks them.
+    /// physical size it is drawn at). Windows resolves standard and custom icons off-thread.
     pub(crate) fn favorite_icon(path: PathBuf, px: u32) -> Self {
         Self {
             path,
@@ -291,19 +271,33 @@ impl MediaKey {
         }
     }
 
-    /// Key for the icon Windows has for `entry`'s type ([`wants_type_icon`]): one per
-    /// extension, shared by every file of that type. Reads no file, so also for folders where
-    /// thumbnails and file icons aren't loaded (network shares).
+    /// Extension-only icon, safe even on network shares and cloud placeholders. Folders
+    /// there use the generic Windows folder without touching their contents.
     pub(crate) fn type_icon(entry: &Entry) -> Option<Self> {
-        (wants_type_icon(entry)
-            && (entry.is_cloud_placeholder() || !icon_is_per_file(entry.extension())))
-        .then(|| Self {
-            path: PathBuf::from(format!("{TYPE_ICON_PREFIX}{}", entry.extension())),
+        if !entry.is_dir_like()
+            && !entry.is_cloud_placeholder()
+            && (wants_system_icon(entry) || entry.is_link() || icon_is_per_file(entry.extension()))
+        {
+            return None;
+        }
+        Some(Self::safe_type_icon(entry))
+    }
+
+    /// Safe association lookup when per-path reads are disabled. Even EXEs get a Windows
+    /// generic application icon here instead of an app-drawn SVG; no server file is opened.
+    pub(crate) fn safe_type_icon(entry: &Entry) -> Self {
+        let path = if entry.is_dir_like() {
+            PathBuf::from(FOLDER_TYPE_ICON)
+        } else {
+            PathBuf::from(format!("{TYPE_ICON_PREFIX}{}", entry.extension()))
+        };
+        Self {
+            path,
             modified: None,
             size: 0,
             kind: MediaKind::SystemIcon,
             px: 0,
-        })
+        }
     }
 
     /// A system icon key that wants its icon at `px` physical pixels (see [`icon_source_px`]), so
@@ -391,40 +385,6 @@ pub(crate) fn icon_source_px(logical: f32, scale: f32) -> u32 {
     )]
     let px = physical as u32;
     px.min(MAX_ICON_PX)
-}
-
-/// The custom icon of the folder `dir` at `px`, as its `desktop.ini` names it (#274); `None`
-/// when it names none, the folder isn't one Windows reads a `desktop.ini` for, or the icon is one
-/// Windows itself gave a folder of its own (Documents, Downloads...: those keep Arke's icons).
-/// Reads the disk: background thread. Nothing is ever written.
-fn folder_icon(
-    fs: &dyn arke_core::Fs,
-    shell: &dyn crate::shell::Shell,
-    dir: &Path,
-    px: u32,
-) -> Option<Thumbnail> {
-    if !fs
-        .stat(dir)
-        .is_ok_and(|e| crate::localized::may_have_name(e.attributes))
-    {
-        return None;
-    }
-    let spec = crate::localized::read_icon(fs, dir)?;
-    let expand = |text: &str| shell.expand_env(text);
-    let file = crate::localized::icon_file(dir, &spec.file, expand);
-    let windows = PathBuf::from(shell.expand_env("%SystemRoot%"));
-    if crate::localized::is_windows_default(&file, spec.index, &windows) {
-        return None;
-    }
-    shell.icon_resource(&file, spec.index, px).or_else(|| {
-        // Some tools write the file as `@name.ico`.
-        let bare = spec.file.strip_prefix('@')?;
-        shell.icon_resource(
-            &crate::localized::icon_file(dir, bare, expand),
-            spec.index,
-            px,
-        )
-    })
 }
 
 /// Side to ask Windows for a system icon of a key with `px` (0: the fixed size).
@@ -651,23 +611,44 @@ impl MediaStore {
         };
         let icons = {
             let shell = Arc::clone(&services.shell);
-            let fs = Arc::clone(&services.fs);
             let tx = tx.clone();
             Loader::new("system-icon", 1, move |key: &MediaKey| {
                 // Asked at the size it is drawn at (Windows then returns its hand-made small
                 // frame), and brought down to exactly that: drawn from a bigger bitmap the GPU
                 // samples every few source pixels and drops one-pixel lines.
-                let icon = if key.kind == MediaKind::FolderIcon {
-                    let px = if key.px == 0 {
-                        SYSTEM_ICON_SIZE
-                    } else {
-                        key.px
-                    };
-                    folder_icon(fs.as_ref(), shell.as_ref(), &key.path, px)
+                let px = icon_request_px(key.px);
+                let icon = if key.path == Path::new(FOLDER_TYPE_ICON) {
+                    shell.folder_type_icon(px)
                 } else {
                     match key.type_icon_extension() {
-                        Some(ext) => shell.type_icon(ext, key.px),
-                        None => shell.file_icon(&key.path, icon_request_px(key.px)),
+                        Some(ext) => shell.type_icon(ext, px),
+                        None => {
+                            // Resource containers often have only a generic association icon.
+                            // Read their first embedded icon as data, never load/run the code.
+                            let resource = key
+                                .path
+                                .extension()
+                                .and_then(|ext| ext.to_str())
+                                .is_some_and(|ext| {
+                                    matches!(
+                                        ext.to_ascii_lowercase().as_str(),
+                                        "dll"
+                                            | "icl"
+                                            | "cpl"
+                                            | "scr"
+                                            | "ocx"
+                                            | "mui"
+                                            | "drv"
+                                            | "sys"
+                                            | "acm"
+                                            | "ax"
+                                    )
+                                });
+                            resource
+                                .then(|| shell.icon_resource(&key.path, 0, px))
+                                .flatten()
+                                .or_else(|| shell.file_icon(&key.path, px))
+                        }
                     }
                 }
                 .and_then(|icon| fit_icon(icon, key.px));
@@ -1237,6 +1218,26 @@ mod icon_fit_tests {
         assert_eq!(icon_request_px(20), 20);
         assert_eq!(icon_request_px(96), 96);
         assert_eq!(icon_request_px(300), 256);
+    }
+
+    #[test]
+    fn all_file_types_share_extension_keys_and_folders_keep_paths() {
+        use arke_core::{Entry, EntryKind};
+        let key = |name, kind| {
+            MediaKey::sized(
+                std::path::Path::new(r"C:\icons"),
+                &Entry::new(name, kind, 1, None, 0),
+                None,
+            )
+            .unwrap()
+        };
+        assert_eq!(key("a.TXT", EntryKind::File), key("b.txt", EntryKind::File));
+        assert_eq!(key("readme", EntryKind::File).path, PathBuf::from("*."));
+        assert_ne!(key("a.exe", EntryKind::File), key("b.exe", EntryKind::File));
+        assert_ne!(key("a.dll", EntryKind::File), key("b.dll", EntryKind::File));
+        assert_ne!(key("a.lnk", EntryKind::File), key("b.lnk", EntryKind::File));
+        assert_ne!(key("A", EntryKind::Dir), key("B", EntryKind::Dir));
+        assert_eq!(key("A", EntryKind::Dir).kind, MediaKind::FolderIcon);
     }
 
     #[test]

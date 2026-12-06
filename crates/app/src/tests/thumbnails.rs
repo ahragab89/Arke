@@ -2,9 +2,8 @@
 
 use super::*;
 
-/// Types the theme has no icon for (a CAD drawing) get Windows' icon for the type, asked once
-/// per extension and also on a network share, where file icons and thumbnails aren't loaded.
-/// Types no program registered keep the theme icon; known ones never ask.
+/// All types, including familiar text files, ask for a shared Windows type icon off the UI
+/// thread. This fake shell returns no icon except DWG, exercising the SVG failure fallback.
 #[gpui::test]
 fn unknown_types_get_the_registered_icon(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
@@ -31,16 +30,25 @@ fn unknown_types_get_the_registered_icon(cx: &mut TestAppContext) {
     }
     let mut asked = shell.type_icons.lock().clone();
     asked.sort();
-    assert_eq!(
-        asked,
-        ["dwg", "qqq"],
-        "once per type; never for .txt or .exe"
+    for ext in ["dwg", "qqq", "txt"] {
+        assert_eq!(
+            asked.iter().filter(|e| e.as_str() == ext).count(),
+            1,
+            "one lookup per ordinary extension: {asked:?}"
+        );
+    }
+    // Before the asynchronous local-drive check finishes, safe extension-only exe icons
+    // may be queued as well. They must never cause a per-path read on a server.
+    assert!(
+        asked
+            .iter()
+            .all(|ext| ["dwg", "qqq", "txt", "exe"].contains(&ext.as_str()))
     );
     let sizes = shell.type_icon_sizes.lock().clone();
-    assert_eq!(sizes.len(), 2);
+    assert_eq!(sizes.len(), asked.len());
     assert!(
         sizes.iter().all(|px| (16..=64).contains(px)),
-        "asked at the drawn size, not the largest: {sizes:?}"
+        "physical size: {sizes:?}"
     );
 
     // A network share: the type icon is already there; no file icon is loaded.
@@ -68,7 +76,11 @@ fn unknown_types_get_the_registered_icon(cx: &mut TestAppContext) {
         .map(|(n, _)| n.as_str())
         .collect();
     assert_eq!(with_icon, ["floor.dwg", "roof.DWG"]);
-    assert_eq!(shell.type_icons.lock().len(), 2, "not asked again");
+    assert_eq!(
+        shell.type_icons.lock().len(),
+        4,
+        "only the safe exe association is new on the share"
+    );
     assert_eq!(
         shell.icons.lock().as_slice(),
         [PathBuf::from(r"C:\cad\app.exe")],
@@ -589,10 +601,8 @@ fn songs_show_their_cover_and_videos_a_play_mark(cx: &mut TestAppContext) {
     );
 }
 
-/// Folders customized in File Explorer show their own icon (#274), from the file their
-/// `desktop.ini` names: at the list icon's size in Details, at the tile's in large icons (the
-/// largest frame of an `.ico`). Only folders Windows reads a `desktop.ini` for (read-only or
-/// system), and never the icons Windows gives its own folders. Nothing is written.
+/// Every folder asks Windows for its path-specific shell icon, including plain folders,
+/// special Windows folders and desktop.ini customizations. The file is never rewritten.
 #[gpui::test]
 fn customized_folders_show_their_own_icon(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
@@ -629,6 +639,8 @@ fn customized_folders_show_their_own_icon(cx: &mut TestAppContext) {
 
     let expected = vec![
         (PathBuf::from(r"C:\art274\Covers"), MediaKind::FolderIcon),
+        (PathBuf::from(r"C:\art274\Docs"), MediaKind::FolderIcon),
+        (PathBuf::from(r"C:\art274\Plain"), MediaKind::FolderIcon),
         (PathBuf::from(r"C:\art274\Team"), MediaKind::FolderIcon),
     ];
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -638,42 +650,27 @@ fn customized_folders_show_their_own_icon(cx: &mut TestAppContext) {
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(5));
     }
-    let asked = shell.resource_icons.lock().clone();
-    let cover_ico = PathBuf::from(r"C:\art274\Covers\cover.ico");
+    let asked = shell.icons.lock().clone();
+    for name in ["Covers", "Docs", "Plain", "Team"] {
+        assert!(
+            asked.contains(&PathBuf::from(r"C:\art274").join(name)),
+            "{asked:?}"
+        );
+    }
     assert!(
-        asked
-            .iter()
-            .any(|(file, index, px)| *file == cover_ico && *index == 0 && *px <= 64),
-        "the list asks at its icon's size: {asked:?}"
-    );
-    assert!(
-        asked
-            .iter()
-            .any(|(file, index, _)| file == Path::new(r"D:\icons\team.ico") && *index == 2),
-        "{asked:?}"
-    );
-    assert!(
-        asked
-            .iter()
-            .all(|(file, ..)| !file.starts_with(r"C:\art274\Plain")
-                && !file.starts_with(r"C:\Windows")),
-        "neither a plain folder's desktop.ini nor Windows' own folder icon: {asked:?}"
+        shell.resource_icons.lock().is_empty(),
+        "the shell resolves desktop.ini itself"
     );
 
-    // Extra large icons: the icon at the tile's size, which fills it like a thumbnail.
     cx.simulate_keystrokes("ctrl-shift-1");
     let deadline = Instant::now() + Duration::from_secs(20);
     while !shell
-        .resource_icons
+        .icon_sizes
         .lock()
         .iter()
-        .any(|(file, _, px)| *file == cover_ico && *px >= 192)
+        .any(|(path, px)| *path == PathBuf::from(r"C:\art274\Covers") && *px >= 192)
     {
-        assert!(
-            Instant::now() < deadline,
-            "{:?}",
-            shell.resource_icons.lock()
-        );
+        assert!(Instant::now() < deadline, "{:?}", shell.icon_sizes.lock());
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(5));
@@ -687,7 +684,7 @@ fn customized_folders_show_their_own_icon(cx: &mut TestAppContext) {
     assert_eq!(ini, utf16(cover), "desktop.ini is left as it was");
 }
 
-/// Network locations get no thumbnails and no system icons (local disks only).
+/// Network locations use safe extension-only icons, without content or per-path reads.
 #[gpui::test]
 fn network_folders_get_no_thumbnails_or_system_icons(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
