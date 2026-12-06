@@ -668,7 +668,7 @@ fn customized_folders_show_their_own_icon(cx: &mut TestAppContext) {
         .icon_sizes
         .lock()
         .iter()
-        .any(|(path, px)| *path == PathBuf::from(r"C:\art274\Covers") && *px >= 192)
+        .any(|(path, px)| path.as_path() == Path::new(r"C:\art274\Covers") && *px >= 192)
     {
         assert!(Instant::now() < deadline, "{:?}", shell.icon_sizes.lock());
         cx.update(|window, _| window.refresh());
