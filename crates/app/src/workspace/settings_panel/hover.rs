@@ -13,7 +13,7 @@ use crate::keynav::KeyStop as _;
 use crate::settings::{HoverSize, Settings};
 use crate::theme;
 
-pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElement> {
+pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyElement> {
     let Page { s, ui, .. } = *p;
     let rows = vec![
         card(

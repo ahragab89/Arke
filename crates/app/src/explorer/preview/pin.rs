@@ -13,12 +13,11 @@ use gpui::{
     App, Bounds, Context, Entity, Render, Task, TitlebarOptions, Window, WindowBounds,
     WindowHandle, WindowOptions, div, point, prelude::*, px, size,
 };
-use rust_i18n::t;
 
 use super::{AppEvent, PreviewPane, PreviewProps};
 use crate::explorer::Services;
 use crate::settings::{PropertiesPlace, SettingsStore};
-use crate::theme;
+use crate::theme::{self, UiFont as _};
 
 /// The window's starting size, and the smallest it can be dragged to.
 const WIDTH: f32 = 460.;
@@ -74,7 +73,7 @@ fn start_bounds(cx: &mut App) -> Bounds<gpui::Pixels> {
     let saved = hover.pin_place.filter(|_| hover.pin_remember);
     let (w, h) = saved
         .as_ref()
-        .map_or((WIDTH, HEIGHT), |p| (p.width, p.height));
+        .map_or((WIDTH, HEIGHT), |p| (p.width, p.height.unwrap_or(HEIGHT)));
     let (w, h) = (theme::scaled_px(w), theme::scaled_px(h));
     let source = cx
         .active_window()

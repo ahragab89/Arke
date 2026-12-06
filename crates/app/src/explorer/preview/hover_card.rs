@@ -11,7 +11,7 @@ use rust_i18n::t;
 use super::pane::{PreviewEvent, PreviewPane};
 use crate::assets::Icon;
 use crate::explorer::kind_icon;
-use crate::theme;
+use crate::theme::{self, UiFont as _};
 
 impl PreviewPane {
     /// The card a hover shows. Nothing read yet draws the loading skeleton the pane shows too, so
