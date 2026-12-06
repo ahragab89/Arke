@@ -1,4 +1,4 @@
-//! System icons (for `.exe`, `.lnk`, `.ico` only), icons from icon files and program resources
+//! Per-path system icons (files and folders), icons from icon files and program resources
 //! (folders' custom icons), and local-disk detection.
 //!
 //! Icons come from `IShellItemImageFactory::GetImage(SIIGBF_ICONONLY)`, which skips

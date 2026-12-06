@@ -174,22 +174,27 @@ fn type_icon(path: &Path, is_dir: bool) -> Option<Thumbnail> {
     index_icon(icon_index(&name, attributes.0)?)
 }
 
-/// Windows' icon for files of type `ext` (no dot) as its file association gives it, or `None`
-/// when no program registered one and Windows would show its blank document: the theme's icon
-/// is better then. Like [`type_icon`], only the extension is looked at (no file read, no
-/// per-file icon handler loaded), so it's the same for every file of that type.
-///
-/// `px` is the physical size it is drawn at: the system image list whose icons are that size is
-/// asked first (Windows' own 16/32/48 px frame, no resampling), then the next larger ones to shrink
-/// from; 0 takes the largest.
+/// Windows' associated type icon, including its blank-document icon for unknown types.
+/// No file is accessed. Physical pixel size selects the nearest system image-list frame.
 pub fn registered_type_icon(ext: &str, px: u32) -> Option<Thumbnail> {
     let _com = Com::init().ok()?;
-    let index = icon_index(std::ffi::OsStr::new(&format!("file.{ext}")), 0x80)?;
-    // A type nothing registered: Windows' blank document.
-    let blank = icon_index(std::ffi::OsStr::new("file.arke-unregistered-type"), 0x80)?;
-    if index == blank {
-        return None;
-    }
+    let name = if ext.is_empty() {
+        "file".to_owned()
+    } else {
+        format!("file.{ext}")
+    };
+    let index = icon_index(std::ffi::OsStr::new(&name), FILE_ATTRIBUTE_NORMAL.0)?;
+    sized_index_icon(index, px)
+}
+
+/// Generic folder icon, safe on network paths and online-only cloud folders.
+pub fn folder_type_icon(px: u32) -> Option<Thumbnail> {
+    let _com = Com::init().ok()?;
+    let index = icon_index(std::ffi::OsStr::new("folder"), FILE_ATTRIBUTE_DIRECTORY.0)?;
+    sized_index_icon(index, px)
+}
+
+fn sized_index_icon(index: i32, px: u32) -> Option<Thumbnail> {
     pick_icon(
         list_sizes_for(px)
             .into_iter()
@@ -822,6 +827,15 @@ mod tests {
         }
         assert_eq!(list_of_size(16), SHIL_SMALL);
         assert_eq!(list_of_size(256), SHIL_JUMBO);
+    }
+
+    #[test]
+    fn every_type_including_unregistered_and_extensionless_has_a_windows_icon() {
+        for ext in ["txt", "png", "arke-unregistered-type", ""] {
+            let icon = registered_type_icon(ext, 32).expect("Windows type icon");
+            assert!(icon.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 0));
+        }
+        assert!(folder_type_icon(32).is_some());
     }
 
     #[test]
