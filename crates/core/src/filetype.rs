@@ -1,9 +1,8 @@
 //! Classifies files by extension: which theme icon to use, whether to ask the system
 //! for an icon, whether a thumbnail is possible.
 //!
-//! Third-party shell extensions are never loaded. Icons come from the built-in theme
-//! (extension only); only `.exe`, `.lnk` and `.ico`, whose icon is their content, ask the system
-//! about the file, and types the theme doesn't know ask it about the type ([`wants_type_icon`]).
+//! Windows type icons are requested for all ordinary files. Executables, shortcuts and icon
+//! files keep per-path icons; SVG classifications remain the final failure fallback.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -112,23 +111,33 @@ pub(crate) fn ext_lowercase<'a>(ext: &str, buf: &'a mut [u8; EXT_MAX]) -> &'a st
     std::str::from_utf8(out).unwrap_or("")
 }
 
-/// Only these ask the system for an icon (for apps, shortcuts and icon files the icon is the
-/// content).
+/// Common Windows resource-bearing files and shortcuts have per-file icons, not one shared
+/// association icon. The app also probes DefaultIcon=%1 for other registered per-file types.
 pub fn wants_system_icon(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
         && !entry.is_cloud_placeholder()
-        && matches!(entry.extension(), "exe" | "lnk" | "ico")
+        && matches!(
+            entry.extension(),
+            "exe"
+                | "lnk"
+                | "ico"
+                | "dll"
+                | "icl"
+                | "cpl"
+                | "scr"
+                | "ocx"
+                | "mui"
+                | "drv"
+                | "sys"
+                | "acm"
+                | "ax"
+        )
 }
 
-/// Files of a type the theme has no icon for (CAD drawings, project files, anything not in
-/// [`kind_for_extension`]) get the icon Windows has for the type, from the program registered
-/// for it, as in File Explorer. Looked up by extension only, so it reads nothing (cloud
-/// placeholders and network files included).
+/// Every ordinary file uses Windows' type icon, including known types and files without an
+/// extension. Extension-only lookups never read content (cloud and network files included).
 pub fn wants_type_icon(entry: &Entry) -> bool {
-    entry.kind == EntryKind::File
-        && !entry.extension().is_empty()
-        && !wants_system_icon(entry)
-        && kind_for_extension(entry.extension()) == FileKind::Other
+    entry.kind == EntryKind::File && !wants_system_icon(entry)
 }
 
 /// Whether a type's registered `DefaultIcon` is the file itself (`%1`, possibly quoted): every
@@ -473,14 +482,33 @@ mod tests {
     }
 
     #[test]
-    fn system_icons_only_for_exe_lnk_ico() {
+    fn resource_bearing_files_have_per_path_icons() {
         assert!(wants_system_icon(&file("app.EXE", 1)));
         assert!(wants_system_icon(&file("Shortcut.lnk", 1)));
         assert!(wants_system_icon(&file("a.ico", 1)));
-        assert!(!wants_system_icon(&file("a.dll", 1)));
+        for name in [
+            "a.dll", "a.icl", "a.cpl", "a.scr", "a.ocx", "a.mui", "a.drv", "a.sys", "a.acm", "a.ax",
+        ] {
+            assert!(wants_system_icon(&file(name, 1)), "{name}");
+        }
         assert!(!wants_system_icon(&file("a.png", 1)));
         let dir = Entry::new("x.exe", EntryKind::Dir, 0, None, 0);
         assert!(!wants_system_icon(&dir));
+    }
+
+    #[test]
+    fn windows_type_icons_cover_known_unknown_and_extensionless_files() {
+        for name in ["notes.txt", "photo.png", "data.zzz", "README"] {
+            assert!(wants_type_icon(&file(name, 1)), "{name}");
+        }
+        assert!(!wants_type_icon(&file("app.exe", 1)));
+        assert!(!wants_type_icon(&Entry::new(
+            "folder",
+            EntryKind::Dir,
+            0,
+            None,
+            0
+        )));
     }
 
     #[test]
