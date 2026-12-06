@@ -152,7 +152,7 @@ impl Explorer {
         // A rename box in a list row is as wide as the name; a tile keeps the tile's width.
         if let Some(renaming) = self.renaming.as_mut() {
             renaming.input.update(cx, |input, cx| {
-                input.set_fit_content(mode != ViewMode::Icons, cx)
+                input.set_fit_content(mode != ViewMode::Icons, cx);
             });
         }
         // Grouped by a date, folders go into the date sections only outside column view.
