@@ -61,7 +61,7 @@ impl Workspace {
             .min_w_0()
             .overflow_x_scroll()
             .track_scroll(&scroll);
-        for (ix, ((path, name), icon)) in entries.into_iter().zip(icons).enumerate() {
+        for (ix, ((path, name, _kind), icon)) in entries.into_iter().zip(icons).enumerate() {
             let target = path.clone();
             let has_icon = icon.is_some();
             row = row.child(
