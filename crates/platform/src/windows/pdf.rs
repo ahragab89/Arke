@@ -44,10 +44,48 @@ pub fn render_page(path: &Path, page: u32, max: (u32, u32)) -> Result<PdfRender,
     result
 }
 
-fn render(path: &Path, page: u32, max: (u32, u32)) -> Result<PdfRender, PlatformError> {
+/// The document opened last, kept so the next page of the same file does not parse it again:
+/// opening is most of a page render's cost (see `render_speed`, 258 ms to open against 19 ms a
+/// page), and a preview asks for one page after another.
+static OPEN_DOCUMENT: std::sync::Mutex<Option<OpenDocument>> = std::sync::Mutex::new(None);
+
+struct OpenDocument {
+    path: std::path::PathBuf,
+    modified: Option<std::time::SystemTime>,
+    size: u64,
+    document: PdfDocument,
+}
+
+/// The document for `path`, from the cache when it is the same file unchanged, opened otherwise.
+fn open_cached(path: &Path) -> Result<(PdfDocument, u32), PlatformError> {
+    let meta = std::fs::metadata(path).ok();
+    let modified = meta.as_ref().and_then(|m| m.modified().ok());
+    let size = meta.as_ref().map_or(0, |m| m.len());
+    if let Ok(cached) = OPEN_DOCUMENT.lock()
+        && let Some(open) = cached.as_ref()
+        && open.path == path
+        && open.size == size
+        && open.modified == modified
+    {
+        let pages = open.document.PageCount()?;
+        return Ok((open.document.clone(), pages));
+    }
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
     let document = PdfDocument::LoadFromFileAsync(&file)?.join()?;
     let pages = document.PageCount()?;
+    if let Ok(mut cached) = OPEN_DOCUMENT.lock() {
+        *cached = Some(OpenDocument {
+            path: path.to_path_buf(),
+            modified,
+            size,
+            document: document.clone(),
+        });
+    }
+    Ok((document, pages))
+}
+
+fn render(path: &Path, page: u32, max: (u32, u32)) -> Result<PdfRender, PlatformError> {
+    let (document, pages) = open_cached(path)?;
     if pages == 0 {
         return Err(PlatformError::Unsupported);
     }

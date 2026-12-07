@@ -118,6 +118,14 @@ impl Explorer {
                         .flex_none()
                         .child(selection)
                 }))
+                // The build he is running, where he can always see it.
+                .child(
+                    div()
+                        .debug_selector(|| "status-row-version".to_owned())
+                        .ml_auto()
+                        .flex_none()
+                        .child(format!("v{}", crate::build_info::VERSION)),
+                )
                 .into_any_element(),
         )
     }
