@@ -115,6 +115,9 @@ mod surface {
             let asked = unsafe {
                 GetAvailableCoreWebView2BrowserVersionString(PCWSTR::null(), &mut version)
             };
+            if let Err(error) = asked {
+                log::warn!("the WebView2 runtime check failed: {error}");
+            }
             let installed = asked.is_ok() && !version.is_null();
             if !version.is_null() {
                 // SAFETY: the runtime wrote this string and handed it over.
@@ -132,7 +135,12 @@ mod surface {
 
     /// Puts the surface on `frame` of `owner`'s window, showing `path` in it.
     pub(crate) fn show(owner: isize, frame: Frame, path: &Path, spread: bool) {
-        if !available() || owner == 0 {
+        if !available() {
+            log::info!("pane pdf surface: the browser is not available");
+            return;
+        }
+        if owner == 0 {
+            log::warn!("pane pdf surface: the window has no handle");
             return;
         }
         let Some(ask) = inbox() else {

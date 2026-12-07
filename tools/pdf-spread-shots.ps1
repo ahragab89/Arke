@@ -280,7 +280,7 @@ Stop-Process -Id $g.proc.Id -Force
 # What the app said while it drew: a page that failed to render says so here.
 foreach ($f in $script:logs) {
   if (Test-Path $f) {
-    Get-Content $f | Select-String -Pattern 'pdf page|pane pdf|failed|panic|error' | ForEach-Object { Log "app: $_" }
+    Get-Content $f | Select-String -Pattern 'pdf page|pane pdf|surface|webview|failed|panic|error' | ForEach-Object { Log "app: $_" }
   }
 }
 Log 'done'
