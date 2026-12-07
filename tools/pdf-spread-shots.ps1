@@ -213,10 +213,15 @@ function PanePoint($window) {
   Log "pointer on the pane at $x,$y"
 }
 
-function Turn($window, [int] $notches, [string] $name) {
+# The pane's Right key turns one spread, which is how the reader moves through the document; the
+# key goes to the browser's window now, so this is also the check that the viewer took the key.
+function Turn($window, [int] $turns, [string] $name) {
   [W]::SetForegroundWindow($window) | Out-Null
   PanePoint $window
-  [W]::Wheel($notches)
+  for ($i = 0; $i -lt $turns; $i++) {
+    [W]::Key(0x27)
+    Start-Sleep -Milliseconds 400
+  }
   Start-Sleep 2
   Shot $window $name
 }

@@ -138,7 +138,10 @@ function watch() {
 function targetBox() {
   const pad = 24;
   const columns = spread ? 2 : 1;
-  const width = Math.max(80, (view.clientWidth - pad - (columns - 1) * 8) / columns);
+  // The vertical scrollbar takes its width out of the pane and appears once the pages are there, so
+  // a row is measured a scrollbar short of the pane rather than a scrollbar past it.
+  const allowance = 16;
+  const width = Math.max(80, (view.clientWidth - pad - allowance - (columns - 1) * 8) / columns);
   const height = Math.max(80, view.clientHeight - pad);
   return { width, height };
 }
@@ -223,6 +226,22 @@ function pageInView() {
     }
   }
   return best;
+}
+
+// Arke's pane turns a spread with Right and Left and goes to the ends with Home and End, and the
+// browser's window is what has the keys now, so the same keys turn the same spread here.
+function turn(delta) {
+  const at = rows.indexOf(rowOf(Math.min(Math.max(1, currentPage), count)));
+  if (at < 0) return;
+  const row = rows[Math.min(Math.max(0, at + delta), rows.length - 1)];
+  const first = row && row.pages.find(Boolean);
+  if (first) scrollToPage(first.num);
+}
+
+function turnTo(end) {
+  const row = rows[end ? rows.length - 1 : 0];
+  const first = row && row.pages.find(Boolean);
+  if (first) scrollToPage(first.num);
 }
 
 function onScroll() {
@@ -413,6 +432,21 @@ function wire() {
       event.preventDefault();
       findBox.focus();
       findBox.select();
+      return;
+    }
+    if (event.target === pageBox || event.target === findBox) return;
+    const keys = {
+      ArrowRight: () => turn(1),
+      PageDown: () => turn(1),
+      ArrowLeft: () => turn(-1),
+      PageUp: () => turn(-1),
+      Home: () => turnTo(false),
+      End: () => turnTo(true),
+    };
+    const action = keys[event.key];
+    if (action) {
+      event.preventDefault();
+      action();
     }
   });
 }
@@ -433,6 +467,9 @@ async function main() {
   count = doc.numPages;
   countBox.textContent = `/ ${count}`;
   layout();
+  // The pane's size is not settled while the first page is being drawn: lay it out once more when
+  // it is, so a spread is fitted to the pane it ends up in.
+  window.setTimeout(relayout, 300);
 }
 
 // A failure to read the document at all is said plainly: the address, what came back, and the
