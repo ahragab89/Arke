@@ -78,7 +78,8 @@ impl Docx {
                 .map_err(|e| format!("read {name}: {e}"))?;
             if name == "word/document.xml" {
                 xml = Some(
-                    String::from_utf8(bytes).map_err(|_| "document.xml is not UTF-8".to_owned())?,
+                    String::from_utf8(bytes)
+                        .map_err(|e| format!("document.xml is not UTF-8: {e}"))?,
                 );
             } else {
                 others.push((name, bytes));
