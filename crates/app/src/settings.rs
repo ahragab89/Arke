@@ -925,6 +925,12 @@ pub(crate) struct Settings {
     pub(crate) density: Density,
     /// Preview pane on the right.
     pub(crate) preview_pane: bool,
+    /// The preview pane opens the item under the cursor by itself. Off: only Space does (Quick
+    /// Look), and the pane says so until then.
+    pub(crate) preview_on_select: bool,
+    /// Two PDF pages side by side in the preview pane, the earlier one on the right (the way an
+    /// Arabic book reads). The pane is twice as wide while this is on, so a page keeps its size.
+    pub(crate) pdf_spread: bool,
     /// External preview program: Space hands the item to this command line instead of opening
     /// Arke's Quick Look (`external.rs`). Empty: off. Before 0.10 `space_quicklook` (see
     /// `legacy_tools::migrate`).
@@ -1239,6 +1245,8 @@ impl Default for Settings {
             last_tab: LastTabAction::default(),
             density: Density::default(),
             preview_pane: false,
+            preview_on_select: true,
+            pdf_spread: false,
             external_preview: String::new(),
             search_default: crate::explorer::scope::Scope::default(),
             global_search: false,

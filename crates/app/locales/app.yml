@@ -3058,6 +3058,38 @@ settings.preview_desc:
   es: Muestra el elemento seleccionado a la derecha; Espacio para vista rápida
   pt-BR: Mostra o item selecionado à direita; Espaço para visualização rápida
   ja: 選択した項目を右側に表示します。スペース キーでクイック表示
+settings.preview_on_select:
+  en: Open the preview by itself
+  zh-TW: 自動開啟預覽
+  zh-CN: 自动打开预览
+  de: Vorschau von selbst öffnen
+  es: Abrir la vista previa sola
+  pt-BR: Abrir a visualização sozinha
+  ja: プレビューを自動で開く
+settings.preview_on_select_desc:
+  en: "Off: nothing shows until you press Space"
+  zh-TW: "關閉：按空白鍵之前不顯示"
+  zh-CN: "关闭：按空格键之前不显示"
+  de: "Aus: nichts erscheint, bis Sie die Leertaste drücken"
+  es: "Desactivado: no se muestra nada hasta pulsar Espacio"
+  pt-BR: "Desligado: nada aparece até você pressionar Espaço"
+  ja: "オフ：スペース キーを押すまで何も表示しません"
+settings.pdf_spread:
+  en: Two PDF pages side by side
+  zh-TW: 兩頁 PDF 並排
+  zh-CN: 两页 PDF 并排
+  de: Zwei PDF-Seiten nebeneinander
+  es: Dos páginas de PDF una al lado de la otra
+  pt-BR: Duas páginas de PDF lado a lado
+  ja: PDF を 2 ページ並べて表示
+settings.pdf_spread_desc:
+  en: "The earlier page on the right, and the pane twice as wide"
+  zh-TW: "較早的一頁在右邊，窗格加寬一倍"
+  zh-CN: "较早的一页在右边，窗格加宽一倍"
+  de: "Die frühere Seite rechts, und der Bereich doppelt so breit"
+  es: "La página anterior a la derecha, y el panel el doble de ancho"
+  pt-BR: "A página anterior à direita, e o painel com o dobro da largura"
+  ja: "前のページを右に、ウィンドウは 2 倍の幅に"
 settings.external_preview:
   en: Preview program for Space
   zh-TW: 空白鍵用的預覽程式
@@ -9070,6 +9102,22 @@ preview.page_of:
   es: Página %{page} de %{pages}
   pt-BR: Página %{page} de %{pages}
   ja: "%{page} / %{pages} ページ"
+preview.pages_of:
+  en: "Pages %{from}-%{to} of %{pages}"
+  zh-TW: "第 %{from}-%{to} 頁，共 %{pages} 頁"
+  zh-CN: "第 %{from}-%{to} 页，共 %{pages} 页"
+  de: "Seiten %{from}-%{to} von %{pages}"
+  es: "Páginas %{from}-%{to} de %{pages}"
+  pt-BR: "Páginas %{from}-%{to} de %{pages}"
+  ja: "%{from}-%{to} / %{pages} ページ"
+preview.press_space:
+  en: Press Space to preview
+  zh-TW: 按空白鍵預覽
+  zh-CN: 按空格键预览
+  de: Leertaste zum Anzeigen drücken
+  es: Pulsa Espacio para ver la vista previa
+  pt-BR: Pressione Espaço para visualizar
+  ja: スペース キーでプレビュー
 preview.prev_page:
   en: Previous page
   zh-TW: 上一頁

@@ -51,8 +51,8 @@ use arke_core::format::format_size;
 use arke_core::highlight::Token;
 use arke_core::text::TextEncoding;
 use gpui::{
-    AnyElement, Context, Entity, MouseDownEvent, MouseMoveEvent, Pixels, RenderImage, SharedString,
-    Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, MouseDownEvent, MouseMoveEvent, Pixels, RenderImage,
+    SharedString, Window, div, prelude::*, px,
 };
 use rust_i18n::t;
 
@@ -413,7 +413,7 @@ impl Explorer {
     }
 
     /// What the preview draws from this pane's state.
-    fn preview_props(&self) -> PreviewProps {
+    fn preview_props(&self, cx: &App) -> PreviewProps {
         PreviewProps {
             look_open: self.quick_look.open,
             look_leaving: self
@@ -430,6 +430,10 @@ impl Explorer {
             },
             bordered: !self.hosts_shared_preview(),
             search_mode: self.search.mode,
+            space_only: !crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .preview_on_select,
             show_hidden: self.display.show_hidden,
             sort: self.sort,
             position: (self.current_cursor(), self.list_len()),
@@ -438,7 +442,7 @@ impl Explorer {
 
     /// Hands the preview this pane's state; it redraws only if that changed.
     pub(super) fn push_preview_props(&mut self, cx: &mut Context<Self>) {
-        let props = self.preview_props();
+        let props = self.preview_props(cx);
         self.preview.update(cx, |p, cx| p.set_props(props, cx));
     }
 
@@ -447,6 +451,17 @@ impl Explorer {
     pub(super) fn sync_preview(&mut self, cx: &mut Context<Self>) {
         self.push_preview_props(cx);
         if !(self.quick_look.open || self.preview_shown() || self.hosts_shared_preview()) {
+            return;
+        }
+        // Preview only on Space (Settings › Files): the side pane waits for Quick Look instead
+        // of following the cursor.
+        if !self.quick_look.open
+            && !crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .preview_on_select
+        {
+            self.preview.update(cx, PreviewPane::clear);
             return;
         }
         let Some((path, entry)) = self.preview_target() else {

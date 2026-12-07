@@ -814,6 +814,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "display preference: set only in prefs::apply, which bumps prefs::Revision",
     ),
     (
+        "prefs.rs PDF_SPREAD",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
         "prefs.rs POINT_TO_SELECT",
         "display preference: set only in prefs::apply, which bumps prefs::Revision",
     ),

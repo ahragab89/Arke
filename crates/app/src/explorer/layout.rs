@@ -166,13 +166,19 @@ pub(super) struct FitInput {
 
 /// Preview pane width for a window `window` wide. Automatic (`user` is `None`): 22 % of the
 /// window, kept between 280 and 380 px so it neither crowds a laptop screen nor turns into a
-/// billboard on a wide monitor. Dragged: that width, between [`preview_min()`] and
+/// billboard on a wide monitor; with two PDF pages side by side (Settings › Files) twice that, so
+/// each page keeps the width one page had. Dragged: that width, between [`preview_min()`] and
 /// [`preview_drag_max()`]. Either way [`fit`] may still squeeze or hide it in a narrow pane.
 pub(super) fn preview_width(window: Pixels, user: Option<Pixels>) -> Pixels {
-    user.map_or_else(
-        || (window * PREVIEW_SHARE).clamp(preview_w_min(), preview_w_max()),
-        |w| w.clamp(preview_min(), preview_drag_max()),
-    )
+    let Some(user) = user else {
+        let auto = (window * PREVIEW_SHARE).clamp(preview_w_min(), preview_w_max());
+        // A spread takes a second page's width rather than squeezing two pages into one's.
+        if crate::prefs::pdf_spread() {
+            return (auto * 2.).clamp(preview_min(), preview_drag_max());
+        }
+        return auto;
+    };
+    user.clamp(preview_min(), preview_drag_max())
 }
 
 /// Widest the preview pane can be dragged in this pane: whatever the list leaves at its minimum

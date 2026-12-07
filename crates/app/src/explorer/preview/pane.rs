@@ -52,6 +52,9 @@ pub(crate) struct PreviewProps {
     pub(crate) bordered: bool,
     /// The list shows search results: the item's folder isn't the one on screen.
     pub(crate) search_mode: bool,
+    /// The preview opens only on Space (Settings › Files): the side pane waits for it instead of
+    /// following the cursor, and says so.
+    pub(crate) space_only: bool,
     /// What a folder's contents leave out and how they are ordered: the list's own.
     pub(crate) show_hidden: bool,
     pub(crate) sort: arke_core::SortSpec,
@@ -1216,7 +1219,11 @@ impl PreviewPane {
                 .justify_center()
                 .text_size(theme::fs_12())
                 .text_color(theme::text_subtle())
-                .child(t!("preview.nothing_selected").to_string())
+                .child(if self.props.space_only {
+                    t!("preview.press_space").to_string()
+                } else {
+                    t!("preview.nothing_selected").to_string()
+                })
                 .into_any_element();
         };
         // Folders and archives: name and summary, the contents filling the column, and the same

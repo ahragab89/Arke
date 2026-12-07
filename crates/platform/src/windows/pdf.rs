@@ -127,6 +127,118 @@ mod tests {
         out
     }
 
+    /// A PDF of `pages` pages, a line of text on each: something to time the renderer on.
+    fn text_pdf(pages: usize) -> Vec<u8> {
+        let font = 3 + pages * 2;
+        let kids: Vec<String> = (0..pages).map(|i| format!("{} 0 R", 3 + i)).collect();
+        let mut objects: Vec<String> = vec![
+            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+            format!(
+                "<< /Type /Pages /Kids [{}] /Count {pages} >>",
+                kids.join(" ")
+            ),
+        ];
+        for i in 0..pages {
+            objects.push(format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 {font} 0 R >> >> /Contents {} 0 R >>",
+                3 + pages + i
+            ));
+        }
+        for i in 0..pages {
+            let text = format!(
+                "BT /F1 24 Tf 72 760 Td (Page {} of the sample) Tj ET",
+                i + 1
+            );
+            objects.push(format!(
+                "<< /Length {} >>\nstream\n{text}\nendstream",
+                text.len()
+            ));
+        }
+        objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned());
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (ix, body) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", ix + 1).as_bytes());
+        }
+        let xref = out.len();
+        out.extend_from_slice(
+            format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
+        );
+        for offset in offsets {
+            out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .as_bytes(),
+        );
+        out
+    }
+
+    /// Opening the document alone, the way [`render_page`] does for every page it renders.
+    fn open_document(path: &Path) -> Result<u32, PlatformError> {
+        let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let opened = (|| -> Result<u32, PlatformError> {
+            let file =
+                StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
+            let document = PdfDocument::LoadFromFileAsync(&file)?.join()?;
+            Ok(document.PageCount()?)
+        })();
+        if com.is_ok() {
+            // SAFETY: pairs with the successful CoInitializeEx above.
+            unsafe { CoUninitialize() };
+        }
+        opened
+    }
+
+    /// Not a check: how long a page render takes, and how much of that is opening the document
+    /// again, so the preview's speed can be judged from a build log rather than guessed at.
+    /// Prints and never fails: `cargo test -p arke-platform windows::pdf -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measurement: run with --ignored --nocapture"]
+    fn render_speed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("twenty pages.pdf");
+        std::fs::write(&path, text_pdf(20)).unwrap();
+        println!(
+            "sample: {} bytes, 20 pages",
+            std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)
+        );
+        let started = std::time::Instant::now();
+        match open_document(&path) {
+            Ok(pages) => println!("open document: {:?} ({pages} pages)", started.elapsed()),
+            Err(e) => println!("open document failed: {e}"),
+        }
+        for page in [0u32, 1, 9, 19] {
+            let started = std::time::Instant::now();
+            match render_page(&path, page, (760, 1000)) {
+                Ok(r) => println!(
+                    "page {page}: {:?} at {}x{}",
+                    started.elapsed(),
+                    r.image.width,
+                    r.image.height
+                ),
+                Err(e) => println!("page {page} failed: {e}"),
+            }
+        }
+        let started = std::time::Instant::now();
+        let mut rendered = 0;
+        for page in 0..10 {
+            if render_page(&path, page, (760, 1000)).is_ok() {
+                rendered += 1;
+            }
+        }
+        let elapsed = started.elapsed();
+        println!(
+            "10 pages: {:?} total, {:?} each ({rendered} rendered)",
+            elapsed,
+            elapsed / 10
+        );
+    }
+
     /// The real Windows renderer, on a file in the temp folder.
     #[test]
     fn renders_pages_with_windows() {

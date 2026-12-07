@@ -59,3 +59,13 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+      # Measurements, not checks: printed to the log so the preview's speed can be judged from
+      # numbers rather than guessed at. They never gate the build.
+      - name: Measure: PDF page render
+        if: always()
+        run: cargo test --locked -p arke-platform windows::pdf::tests::render_speed --lib -- --ignored --nocapture
+        continue-on-error: true
+      - name: Measure: folder listing, 100,000 items
+        if: always()
+        run: ./target/x86_64-pc-windows-msvc/release/arke.exe --bench list
+        continue-on-error: true

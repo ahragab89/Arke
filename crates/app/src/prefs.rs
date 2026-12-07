@@ -32,6 +32,9 @@ static WIDTHS: [AtomicU32; Col::ALL.len()] = [const { AtomicU32::new(0) }; Col::
 static PREVIEW_W: AtomicU32 = AtomicU32::new(0);
 /// Dragged share of the preview pane's height for its content (thousandths, 0 = automatic).
 static PREVIEW_SPLIT: AtomicU32 = AtomicU32::new(0);
+/// Two PDF pages side by side in the preview pane, the earlier one on the right, with the pane
+/// twice as wide so a page keeps its size (Settings › Files).
+static PDF_SPREAD: AtomicBool = AtomicBool::new(false);
 /// Column view widths (px, 0 = default), in [`ViewColumn`] order.
 static VIEW_COLUMN_W: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
 /// The columns after Name, left to right.
@@ -295,6 +298,11 @@ pub(crate) fn set_preview_split(share: Option<f32>, cx: &mut App) {
     }
 }
 
+/// Two PDF pages side by side in the preview pane, the earlier one on the right.
+pub(crate) fn pdf_spread() -> bool {
+    PDF_SPREAD.load(Ordering::Relaxed)
+}
+
 /// Current share for saving (`None` if automatic).
 pub(crate) fn stored_preview_split() -> Option<u16> {
     u16::try_from(PREVIEW_SPLIT.load(Ordering::Relaxed))
@@ -437,6 +445,7 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
         u32::from(v).clamp(PREVIEW_SPLIT_RANGE.0, PREVIEW_SPLIT_RANGE.1)
     });
     changed |= PREVIEW_SPLIT.swap(split, Ordering::Relaxed) != split;
+    changed |= PDF_SPREAD.swap(settings.pdf_spread, Ordering::Relaxed) != settings.pdf_spread;
     let view_columns = &settings.column_view_widths;
     for (col, width) in [
         (ViewColumn::Parent, view_columns.parent),

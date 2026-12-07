@@ -253,8 +253,9 @@ pub(super) const COPY_PLACEHOLDER: &str = "program.exe {op} {sources} {dest}";
 /// The same for the external preview program.
 pub(super) const PREVIEW_PLACEHOLDER: &str = "program.exe {file}";
 
-/// The preview pane switch, and under it the external preview program for Space: a line of the
-/// same card, so the field doesn't squeeze the description beside the switch.
+/// The preview pane switch, and under it how it opens (by itself or only on Space), two PDF pages
+/// side by side, and the external preview program for Space: lines of the same card, so a field
+/// doesn't squeeze the description beside the switch.
 fn preview_card(s: &crate::settings::Settings, input: (&Entity<TextInput>, bool)) -> AnyElement {
     div()
         .flex()
@@ -265,6 +266,20 @@ fn preview_card(s: &crate::settings::Settings, input: (&Entity<TextInput>, bool)
             Some(t!("settings.preview_desc")),
             switch("preview", s.preview_pane, |st| {
                 st.preview_pane = !st.preview_pane;
+            }),
+        ))
+        .child(sub_row_with(
+            t!("settings.preview_on_select"),
+            Some(t!("settings.preview_on_select_desc")),
+            switch("preview-on-select", s.preview_on_select, |st| {
+                st.preview_on_select = !st.preview_on_select;
+            }),
+        ))
+        .child(sub_row_with(
+            t!("settings.pdf_spread"),
+            Some(t!("settings.pdf_spread_desc")),
+            switch("pdf-spread", s.pdf_spread, |st| {
+                st.pdf_spread = !st.pdf_spread;
             }),
         ))
         .child(sub_row_with(
