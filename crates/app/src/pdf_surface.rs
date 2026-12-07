@@ -25,27 +25,28 @@ mod surface {
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
 
-    use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+    use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        CreateCoreWebView2EnvironmentWithOptions, GetAvailableCoreWebView2BrowserVersionString,
         COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW,
-        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS, ICoreWebView2,
-        ICoreWebView2Controller,
-        ICoreWebView2Environment, ICoreWebView2_3,
+        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS, CreateCoreWebView2EnvironmentWithOptions,
+        GetAvailableCoreWebView2BrowserVersionString, ICoreWebView2, ICoreWebView2Controller,
+        ICoreWebView2Environment, ICoreWebView2EnvironmentOptions, ICoreWebView2_3,
     };
     use webview2_com::{
         CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
         CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
     };
-    use windows::core::{Interface, PCWSTR, PWSTR};
-    use windows::Win32::Foundation::{HWND, HINSTANCE};
-    use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize};
+    use windows::Win32::Foundation::{HINSTANCE, HWND};
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetModuleHandleW,
-        PeekMessageW, RegisterClassW, SetWindowPos, ShowWindow, TranslateMessage, MSG, PM_REMOVE,
-        SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOWNA, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetModuleHandleW, MSG,
+        PM_REMOVE, PeekMessageW, RegisterClassW, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOWNA,
+        SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD,
         WS_CLIPSIBLINGS,
     };
+    use windows::core::{Interface, PCWSTR, PWSTR};
 
     /// The viewer's own files, one zip: `viewer.html`, `viewer.js`, `viewer.css`, pdf.js and its
     /// worker, `cmaps/`, `standard_fonts/`, `iccs/` and `wasm/`.
@@ -303,7 +304,7 @@ mod surface {
             instance: HINSTANCE,
             frame: Frame,
         ) -> windows::core::Result<Self> {
-            // SAFETY: the class is registered on this thread and the owner window outlives the pane.
+            // SAFETY: the class is registered on this thread, and the owner outlives the pane.
             let window = unsafe {
                 CreateWindowExW(
                     WINDOW_EX_STYLE(0),
@@ -326,7 +327,7 @@ mod surface {
             std::fs::create_dir_all(&profile).ok();
 
             let folder = wide(&profile.to_string_lossy());
-            let options: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2EnvironmentOptions =
+            let options: ICoreWebView2EnvironmentOptions =
                 CoreWebView2EnvironmentOptions::default().into();
             let (sender, receiver) = mpsc::channel();
             CreateCoreWebView2EnvironmentCompletedHandler::wait_for_async_operation(
@@ -395,14 +396,14 @@ mod surface {
                 }
             }
 
-            // A page that loaded is what lets the pane stop drawing its own; one that did not leaves
-            // the pane's own page standing.
+            // A page that loaded is what lets the pane stop drawing its own; one that did not
+            // leaves the pane's own page standing.
             let handler = NavigationCompletedEventHandler::create(Box::new(|_sender, args| {
                 let mut arrived = windows::Win32::Foundation::BOOL(0);
                 // SAFETY: args belongs to this event.
-                let success = unsafe { args.is_some_and(|args| args.IsSuccess(&mut arrived).is_ok()) };
-                LIVE.store(success && arrived.as_bool(), Ordering::Relaxed);
-                if !success {
+                let ok = unsafe { args.is_some_and(|a| a.IsSuccess(&mut arrived).is_ok()) };
+                LIVE.store(ok && arrived.as_bool(), Ordering::Relaxed);
+                if !ok {
                     BROKEN.store(true, Ordering::Relaxed);
                 }
                 Ok(())
