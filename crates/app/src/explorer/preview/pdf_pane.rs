@@ -266,11 +266,14 @@ impl PreviewPane {
         let spread = crate::prefs::pdf_spread();
         let aspect = view.pane.aspect.unwrap_or_else(|| aspect_of(&view.render));
         log::info!("pane pdf frame {frame:?} aspect {aspect}");
-        // A spread puts two pages in a row: each one half the frame, so a page keeps its size.
+        // A spread puts two pages in a row: each one half of the room the frame gives its content. The frame's own
+        // padding is not page room: a row as wide as the frame itself ran under the frame's clip, and a spread's second
+        // page was never seen.
+        let content_w = frame.width - theme::s_16() * 2.;
         let width = if spread {
-            frame.width / 2.
+            content_w / 2.
         } else {
-            frame.width
+            content_w
         };
         let slot = slot_h(width, frame.height, aspect);
         let pages = view.render.pages;
@@ -445,7 +448,13 @@ impl PreviewPane {
                         list.pending,
                     );
                 }
-                let mut element = div().flex_row().flex_none().w(row_w).h(slot + gap()).pb(gap());
+                let mut element = div()
+                    .flex_row()
+                    .justify_center()
+                    .flex_none()
+                    .w_full()
+                    .h(slot + gap())
+                    .pb(gap());
                 element = element.child(page_slot(left, width, slot, opened, &first, list));
                 if spread {
                     element = element.child(page_slot(right, width, slot, opened, &first, list));
