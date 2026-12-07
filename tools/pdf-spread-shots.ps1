@@ -168,6 +168,14 @@ $VK_RIGHT = 0x27; $VK_END = 0x23
 # Two pages at a time, twelve pages: (1,2), then (3,4), then (5,6).
 $a = Start-Arke $twelve $false
 Shot $a.window '1-spread-open'
+# Quick Look shows the same spread across the whole window, where both halves are large enough to
+# read at a glance.
+[W]::SetForegroundWindow($a.window) | Out-Null
+[W]::Key(0x20)
+Start-Sleep 3
+Shot $a.window '1b-quicklook-spread'
+[W]::Key(0x1B)
+Start-Sleep 2
 Turn $a.window 1 '2-spread-after-one-next'
 Turn $a.window 1 '3-spread-after-two-next'
 Stop-Process -Id $a.proc.Id -Force
