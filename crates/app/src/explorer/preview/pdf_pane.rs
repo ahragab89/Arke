@@ -216,6 +216,7 @@ fn page_slot(
     opened: Option<u32>,
     first: &PdfPage,
     list: &PanePages,
+    fill: bool,
 ) -> AnyElement {
     let Some(page) = page else {
         return div().w(width).h(slot).flex_none().into_any_element();
@@ -232,7 +233,7 @@ fn page_slot(
         .flex_none()
         .debug_selector(move || format!("pane-pdf-page-{}", page + 1))
         .child(if let Some(render) = image {
-            PreviewPane::pdf_page_view(render, gpui::size(width, slot), false, false)
+            PreviewPane::pdf_page_view(render, gpui::size(width, slot), false, fill)
         } else {
             // Until it renders: a blank sheet of the slot's shape, pulsing like the other
             // placeholders (still once it failed, so nothing keeps drawing).
@@ -263,32 +264,37 @@ impl PreviewPane {
         frame: gpui::Size<Pixels>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let spread = crate::prefs::pdf_spread();
+        // The hover card shows one page filling the card's box: no spread, and the page covers the
+        // box instead of sitting in a dark band inside it.
+        let card = self.props.card;
+        let spread = crate::prefs::pdf_spread() && !card;
         let aspect = view.pane.aspect.unwrap_or_else(|| aspect_of(&view.render));
-        log::info!("pane pdf frame {frame:?} aspect {aspect}");
+        log::info!("pane pdf frame {frame:?} aspect {aspect} card {card}");
         // A spread puts two pages in a row: each one half of the room the frame gives its content. The frame's own
         // padding is not page room: a row as wide as the frame itself ran under the frame's clip, and a spread's second
         // page was never seen.
-        let content_w = frame.width - theme::s_16() * 2.;
-        let width = if spread {
-            content_w / 2.
+        let pad = if card { theme::s_12() } else { theme::s_16() };
+        let content_w = frame.width - pad * 2.;
+        let width = if spread { content_w / 2. } else { content_w };
+        let gap = if card { px(0.) } else { gap() };
+        let slot = if card {
+            frame.height
         } else {
-            content_w
+            slot_h(width, frame.height, aspect)
         };
-        let slot = slot_h(width, frame.height, aspect);
         let pages = view.render.pages;
         let rows = row_count(pages, spread);
         let base = view.pane.scroll.0.borrow().base_handle.clone();
         // From the scroll offset, not the range the list asks to build: it also builds the first
         // row on every frame to measure it, which would keep the first pages wanted.
         let top = -base.offset().y;
-        let visible = in_view(top, frame.height, slot + gap(), rows);
+        let visible = in_view(top, frame.height, slot + gap, rows);
         // The row in the middle; at the end the last one, which may never get there.
-        let at_end = top > px(0.) && top + frame.height + px(1.) >= (slot + gap()) * rows as f32;
+        let at_end = top > px(0.) && top + frame.height + px(1.) >= (slot + gap) * rows as f32;
         let row = if at_end {
             rows.saturating_sub(1)
         } else {
-            in_view(top + frame.height / 2., px(0.), slot + gap(), rows).start
+            in_view(top + frame.height / 2., px(0.), slot + gap, rows).start
         };
         let count = arke_core::format::format_count(pages as usize);
         let [left, right] = row_pages(row, pages, spread);
@@ -314,7 +320,7 @@ impl PreviewPane {
             "pane-pdf-pages",
             rows as usize,
             cx.processor(move |this, range: Range<usize>, _window, cx| {
-                this.pane_pdf_rows(range, visible.clone(), width, slot, spread, cx)
+                this.pane_pdf_rows(range, visible.clone(), width, slot, spread, gap, card, cx)
             }),
         )
         .track_scroll(&view.pane.scroll)
@@ -360,6 +366,8 @@ impl PreviewPane {
         width: Pixels,
         slot: Pixels,
         spread: bool,
+        gap: Pixels,
+        fill: bool,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         // Capped: a page rendered at the screen's full scale on a scaled display costs pixels
@@ -449,15 +457,17 @@ impl PreviewPane {
                     );
                 }
                 let mut element = div()
+                    .flex()
                     .flex_row()
                     .justify_center()
                     .flex_none()
                     .w_full()
-                    .h(slot + gap())
-                    .pb(gap());
-                element = element.child(page_slot(left, width, slot, opened, &first, list));
+                    .h(slot + gap)
+                    .pb(gap);
+                element = element.child(page_slot(left, width, slot, opened, &first, list, fill));
                 if spread {
-                    element = element.child(page_slot(right, width, slot, opened, &first, list));
+                    element = element
+                        .child(page_slot(right, width, slot, opened, &first, list, fill));
                 }
                 element.into_any_element()
             })
