@@ -17,6 +17,7 @@
 )]
 
 pub mod design;
+pub mod docx_edit;
 pub mod exif;
 pub mod highlight;
 pub mod markdown;
