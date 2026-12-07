@@ -197,7 +197,7 @@ mod surface {
         let mut zip = zip::ZipArchive::new(Cursor::new(ASSETS)).ok()?;
         for index in 0..zip.len() {
             let mut entry = zip.by_index(index).ok()?;
-            let Ok(name) = entry.name().map(str::to_string) else {
+            let Ok(name) = entry.name().map(|name| name.to_string()) else {
                 continue;
             };
             if name.contains("..") {
@@ -249,10 +249,10 @@ mod surface {
     fn serve(receiver: Receiver<Ask>) -> windows::core::Result<()> {
         let class = windows::core::w!("ArkePdfSurface");
         // SAFETY: module handle of this exe; the class struct and its strings outlive the call.
-        let instance = unsafe { GetModuleHandleW(None) }?;
+        let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }?.into();
         let wc = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
-            hInstance: instance.into(),
+            hInstance: instance,
             lpszClassName: class,
             ..WNDCLASSW::default()
         };
