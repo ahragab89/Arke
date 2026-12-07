@@ -265,6 +265,7 @@ impl PreviewPane {
     ) -> AnyElement {
         let spread = crate::prefs::pdf_spread();
         let aspect = view.pane.aspect.unwrap_or_else(|| aspect_of(&view.render));
+        log::info!("pane pdf frame {frame:?} aspect {aspect}");
         // A spread puts two pages in a row: each one half the frame, so a page keeps its size.
         let width = if spread {
             frame.width / 2.
