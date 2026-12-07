@@ -36,17 +36,17 @@ mod surface {
         CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
         CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
     };
-    use windows::Win32::Foundation::{HINSTANCE, HWND, POINT};
-    use windows::Win32::Graphics::Gdi::MapWindowPoints;
+    use windows::Win32::Foundation::{HINSTANCE, HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{GetStockObject, HBRUSH, MapWindowPoints, WHITE_BRUSH};
     use windows::Win32::System::Com::{
         COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE,
-        PeekMessageW, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER,
-        SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOOLWINDOW,
-        WS_POPUP,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
+        GetWindowRect, HWND_TOP, IsWindowVisible, MSG, PM_REMOVE, PeekMessageW, RegisterClassW,
+        SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SetWindowPos, ShowWindow, TranslateMessage,
+        WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
     };
     use windows::core::{BOOL, Interface, PCWSTR, PWSTR};
 
@@ -269,10 +269,13 @@ mod surface {
         let class = windows::core::w!("ArkePdfSurface");
         // SAFETY: module handle of this exe; the class struct and its strings outlive the call.
         let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }?.into();
+        // SAFETY: a stock object, owned by the system and never freed.
+        let paper = HBRUSH(unsafe { GetStockObject(WHITE_BRUSH) }.0);
         let wc = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance,
             lpszClassName: class,
+            hbrBackground: paper,
             ..WNDCLASSW::default()
         };
         // SAFETY: wc is fully initialized.
@@ -419,6 +422,16 @@ mod surface {
             // SAFETY: the controller was created above and is kept for the surface's life.
             let webview = unsafe { controller.CoreWebView2() }?;
 
+            // A controller starts with empty bounds, and an empty webview shows nothing, so it
+            // is given the window's client area before the pane hands it anything to draw.
+            let mut client = RECT::default();
+            // SAFETY: the window and the controller were made above, on this thread.
+            unsafe {
+                let _ = GetClientRect(window, &mut client);
+                let _ = controller.SetBounds(&client);
+                let _ = controller.SetIsVisible(BOOL(1));
+            }
+
             // The viewer's files, and nothing else, come from this host.
             if let Ok(three) = webview.cast::<ICoreWebView2_3>() {
                 let host = wide(VIEWER_HOST);
@@ -451,7 +464,14 @@ mod surface {
                 let _ = webview.add_NavigationCompleted(&handler, &mut token);
             }
 
-            log::info!("the pane's PDF surface is up (pdf.js in WebView2)");
+            log::info!(
+                "the pane's PDF surface is up (pdf.js in WebView2): window {:?} of {:?}, \
+                 client {}x{}",
+                window.0,
+                owner.0,
+                client.right,
+                client.bottom
+            );
             Ok(Self {
                 owner,
                 window,
@@ -504,9 +524,9 @@ mod surface {
             if !self.shown {
                 self.shown = true;
                 // SAFETY: a stale handle only makes the call fail.
-                unsafe {
-                    let _ = ShowWindow(self.window, SW_SHOWNA);
-                }
+                let was = unsafe { ShowWindow(self.window, SW_SHOWNA) };
+                let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
+                log::info!("pane pdf surface: shown, visible {visible}, was {was:?}");
             }
         }
 
@@ -525,14 +545,30 @@ mod surface {
                     return;
                 }
                 self.at = (corner.x, corner.y);
-                let _ = SetWindowPos(
+                let placed = SetWindowPos(
                     self.window,
-                    None,
+                    Some(HWND_TOP),
                     corner.x,
                     corner.y,
                     frame.width,
                     frame.height,
-                    SWP_NOACTIVATE | SWP_NOZORDER,
+                    SWP_NOACTIVATE,
+                );
+                // The webview fills the window, and the window just changed size.
+                let mut client = RECT::default();
+                let _ = GetClientRect(self.window, &mut client);
+                let _ = self.controller.SetBounds(&client);
+                let mut rect = RECT::default();
+                let _ = GetWindowRect(self.window, &mut rect);
+                let visible = IsWindowVisible(self.window).as_bool();
+                log::info!(
+                    "pane pdf surface: at ({}, {}) {}x{}, window rect {:?}, visible {visible}, \
+                     placed {placed:?}",
+                    corner.x,
+                    corner.y,
+                    frame.width,
+                    frame.height,
+                    rect
                 );
             }
         }
