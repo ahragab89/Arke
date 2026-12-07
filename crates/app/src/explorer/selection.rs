@@ -568,7 +568,10 @@ impl Explorer {
                         }
                     }
                     Err(error) => {
-                        let _ = tx.send(AppEvent::OpenFailed { path: dest, error });
+                        let _ = tx.send(AppEvent::OpenFailed {
+                            path: dest,
+                            error: crate::shell::ShellError::Io(error),
+                        });
                     }
                 }
             });

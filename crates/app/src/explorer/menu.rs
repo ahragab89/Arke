@@ -40,7 +40,8 @@ use crate::media::MenuIcon;
 use crate::shell::{Access, ShellMenuEntry};
 
 mod access;
-mod archive;
+// `selection` opens an archive as a folder and asks whether a name is one.
+pub(super) mod archive;
 mod build;
 mod commands;
 mod dirs;
