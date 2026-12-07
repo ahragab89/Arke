@@ -3202,6 +3202,22 @@ settings.preview_on_select_desc:
   es: "Desactivado: no se muestra nada hasta pulsar Espacio"
   pt-BR: "Desligado: nada aparece até você pressionar Espaço"
   ja: "オフ：スペース キーを押すまで何も表示しません"
+settings.pdf_single_page:
+  en: "One PDF page at a time"
+  zh-TW: "一次顯示一頁 PDF"
+  zh-CN: "一次显示一页 PDF"
+  de: "Eine PDF-Seite auf einmal"
+  es: "Una página de PDF a la vez"
+  pt-BR: "Uma página de PDF por vez"
+  ja: "PDF を 1 ページずつ表示"
+settings.pdf_single_page_desc:
+  en: "Off: two pages side by side, the earlier one on the right, and the pane twice as wide"
+  zh-TW: "關閉時兩頁並排，較早的一頁在右邊，窗格加寬一倍"
+  zh-CN: "关闭时两页并排，较早的一页在右边，窗格加宽一倍"
+  de: "Aus: zwei Seiten nebeneinander, die frühere rechts, und der Bereich doppelt so breit"
+  es: "Desactivado: dos páginas una al lado de la otra, la anterior a la derecha, y el panel al doble de ancho"
+  pt-BR: "Desativado: duas páginas lado a lado, a anterior à direita, e o painel com o dobro da largura"
+  ja: "オフのときは 2 ページを並べ、前のページを右に、ペインは倍の幅になります"
 settings.pdf_spread:
   en: Two PDF pages side by side
   zh-TW: 兩頁 PDF 並排

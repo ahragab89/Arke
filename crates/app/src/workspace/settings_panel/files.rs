@@ -276,10 +276,10 @@ fn preview_card(s: &crate::settings::Settings, input: (&Entity<TextInput>, bool)
             }),
         ))
         .child(sub_row_with(
-            t!("settings.pdf_spread"),
-            Some(t!("settings.pdf_spread_desc")),
-            switch("pdf-spread", s.pdf_spread, |st| {
-                st.pdf_spread = !st.pdf_spread;
+            t!("settings.pdf_single_page"),
+            Some(t!("settings.pdf_single_page_desc")),
+            switch("pdf-single-page", s.pdf_single_page, |st| {
+                st.pdf_single_page = !st.pdf_single_page;
             }),
         ))
         .child(sub_row_with(

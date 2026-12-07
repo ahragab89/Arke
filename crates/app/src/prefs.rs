@@ -445,7 +445,8 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
         u32::from(v).clamp(PREVIEW_SPLIT_RANGE.0, PREVIEW_SPLIT_RANGE.1)
     });
     changed |= PREVIEW_SPLIT.swap(split, Ordering::Relaxed) != split;
-    changed |= PDF_SPREAD.swap(settings.pdf_spread, Ordering::Relaxed) != settings.pdf_spread;
+    let spread = !settings.pdf_single_page;
+    changed |= PDF_SPREAD.swap(spread, Ordering::Relaxed) != spread;
     let view_columns = &settings.column_view_widths;
     for (col, width) in [
         (ViewColumn::Parent, view_columns.parent),
