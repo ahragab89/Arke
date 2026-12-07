@@ -413,7 +413,7 @@ impl Explorer {
     }
 
     /// What the preview draws from this pane's state.
-    fn preview_props(&self, cx: &App) -> PreviewProps {
+    fn preview_props(&self, cx: &mut App) -> PreviewProps {
         PreviewProps {
             look_open: self.quick_look.open,
             look_leaving: self
