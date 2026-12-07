@@ -45,8 +45,10 @@ pub struct Paragraph {
 /// A document opened for editing: its `document.xml` and the paragraphs found in it.
 pub struct Docx {
     path: PathBuf,
-    /// Every entry of the package, as (name, bytes), `word/document.xml` excluded.
-    others: Vec<(String, Vec<u8>)>,
+    /// Every entry of the package, in the order it was written, `word/document.xml` included.
+    /// A save puts the document back in its own place in that order: Word expects the package's
+    /// content types first, and the rest of the parts in the order it left them.
+    entries: Vec<(String, Vec<u8>)>,
     xml: String,
     paragraphs: Vec<Paragraph>,
     /// The document as a whole is read-only, with the reason.
@@ -64,7 +66,7 @@ impl Docx {
     pub fn from_bytes(path: PathBuf, bytes: Vec<u8>) -> Result<Self, String> {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))
             .map_err(|e| format!("not a Word document: {e}"))?;
-        let mut others = Vec::with_capacity(zip.len());
+        let mut entries = Vec::with_capacity(zip.len());
         let mut xml = None;
         for ix in 0..zip.len() {
             let mut entry = zip.by_index(ix).map_err(|e| format!("entry {ix}: {e}"))?;
@@ -78,19 +80,18 @@ impl Docx {
                 .map_err(|e| format!("read {name}: {e}"))?;
             if name == "word/document.xml" {
                 xml = Some(
-                    String::from_utf8(bytes)
+                    String::from_utf8(bytes.clone())
                         .map_err(|e| format!("document.xml is not UTF-8: {e}"))?,
                 );
-            } else {
-                others.push((name, bytes));
             }
+            entries.push((name, bytes));
         }
         let xml = xml.ok_or_else(|| "not a Word document: no word/document.xml".to_owned())?;
         let tracked = has_tracked_changes(&xml);
         let paragraphs = scan_paragraphs(&xml);
         Ok(Self {
             path,
-            others,
+            entries,
             xml,
             paragraphs,
             read_only: tracked.then_some(ReadOnly::TrackedChanges),
@@ -171,14 +172,15 @@ impl Docx {
             let mut zip = zip::ZipWriter::new(file);
             let options = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Deflated);
-            zip.start_file("word/document.xml", options)
-                .map_err(|e| format!("package: {e}"))?;
-            zip.write_all(xml.as_bytes())
-                .map_err(|e| format!("package: {e}"))?;
-            for (name, bytes) in &self.others {
+            for (name, bytes) in &self.entries {
                 zip.start_file(name.as_str(), options)
                     .map_err(|e| format!("package {name}: {e}"))?;
-                zip.write_all(bytes)
+                let body: &[u8] = if name == "word/document.xml" {
+                    xml.as_bytes()
+                } else {
+                    bytes
+                };
+                zip.write_all(body)
                     .map_err(|e| format!("package {name}: {e}"))?;
             }
             zip.finish().map_err(|e| format!("package: {e}"))?;
@@ -457,6 +459,89 @@ mod tests {
             reasons,
             [None, Some(ReadOnly::Unsupported), Some(ReadOnly::NoRun)]
         );
+    }
+
+    /// A package on disk with the parts Word writes around the text, for a save to carry along.
+    fn package(dir: &Path, name: &str) -> PathBuf {
+        let xml = concat!(
+            r#"<w:document><w:body>"#,
+            r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>before</w:t></w:r></w:p>"#,
+            r#"</w:body></w:document>"#
+        );
+        let path = dir.join(name);
+        let file = std::fs::File::create(&path).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for (part, body) in [
+            ("[Content_Types].xml", "content types".as_bytes()),
+            ("_rels/.rels", "relationships".as_bytes()),
+            ("word/document.xml", xml.as_bytes()),
+            ("word/styles.xml", "styles".as_bytes()),
+            ("word/media/image1.png", b"PNG"),
+        ] {
+            zip.start_file(part, options).unwrap();
+            zip.write_all(body).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn a_save_keeps_every_other_part_and_their_order() {
+        let dir = std::env::temp_dir().join("arke-docx-edit-save");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = package(&dir, "report.docx");
+        let docx = Docx::open(&path).unwrap();
+        assert_eq!(docx.paragraphs().len(), 1);
+        let backup = docx
+            .save(&[(0, "after".to_owned())])
+            .unwrap()
+            .expect("the first save leaves a copy behind");
+        assert!(backup.exists());
+        assert_eq!(backup.file_name().unwrap(), "report (Arke backup).docx");
+
+        // The backup is the file as it was.
+        let before = Docx::open(&backup).unwrap();
+        assert_eq!(before.paragraphs()[0].text, "before");
+
+        // The saved file has the text, and every other part byte for byte and in its place.
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+        let names: Vec<String> = (0..zip.len())
+            .map(|ix| zip.by_index(ix).unwrap().name().unwrap().into_owned())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "[Content_Types].xml",
+                "_rels/.rels",
+                "word/document.xml",
+                "word/styles.xml",
+                "word/media/image1.png",
+            ]
+        );
+        let mut document = String::new();
+        zip.by_name("word/document.xml")
+            .unwrap()
+            .read_to_string(&mut document)
+            .unwrap();
+        assert!(document.contains(">after<"));
+        assert!(document.contains("<w:b/>"));
+        let mut image = Vec::new();
+        zip.by_name("word/media/image1.png")
+            .unwrap()
+            .read_to_end(&mut image)
+            .unwrap();
+        assert_eq!(image, b"PNG");
+
+        // A second save keeps the first copy, so the original is never overwritten.
+        let again = Docx::open(&path).unwrap();
+        assert_eq!(again.paragraphs()[0].text, "after");
+        again.save(&[(0, "third".to_owned())]).unwrap();
+        let original = Docx::open(&backup).unwrap();
+        assert_eq!(original.paragraphs()[0].text, "before");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
