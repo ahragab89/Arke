@@ -94,6 +94,12 @@ function Start-Arke([string] $folder, [bool] $single) {
   Start-Sleep 7
   Log "consoles minimized: $([W]::HideConsoles())"
   Start-Sleep 1
+  # Nothing is selected when the folder opens, so the pane says "Select an item to preview it".
+  # Down selects the first item and the pane opens it.
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::Key(0x28)
+  Start-Sleep 4
   return @{ proc = $proc; window = $window }
 }
 
