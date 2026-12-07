@@ -55,7 +55,7 @@ mod surface {
     const ASSETS: &[u8] = include_bytes!("../assets/pdfjs.zip");
 
     /// Written beside the extracted files, so a build with newer assets extracts over the old ones.
-    const STAMP: &str = "pdfjs-6.5.438-5";
+    const STAMP: &str = "pdfjs-6.5.438-6";
 
     /// COM is not initialized on this thread: not an answer about the runtime at all.
     const CO_E_NOTINITIALIZED: windows::core::HRESULT =

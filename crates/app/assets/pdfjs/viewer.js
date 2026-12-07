@@ -5,12 +5,12 @@
 // The spread is ours, not pdf.js's: a row holds the lower page number on the right and the next
 // one on its left, which is the order Arke already draws a spread in.
 
-import "./compat.mjs";
+// pdf.js's legacy build, not its modern one: it carries its own polyfills for the JavaScript the
+// modern build assumes (Uint8Array.toHex, Map.getOrInsertComputed and the rest), so the surface
+// draws a page on whatever WebView2 runtime a machine has rather than only on the newest.
 import * as pdfjs from "./pdf.min.mjs";
 
-// The worker fills the same helpers in before it runs pdf.js, so an older runtime parses a
-// document instead of failing on a method its JavaScript does not have yet.
-pdfjs.GlobalWorkerOptions.workerSrc = "./worker-boot.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
 
 const params = new URLSearchParams(location.search);
 const docUrl = params.get("doc") ?? "";
