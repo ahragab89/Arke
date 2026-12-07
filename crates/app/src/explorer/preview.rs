@@ -332,10 +332,9 @@ pub(crate) const fn spread_pages(page: u32, pages: u32) -> [Option<u32>; 2] {
     }
     let right = page - page % 2;
     let left = right + 1;
-    [
-        (left < pages).then_some(left),
-        (right < pages).then_some(right),
-    ]
+    let left_slot = if left < pages { Some(left) } else { None };
+    let right_slot = if right < pages { Some(right) } else { None };
+    [left_slot, right_slot]
 }
 
 /// The lower page number of the spread `page` belongs to: where a turn in a spread lands.
