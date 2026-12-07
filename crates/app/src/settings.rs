@@ -946,6 +946,9 @@ pub(crate) struct Settings {
     /// earlier one on the right (the way an Arabic book reads), and the pane twice as wide so a
     /// page keeps its size.
     pub(crate) pdf_single_page: bool,
+    /// The details under the preview (type, size, dates, location). Off: the preview takes their
+    /// room, and the pane's own button brings them back.
+    pub(crate) preview_details: bool,
     /// External preview program: Space hands the item to this command line instead of opening
     /// Arke's Quick Look (`external.rs`). Empty: off. Before 0.10 `space_quicklook` (see
     /// `legacy_tools::migrate`).
@@ -1267,6 +1270,7 @@ impl Default for Settings {
             preview_pane: false,
             preview_on_select: true,
             pdf_single_page: false,
+            preview_details: true,
             external_preview: String::new(),
             search_default: crate::explorer::scope::Scope::default(),
             global_search: false,

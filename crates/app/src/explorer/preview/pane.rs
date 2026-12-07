@@ -474,11 +474,49 @@ impl PreviewPane {
             .path
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+        // The pane's own controls: one page or two (PDFs with more than one), and the details under
+        // the preview. Both stay where the user left them, in settings.json.
+        let pages = match &preview.body {
+            PreviewBody::Pdf(view) => view.render.pages,
+            _ => 0,
+        };
+        let spread = crate::prefs::pdf_spread();
+        let details = crate::prefs::preview_details();
         div()
             .flex()
             .flex_none()
             .items_center()
             .gap(theme::s_2())
+            .when(pages > 1, |actions| {
+                actions
+                    .child(pane_state_button(
+                        "pane-one-page",
+                        crate::assets::Icon::PageSingle,
+                        !spread,
+                        t!("preview.one_page"),
+                        cx.listener(|_, _: &ClickEvent, _, cx| {
+                            set_preview_setting(|st| st.pdf_single_page = true, cx)
+                        }),
+                    ))
+                    .child(pane_state_button(
+                        "pane-two-pages",
+                        crate::assets::Icon::PageSpread,
+                        spread,
+                        t!("preview.two_pages"),
+                        cx.listener(|_, _: &ClickEvent, _, cx| {
+                            set_preview_setting(|st| st.pdf_single_page = false, cx)
+                        }),
+                    ))
+            })
+            .child(pane_state_button(
+                "pane-details-toggle",
+                crate::assets::Icon::PanelBottom,
+                details,
+                t!("preview.details_toggle"),
+                cx.listener(|_, _: &ClickEvent, _, cx| {
+                    set_preview_setting(|st| st.preview_details = !st.preview_details, cx)
+                }),
+            ))
             .when(word, |actions| {
                 actions.child(quiet_button(
                     "pane-edit-text",
@@ -1368,12 +1406,16 @@ impl PreviewPane {
         // The frame takes up to `frame_h` and gives height back in a short window, so the name and
         // details below it stay on screen. PDF pages fit the height it got (measured at the last
         // layout; drawn once more when that changes).
+        // With the details hidden the preview takes the room they had: the frame grows to the
+        // column's height instead of stopping at the page-shaped one.
+        let details = crate::prefs::preview_details();
         let shown = gpui::size(
             frame_w,
-            self.previewer
-                .frame_h
-                .get()
-                .map_or(frame_h, |h| h.clamp(pane_frame_min_h(), frame_h)),
+            match (self.previewer.frame_h.get(), details) {
+                (Some(h), true) => h.clamp(pane_frame_min_h(), frame_h),
+                (Some(h), false) => h.max(pane_frame_min_h()),
+                (None, _) => frame_h,
+            },
         );
         let measured = std::rc::Rc::clone(&self.previewer.frame_h);
         let frame_split = Rc::clone(&self.previewer.split);
@@ -1427,8 +1469,10 @@ impl PreviewPane {
                         if dragged.is_some() {
                             // The dragged height, giving way first when the window is too short.
                             d.h(frame_h).flex_shrink(1.)
-                        } else {
+                        } else if details {
                             d.flex_1().max_h(frame_h)
+                        } else {
+                            d.flex_1()
                         }
                     })
                     .child(measure)
@@ -1485,7 +1529,9 @@ impl PreviewPane {
             // put under the preview are the card's own header, not a second copy inside it.
             .when(!self.props.card, |this| {
                 this.child(div().flex_none().child(Self::pane_title(preview, cx)))
-                    .child(self.pane_info_block(preview, cx))
+                    .when(crate::prefs::preview_details(), |this| {
+                        this.child(self.pane_info_block(preview, cx))
+                    })
             })
             .into_any_element()
     }
@@ -1658,6 +1704,32 @@ pub(super) fn quiet_button(
         .into_div()
         .when(enabled, |d| d.on_click(on_click))
         .tooltip_below(tip)
+}
+
+/// A quiet icon button that shows whether its state is on: the pane's one page / two pages and its
+/// details read at a glance.
+fn pane_state_button(
+    id: &'static str,
+    icon: crate::assets::Icon,
+    on: bool,
+    tip: impl std::fmt::Display,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    use crate::workspace::TooltipBelowExt as _;
+    let tip = SharedString::from(tip.to_string());
+    crate::components::IconButton::new(id, icon, tip.clone())
+        .size(crate::components::IconButtonSize::Medium)
+        .quiet()
+        .selected(on)
+        .into_div()
+        .on_click(on_click)
+        .tooltip_below(tip)
+}
+
+/// A change to the preview's own settings, saved the way the settings panel's switches save
+/// theirs.
+fn set_preview_setting(f: impl FnOnce(&mut crate::settings::Settings), cx: &mut gpui::App) {
+    crate::settings::SettingsStore::global(cx).update(cx, |s, cx| s.update(f, cx));
 }
 
 /// "12 files, 3 folders · 4.2 MB unpacked"

@@ -9254,6 +9254,15 @@ preview.pages_of:
   es: "Páginas %{from}-%{to} de %{pages}"
   pt-BR: "Páginas %{from}-%{to} de %{pages}"
   ja: "%{from}-%{to} / %{pages} ページ"
+preview.one_page:
+  en: One page
+  ar: صفحة واحدة
+preview.two_pages:
+  en: Two pages
+  ar: صفحتان
+preview.details_toggle:
+  en: Details under the preview
+  ar: التفاصيل تحت المعاينة
 preview.docx_edit:
   en: Edit text
   zh-TW: 編輯文字

@@ -97,7 +97,7 @@ function Start-Arke([string] $folder, [bool] $single) {
   New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
   $settings = @{ whats_new_auto = $false; keep_running = $false; update_auto = $false
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
-    preview_pane = $true; preview_on_select = $true; pdf_single_page = $single
+    preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640
     window = @{ x = 10; y = 10; width = 1900; height = 1150; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
@@ -133,6 +133,27 @@ function Shot($window, $name) {
   $g.CopyFromScreen($f.l - $pad, $f.t - $pad, 0, 0, $bmp.Size); $bmp.Save("$out\$name.png")
   $g.Dispose(); $bmp.Dispose()
   Log "shot $name ($width x $height)"
+}
+
+# The pane's own controls, by the name they give a screen reader: the pointer onto the middle of
+# the control's box, one click, then a shot of what the pane does.
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+function ClickControl($window, [string] $name, [string] $shot) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+  $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($null -eq $el) { Log "no control named $name"; return }
+  $r = $el.Current.BoundingRectangle
+  $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::MoveTo($x, $y)
+  Start-Sleep 1
+  [W]::Click()
+  Start-Sleep 3
+  Log "clicked $name at $x,$y"
+  Shot $window $shot
 }
 
 function Press($window, [byte] $vk, [string] $name) {
@@ -183,6 +204,11 @@ Shot $a.window '1c-quicklook-after-one-next'
 Start-Sleep 2
 Turn $a.window 1 '2-spread-after-one-next'
 Turn $a.window 1 '3-spread-after-two-next'
+# The pane's own layout control: one page, back to two, then the details hidden and back.
+ClickControl $a.window 'One page' '1d-one-page-control'
+ClickControl $a.window 'Two pages' '1e-two-pages-control'
+ClickControl $a.window 'Details under the preview' '1f-details-hidden'
+ClickControl $a.window 'Details under the preview' '1g-details-shown'
 Stop-Process -Id $a.proc.Id -Force
 
 # One page at a time: the same document, page 1 alone.

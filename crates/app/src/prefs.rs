@@ -35,6 +35,8 @@ static PREVIEW_SPLIT: AtomicU32 = AtomicU32::new(0);
 /// Two PDF pages side by side in the preview pane, the earlier one on the right, with the pane
 /// twice as wide so a page keeps its size (Settings › Files).
 static PDF_SPREAD: AtomicBool = AtomicBool::new(false);
+/// The details under the preview pane's content (`settings.preview_details`).
+static PREVIEW_DETAILS: AtomicBool = AtomicBool::new(true);
 /// Column view widths (px, 0 = default), in [`ViewColumn`] order.
 static VIEW_COLUMN_W: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
 /// The columns after Name, left to right.
@@ -303,6 +305,11 @@ pub(crate) fn pdf_spread() -> bool {
     PDF_SPREAD.load(Ordering::Relaxed)
 }
 
+/// The details under the preview (type, size, dates, location) are shown.
+pub(crate) fn preview_details() -> bool {
+    PREVIEW_DETAILS.load(Ordering::Relaxed)
+}
+
 /// Current share for saving (`None` if automatic).
 pub(crate) fn stored_preview_split() -> Option<u16> {
     u16::try_from(PREVIEW_SPLIT.load(Ordering::Relaxed))
@@ -447,6 +454,8 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
     changed |= PREVIEW_SPLIT.swap(split, Ordering::Relaxed) != split;
     let spread = !settings.pdf_single_page;
     changed |= PDF_SPREAD.swap(spread, Ordering::Relaxed) != spread;
+    let details = settings.preview_details;
+    changed |= PREVIEW_DETAILS.swap(details, Ordering::Relaxed) != details;
     let view_columns = &settings.column_view_widths;
     for (col, width) in [
         (ViewColumn::Parent, view_columns.parent),
