@@ -174,6 +174,10 @@ Shot $a.window '1-spread-open'
 [W]::Key(0x20)
 Start-Sleep 3
 Shot $a.window '1b-quicklook-spread'
+# One turn in Quick Look: the next spread must be 3 on the right and 4 on the left.
+[W]::Key(0x22)
+Start-Sleep 3
+Shot $a.window '1c-quicklook-after-one-next'
 [W]::Key(0x1B)
 Start-Sleep 2
 Turn $a.window 1 '2-spread-after-one-next'
@@ -198,6 +202,15 @@ PanePoint $e.window
 [W]::Key($VK_END)
 Start-Sleep 3
 Shot $e.window '7-last-spread-334'
+# The same book's last spread in Quick Look, where both halves are large: 333 right, 334 left.
+[W]::SetForegroundWindow($e.window) | Out-Null
+[W]::Key(0x20)
+Start-Sleep 3
+[W]::Key($VK_END)
+Start-Sleep 3
+Shot $e.window '7b-quicklook-334-end'
+[W]::Key(0x1B)
+Start-Sleep 2
 Stop-Process -Id $e.proc.Id -Force
 
 # A Word document in the pane, which is where the pencil that edits its text lives.
