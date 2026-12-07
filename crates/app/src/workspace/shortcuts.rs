@@ -31,6 +31,21 @@ const BAR_MAX: usize = 12;
 #[derive(Clone)]
 pub(crate) struct DraggedShortcut {
     pub(crate) path: PathBuf,
+    pub(crate) label: SharedString,
+}
+
+impl gpui::Render for DraggedShortcut {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(theme::s_8())
+            .py(theme::s_4())
+            .rounded(theme::r_8())
+            .bg(theme::overlay())
+            .shadow(theme::elev_float())
+            .text_size(theme::fs_12())
+            .text_color(theme::text())
+            .child(self.label.clone())
+    }
 }
 
 /// What an import did: how many folders it added and how many were already there.
@@ -40,6 +55,34 @@ pub(crate) struct Imported {
 }
 
 impl Workspace {
+    /// The Windows icon of each shortcut, as far as it has loaded: the same shell icon the sidebar
+    /// draws for a favorite, asked of the media cache each frame the bar draws.
+    fn shortcut_icons(
+        &self,
+        entries: &[(PathBuf, String, Icon)],
+        cx: &mut Context<Self>,
+    ) -> Vec<Option<Arc<gpui::RenderImage>>> {
+        use crate::media::MediaKey;
+        let media = self.active_view().read(cx).media.clone();
+        let px = crate::media::icon_source_px(f32::from(theme::icon()), 2.);
+        let keys: Vec<Option<MediaKey>> = media.update(cx, |m, _| {
+            entries
+                .iter()
+                .map(|(path, ..)| {
+                    (path.parent().is_some() && m.media_allowed(path))
+                        .then(|| MediaKey::favorite_icon(path.clone(), px))
+                })
+                .collect()
+        });
+        let workspace = cx.entity_id();
+        let wanted: Vec<MediaKey> = keys.iter().flatten().cloned().collect();
+        media.update(cx, |m, cx| m.want(workspace, wanted, cx));
+        let store = media.read(cx);
+        keys.iter()
+            .map(|key| key.as_ref().and_then(|key| store.get(key)))
+            .collect()
+    }
+
     /// The strip under the tabs: nothing when Settings › Appearance turns it off. Empty, it still
     /// shows, so there is somewhere to drop the first folder.
     pub(super) fn render_shortcuts_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -55,7 +98,7 @@ impl Workspace {
             .iter()
             .map(|path| (path.clone(), shortcut_name(path), Icon::Folder))
             .collect();
-        let icons = self.favorite_icons(&entries, theme::icon(), cx);
+        let icons = self.shortcut_icons(&entries, cx);
         let mut bar = div()
             .id("shortcuts-bar")
             .debug_selector(|| "shortcuts-bar".to_owned())
@@ -92,7 +135,10 @@ impl Workspace {
         for (ix, path) in shortcuts.iter().take(shown).enumerate() {
             let name = shortcut_name(path);
             let target = path.clone();
-            let dragged = DraggedShortcut { path: path.clone() };
+            let dragged = DraggedShortcut {
+                path: path.clone(),
+                label: name.clone().into(),
+            };
             let group = SharedString::from(format!("shortcut-{ix}"));
             let icon = icons.get(ix).and_then(Option::as_ref).cloned();
             let has_icon = icon.is_some();
@@ -355,7 +401,7 @@ impl Workspace {
         let shortcuts = SettingsStore::global(cx)
             .read(cx)
             .settings
-            .shortcuts
+            .shortcut_folders
             .clone();
         let (places, _shell) = {
             let explorer = self.active_view().read(cx);
