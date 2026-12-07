@@ -323,8 +323,12 @@ pub(super) const PDF_FRAME_RATIO: f32 = 1.3;
 /// The least height the side preview's frame keeps when the window is short (it gives up the rest
 /// so the name and details stay on screen).
 /// The room the title row under the preview keeps when the details are hidden, so the pane's own
-/// controls stay on screen.
-const TITLE_ROOM: f32 = 48.;
+/// controls stay on screen: the pane's padding, the gap above the row, and the row itself (the name
+/// and the buttons). Under-measuring it pushes the row past the pane's bottom edge, where the
+/// window cuts it off.
+fn title_room() -> gpui::Pixels {
+    theme::s_16() * 2. + theme::s_12() + crate::theme::scaled_px(40.)
+}
 
 pub(super) fn pane_frame_min_h() -> gpui::Pixels {
     crate::theme::scaled_px(96.)
@@ -1418,7 +1422,7 @@ impl PreviewPane {
         let cap = if details || column <= px(0.) {
             frame_h
         } else {
-            (column - px(TITLE_ROOM)).max(pane_frame_min_h())
+            (column - title_room()).max(pane_frame_min_h())
         };
         let shown = gpui::size(
             frame_w,
