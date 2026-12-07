@@ -974,6 +974,8 @@ pub(crate) struct DisplayPrefs {
     pub(crate) group_rows: bool,
     /// Group details view by kind instead of the sort column (settings).
     pub(crate) group_by_kind: bool,
+    /// Room left around each item in the icons view (settings).
+    pub(crate) icon_gap: crate::settings::IconGap,
     /// Show thumbnails in the grid (settings).
     pub(crate) show_thumbnails: bool,
     /// Read images and exe icons on network locations too (settings, off by default).
@@ -999,6 +1001,7 @@ impl DisplayPrefs {
             status_chip: settings.status_chip,
             group_rows: settings.group_rows,
             group_by_kind: settings.group_by_kind,
+            icon_gap: settings.icon_gap,
             show_thumbnails: settings.show_thumbnails,
             network_thumbnails: settings.network_thumbnails,
             place_names: settings.place_names.clone(),
@@ -1333,6 +1336,7 @@ impl Explorer {
             self.display.group_by_kind = settings.group_by_kind;
             self.ensure_sorted(cx);
         }
+        self.display.icon_gap = settings.icon_gap;
         self.display.show_thumbnails = settings.show_thumbnails;
         self.display.network_thumbnails = settings.network_thumbnails;
         self.display.place_names = settings.place_names.clone();

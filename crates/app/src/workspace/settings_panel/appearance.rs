@@ -138,6 +138,29 @@ pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElem
                     ui,
                 ),
             ))
+            .child(sub_row(
+                t!("settings.icon_gap"),
+                choice(
+                    "icon-gap",
+                    &[
+                        (
+                            crate::settings::IconGap::Tight,
+                            t!("settings.icon_gap_tight"),
+                        ),
+                        (
+                            crate::settings::IconGap::Normal,
+                            t!("settings.icon_gap_normal"),
+                        ),
+                        (
+                            crate::settings::IconGap::Roomy,
+                            t!("settings.icon_gap_roomy"),
+                        ),
+                    ],
+                    s.icon_gap,
+                    |st, v| st.icon_gap = v,
+                    ui,
+                ),
+            ))
             .into_any_element(),
         tabs_card(s, ui),
         card(

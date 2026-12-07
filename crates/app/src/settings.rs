@@ -852,6 +852,20 @@ impl Language {
     }
 }
 
+/// The room left around each item in the icons view: less room fits more items on screen at the
+/// same thumbnail size.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum IconGap {
+    /// The least room: as many items on screen as fit. The default.
+    #[default]
+    Tight,
+    /// A little room between items.
+    Normal,
+    /// The room each item had before the setting existed.
+    Roomy,
+}
+
 // The density setting is the theme's: it sets row heights and the room around the paper.
 pub(crate) use arke_ui::theme::Density;
 
@@ -1100,6 +1114,8 @@ pub(crate) struct Settings {
     pub(crate) group_rows: bool,
     /// Group details view by kind (folders, images, documents, ...) instead of the sort column.
     pub(crate) group_by_kind: bool,
+    /// The room left around each item in the icons view.
+    pub(crate) icon_gap: IconGap,
     /// Details view: folders get an expand arrow and list their contents indented below them.
     pub(crate) details_tree: bool,
     /// Full date and time for modified dates instead of the short form ("Today 07:49").
@@ -1246,6 +1262,7 @@ impl Default for Settings {
             new_tab: NewTabAction::default(),
             last_tab: LastTabAction::default(),
             density: Density::default(),
+            icon_gap: IconGap::default(),
             preview_pane: false,
             preview_on_select: true,
             pdf_spread: false,

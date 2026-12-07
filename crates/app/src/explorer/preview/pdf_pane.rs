@@ -27,11 +27,18 @@ use crate::shell::Shell;
 use crate::theme;
 
 /// Pages rendered and kept on each side of the ones in view.
-const NEAR: u32 = 1;
+const NEAR: u32 = 2;
 /// Pages rendered at the same time.
-const IN_FLIGHT: usize = 2;
+const IN_FLIGHT: usize = 4;
 /// Most pages kept whatever the layout (very wide pages fit many to a frame).
-const MAX_KEPT: usize = 10;
+const MAX_KEPT: usize = 16;
+/// The most device pixels per logical pixel a page is rendered at. Past this the extra pixels
+/// cost render time and show nothing at reading size, and on a 200% screen the pane used to ask
+/// for four times the pixels of a 100% one.
+const MAX_RENDER_SCALE: f32 = 1.5;
+/// The largest a page is rendered, in device pixels, however wide the pane is.
+const MAX_RENDER_W: u32 = 1600;
+const MAX_RENDER_H: u32 = 2200;
 /// Shortest slot, relative to its width, so banner-shaped pages don't put dozens in view.
 const MIN_SLOT_RATIO: f32 = 0.25;
 /// Space below each page.
@@ -353,8 +360,13 @@ impl PreviewPane {
         spread: bool,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let scale = self.props.screen.1;
-        let target = (device(width, scale), device(slot, scale));
+        // Capped: a page rendered at the screen's full scale on a scaled display costs pixels
+        // nobody can see at this size.
+        let scale = self.props.screen.1.min(MAX_RENDER_SCALE);
+        let target = (
+            device(width, scale).min(MAX_RENDER_W),
+            device(slot, scale).min(MAX_RENDER_H),
+        );
         let generation = self.previewer.generation;
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();

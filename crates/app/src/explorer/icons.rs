@@ -248,14 +248,20 @@ impl Explorer {
     /// under its two name lines (they still fit).
     pub(crate) fn tile(&self) -> theme::Tile {
         let tile = self.icons.size.tile();
+        let (dw, dh) = match self.display.icon_gap {
+            crate::settings::IconGap::Tight => (theme::s_8(), theme::s_4()),
+            crate::settings::IconGap::Normal => (theme::s_4(), gpui::px(0.)),
+            crate::settings::IconGap::Roomy => (gpui::px(0.), gpui::px(0.)),
+        };
+        let mut tile = theme::Tile {
+            w: tile.w - dw,
+            h: tile.h - dh,
+            ..tile
+        };
         if self.display.density == crate::settings::Density::Compact {
-            theme::Tile {
-                h: tile.h - theme::s_4(),
-                ..tile
-            }
-        } else {
-            tile
+            tile.h -= theme::s_4();
         }
+        tile
     }
 
     /// The user picked an icon size: show Icons at that size and remember it for this folder.
