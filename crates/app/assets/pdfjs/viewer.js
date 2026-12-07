@@ -145,13 +145,18 @@ async function renderPage(entry) {
     const context = entry.canvas.getContext("2d");
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     await page.render({ canvasContext: context, viewport }).promise;
-    const text = await page.getTextContent();
-    const layer = new pdfjs.TextLayer({
-      textContentSource: text,
-      container: entry.textDiv,
-      viewport,
-    });
-    await layer.render();
+    try {
+      const text = await page.getTextContent();
+      const layer = new pdfjs.TextLayer({
+        textContentSource: text,
+        container: entry.textDiv,
+        viewport,
+      });
+      await layer.render();
+    } catch (error) {
+      // Selection is a convenience; a page without its text layer is still a page.
+      console.warn("text layer:", error);
+    }
     entry.rendered = true;
     entry.spinner.remove();
     markHits(entry);

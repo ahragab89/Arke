@@ -28,7 +28,9 @@ mod surface {
     use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         CreateCoreWebView2EnvironmentWithOptions, GetAvailableCoreWebView2BrowserVersionString,
-        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS, ICoreWebView2, ICoreWebView2Controller,
+        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW,
+        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS, ICoreWebView2,
+        ICoreWebView2Controller,
         ICoreWebView2Environment, ICoreWebView2_3,
     };
     use webview2_com::{
@@ -50,7 +52,7 @@ mod surface {
     const ASSETS: &[u8] = include_bytes!("../assets/pdfjs.zip");
 
     /// Written beside the extracted files, so a build with newer assets extracts over the old ones.
-    const STAMP: &str = "pdfjs-6.5.438-1";
+    const STAMP: &str = "pdfjs-6.5.438-2";
 
     /// The two local hosts the browser is given: the viewer's folder, and the document's.
     const VIEWER_HOST: &str = "arke.pdfjs";
@@ -432,10 +434,12 @@ mod surface {
                 let folder = wide(&folder.to_string_lossy());
                 // SAFETY: both strings outlive the call.
                 unsafe {
+                    // ALLOW, not DENY_CORS: the viewer page is on the other host, so its fetch of
+                    // the document is a cross-origin request that has to be answered with CORS.
                     let _ = three.SetVirtualHostNameToFolderMapping(
                         PCWSTR(host.as_ptr()),
                         PCWSTR(folder.as_ptr()),
-                        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS,
+                        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW,
                     );
                 }
             }
