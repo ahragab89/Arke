@@ -1435,6 +1435,17 @@ impl PreviewPane {
                 .get()
                 .map_or(cap, |h| h.clamp(pane_frame_min_h(), cap)),
         );
+        // A PDF in the pane, with the WebView2 runtime installed, is drawn by the browser: pdf.js
+        // keeps the spread in Arke's right-to-left order, and the toolbar it carries is the one the
+        // pane's own reader has never had. The hover card keeps Arke's reader, and so does the pane
+        // on a machine without the runtime.
+        let surface = match &preview.body {
+            PreviewBody::Pdf(_) if !self.props.card && crate::pdf_surface::available() => {
+                Some((preview.path.clone(), crate::prefs::pdf_spread()))
+            }
+            _ => None,
+        };
+        let browser_draws = surface.is_some() && crate::pdf_surface::live();
         let measured = std::rc::Rc::clone(&self.previewer.frame_h);
         let frame_split = Rc::clone(&self.previewer.split);
         let measure = gpui::canvas(
@@ -1447,6 +1458,23 @@ impl PreviewPane {
             move |bounds, (), window, _| {
                 if bounds.size.height.clamp(pane_frame_min_h(), frame_h) != shown.height {
                     window.refresh();
+                }
+                // The browser's window is a child of this one, so it stands where the frame is: the
+                // frame's bounds are logical pixels, the child window is placed in physical ones.
+                let scale = window.scale_factor();
+                let frame = crate::pdf_surface::Frame {
+                    x: (f32::from(bounds.origin.x) * scale).round() as i32,
+                    y: (f32::from(bounds.origin.y) * scale).round() as i32,
+                    width: (f32::from(bounds.size.width) * scale).round() as i32,
+                    height: (f32::from(bounds.size.height) * scale).round() as i32,
+                };
+                match surface.clone() {
+                    Some((path, spread)) => {
+                        let owner = crate::shell::window_ref(window)
+                            .map_or(0, crate::shell::WindowRef::raw);
+                        crate::pdf_surface::show(owner, frame, &path, spread);
+                    }
+                    None => crate::pdf_surface::hide(),
                 }
             },
         )
@@ -1501,7 +1529,10 @@ impl PreviewPane {
                                 &self.previewer.scrollbar,
                             )
                         } else if let PreviewBody::Pdf(view) = &preview.body {
-                            if view.render.pages > 1 {
+                            if browser_draws {
+                                // The browser draws the page over this frame; nothing is read here.
+                                div().size_full().into_any_element()
+                            } else if view.render.pages > 1 {
                                 self.pane_pdf_pages(view, shown, cx)
                             } else {
                                 Self::pdf_page_view(&view.render, shown, false, self.props.card)

@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Arke PDF</title>
+    <link rel="stylesheet" href="./viewer.css" />
+  </head>
+  <body>
+    <div id="error" hidden></div>
+    <div id="bar">
+      <button id="sidebar" title="Thumbnails" aria-label="Thumbnails">&#9776;</button>
+      <input id="page" type="text" inputmode="numeric" value="1" aria-label="Page" />
+      <span id="count">/ 0</span>
+      <span class="sep"></span>
+      <button id="zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
+      <select id="zoom" aria-label="Zoom">
+        <option value="page">Fit page</option>
+        <option value="width">Fit width</option>
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+        <option value="1.25">125%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
+        <option value="3">300%</option>
+        <option value="4">400%</option>
+      </select>
+      <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <button id="spread" title="Two pages" aria-label="Two pages">&#9707;</button>
+      <button id="rotate" title="Rotate" aria-label="Rotate">&#8635;</button>
+      <span class="sep"></span>
+      <input id="find" type="search" placeholder="Find" aria-label="Find" />
+      <span id="hits"></span>
+      <button id="find-prev" title="Previous match" aria-label="Previous match">&#8593;</button>
+      <button id="find-next" title="Next match" aria-label="Next match">&#8595;</button>
+    </div>
+    <div id="wrap">
+      <aside id="thumbs" hidden></aside>
+      <main id="view"><div id="rows"></div></main>
+    </div>
+    <script type="module" src="./viewer.js"></script>
+  </body>
+</html>

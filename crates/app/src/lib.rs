@@ -92,6 +92,7 @@ mod op_center;
 mod op_queue;
 mod open_request;
 mod page_filter;
+mod pdf_surface;
 mod palette;
 // Where Arke keeps its files; part of the platform layer (`platform/src/paths.rs`)
 use platform::paths;

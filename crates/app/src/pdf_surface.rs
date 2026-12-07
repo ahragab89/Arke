@@ -1,0 +1,525 @@
+//! The preview pane's PDF surface: pdf.js in a WebView2 window over the pane's frame.
+//!
+//! Arke's own reader (`explorer::preview::pdf_pane`) still draws the hover card, and it is also
+//! what the pane falls back to when the WebView2 runtime is missing: the pane only hands its frame
+//! to the browser once a page has actually loaded there (`live`), so a machine without the runtime,
+//! or a page the browser refuses, keeps the page Arke draws rather than an empty box.
+//!
+//! **Why pdf.js rather than the browser's own PDF viewer.** Chromium's viewer is a document surface
+//! with the toolbar this one is built to match, but it lays a spread out left to right, which would
+//! undo the right-to-left page order Arke draws (page 2 on the left, page 1 on the right). pdf.js
+//! draws pages wherever we put them, so the spread stays Arke's.
+//!
+//! **Where the page comes from.** The viewer's own files (pdf.js, its worker, the character maps,
+//! the standard fonts, the wasm decoders and the viewer page) are embedded in this exe as one zip
+//! and written once under `%LOCALAPPDATA%\Arke\pdfjs\<stamp>`. Two local hosts are mapped onto the
+//! browser: the viewer's folder, and the folder the document stands in, so the document itself is
+//! never copied and nothing is fetched from the network.
+
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+
+use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    CreateCoreWebView2EnvironmentWithOptions, GetAvailableCoreWebView2BrowserVersionString,
+    ICoreWebView2, ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2_3,
+    COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS,
+};
+use webview2_com::{
+    CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
+    CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
+};
+use windows::core::{Interface, PCWSTR, PWSTR};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::WinRT::EventRegistrationToken;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetModuleHandleW, PeekMessageW,
+    RegisterClassW, SetWindowPos, ShowWindow, TranslateMessage, MSG, PM_REMOVE, SWP_NOACTIVATE,
+    SWP_NOZORDER, SW_HIDE, SW_SHOWNA, WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
+};
+
+/// The viewer's own files, one zip: `viewer.html`, `viewer.js`, `viewer.css`, pdf.js and its worker,
+/// `cmaps/`, `standard_fonts/`, `iccs/` and `wasm/`.
+const ASSETS: &[u8] = include_bytes!("../assets/pdfjs.zip");
+
+/// Written beside the extracted files, so a build with newer assets extracts over the old ones.
+const STAMP: &str = "pdfjs-6.5.438-1";
+
+/// The two local hosts the browser is given: the viewer's folder, and the document's.
+const VIEWER_HOST: &str = "arke.pdfjs";
+const DOC_HOST: &str = "arke.doc";
+
+/// Everything that has to survive a percent-encode inside a URL: the viewer's query value is a whole
+/// URL of its own, so `:` and `/` are encoded with the rest.
+const URL_SET: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
+
+/// The pane's frame, in the window's physical client pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Frame {
+    /// Left edge, from the window's client origin.
+    pub(crate) x: i32,
+    /// Top edge, from the window's client origin.
+    pub(crate) y: i32,
+    /// Width in pixels.
+    pub(crate) width: i32,
+    /// Height in pixels.
+    pub(crate) height: i32,
+}
+
+enum Ask {
+    /// Where the frame is now.
+    Place(Frame),
+    /// Show this document (or keep showing it) in the pane whose window and frame these are.
+    Show {
+        owner: isize,
+        frame: Frame,
+        path: PathBuf,
+        spread: bool,
+    },
+    /// Nothing of the pane is a document: take the surface down.
+    Hide,
+}
+
+/// The thread's inbox, once it has been started.
+static ASK: Mutex<Option<Sender<Ask>>> = Mutex::new(None);
+
+/// The runtime answered: it is installed.
+static RUNTIME: OnceLock<bool> = OnceLock::new();
+
+/// A page has loaded in the browser, so the pane may stop drawing its own.
+static LIVE: AtomicBool = AtomicBool::new(false);
+
+/// The browser could not be had after all: the pane keeps drawing its own pages.
+static BROKEN: AtomicBool = AtomicBool::new(false);
+
+/// Whether the pane can hand its PDF surface to the browser at all: the WebView2 runtime is
+/// installed (asked once) and the browser has not failed since.
+pub(crate) fn available() -> bool {
+    let runtime = *RUNTIME.get_or_init(|| {
+        let mut version = PWSTR::null();
+        // SAFETY: a null browser folder asks for the installed runtime, and the version string it
+        // may write is freed below when it was written.
+        let asked = unsafe { GetAvailableCoreWebView2BrowserVersionString(PCWSTR::null(), &mut version) };
+        let installed = asked.is_ok() && !version.is_null();
+        if !version.is_null() {
+            // SAFETY: the runtime wrote this string and handed it over.
+            unsafe { windows::Win32::System::Com::CoTaskMemFree(Some(version.0 as *const _)) };
+        }
+        installed
+    });
+    runtime && !BROKEN.load(Ordering::Relaxed)
+}
+
+/// Whether the browser is showing a page, so the pane draws nothing under it.
+pub(crate) fn live() -> bool {
+    LIVE.load(Ordering::Relaxed)
+}
+
+/// Puts the surface on `frame` of `owner`'s window, showing `path` in it.
+pub(crate) fn show(owner: isize, frame: Frame, path: &Path, spread: bool) {
+    if !available() || owner == 0 {
+        return;
+    }
+    let Some(ask) = inbox() else {
+        return;
+    };
+    let _ = ask.send(Ask::Show {
+        owner,
+        frame,
+        path: path.to_path_buf(),
+        spread,
+    });
+}
+
+/// Puts the surface on `frame` (the document it already shows is kept).
+pub(crate) fn place(frame: Frame) {
+    if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
+        let _ = ask.send(Ask::Place(frame));
+    }
+}
+
+/// Takes the surface down: the pane is showing something that is not a PDF.
+pub(crate) fn hide() {
+    LIVE.store(false, Ordering::Relaxed);
+    if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
+        let _ = ask.send(Ask::Hide);
+    }
+}
+
+fn inbox() -> Option<Sender<Ask>> {
+    if let Ok(slot) = ASK.lock()
+        && let Some(sender) = slot.as_ref()
+    {
+        return Some(sender.clone());
+    }
+    let (sender, receiver) = mpsc::channel();
+    if let Ok(mut slot) = ASK.lock() {
+        if let Some(existing) = slot.as_ref() {
+            return Some(existing.clone());
+        }
+        *slot = Some(sender.clone());
+    }
+    std::thread::Builder::new()
+        .name("arke-pdf-surface".to_owned())
+        .spawn(move || run(receiver))
+        .ok()?;
+    Some(sender)
+}
+
+/// The browser's own folder for its profile: rebuilt by Arke, nothing of the user's.
+fn profile_dir() -> Option<PathBuf> {
+    let local = std::env::var_os("LOCALAPPDATA")?;
+    Some(PathBuf::from(local).join("Arke").join("pdfjs").join("profile"))
+}
+
+/// The viewer's files, written out of the exe on first use.
+fn assets_dir() -> Option<PathBuf> {
+    let local = std::env::var_os("LOCALAPPDATA")?;
+    let dir = PathBuf::from(local).join("Arke").join("pdfjs").join(STAMP);
+    let stamp = dir.join("stamp.txt");
+    if std::fs::read_to_string(&stamp).is_ok_and(|text| text.trim() == STAMP) {
+        return Some(dir);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(ASSETS)).ok()?;
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index).ok()?;
+        let Some(name) = entry.enclosed_name() else {
+            continue;
+        };
+        let out = dir.join(name);
+        if entry.is_dir() {
+            std::fs::create_dir_all(&out).ok();
+            continue;
+        }
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).ok();
+        }
+        let mut sink = std::fs::File::create(&out).ok()?;
+        std::io::copy(&mut entry, &mut sink).ok()?;
+    }
+    std::fs::write(&stamp, STAMP).ok()?;
+    Some(dir)
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// The URL the viewer is opened at: the document as a URL of its own, and whether a row holds two
+/// pages.
+fn viewer_url(name: &str, spread: bool) -> String {
+    let file = utf8_percent_encode(name, URL_SET).to_string();
+    let document = format!("https://{DOC_HOST}/{file}");
+    let query = utf8_percent_encode(&document, URL_SET).to_string();
+    format!(
+        "https://{VIEWER_HOST}/viewer.html?doc={query}&spread={}",
+        u8::from(spread)
+    )
+}
+
+fn run(receiver: Receiver<Ask>) {
+    // SAFETY: this thread owns the browser for its whole life.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+    let outcome = serve(receiver);
+    if let Err(error) = outcome {
+        log::warn!("the pane's PDF surface is unavailable: {error}");
+        BROKEN.store(true, Ordering::Relaxed);
+    }
+    // SAFETY: the apartment this thread opened above.
+    unsafe { CoUninitialize() };
+}
+
+fn serve(receiver: Receiver<Ask>) -> windows::core::Result<()> {
+    let class = windows::core::w!("ArkePdfSurface");
+    // SAFETY: module handle of this exe; the class struct and its strings outlive the call.
+    let instance = unsafe { GetModuleHandleW(None) }?;
+    let wc = WNDCLASSW {
+        lpfnWndProc: Some(window_proc),
+        hInstance: instance.into(),
+        lpszClassName: class,
+        ..WNDCLASSW::default()
+    };
+    // SAFETY: wc is fully initialized.
+    if unsafe { RegisterClassW(&raw const wc) } == 0 {
+        return Err(windows::core::Error::from_thread());
+    }
+
+    let mut host: Option<Host> = None;
+    loop {
+        match receiver.recv_timeout(Duration::from_millis(8)) {
+            Ok(Ask::Show {
+                owner,
+                frame,
+                path,
+                spread,
+            }) => {
+                if host.is_none() {
+                    host = Some(Host::open(owner, class, instance, frame)?);
+                }
+                let Some(host) = host.as_mut() else {
+                    continue;
+                };
+                host.show(&path, spread)?;
+                host.place(frame);
+                host.pump();
+            }
+            Ok(Ask::Place(frame)) => {
+                if let Some(host) = host.as_mut() {
+                    host.place(frame);
+                    host.pump();
+                }
+            }
+            Ok(Ask::Hide) => {
+                if let Some(host) = host.as_mut() {
+                    host.hide();
+                    host.pump();
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                if let Some(host) = host.as_mut() {
+                    host.pump();
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+        }
+    }
+}
+
+/// One browser, one child window, one document at a time.
+struct Host {
+    window: HWND,
+    controller: ICoreWebView2Controller,
+    webview: ICoreWebView2,
+    assets: PathBuf,
+    document: Option<(PathBuf, bool)>,
+    placed: Frame,
+}
+
+impl Host {
+    fn open(
+        owner: isize,
+        class: PCWSTR,
+        instance: windows::Win32::Foundation::HINSTANCE,
+        frame: Frame,
+    ) -> windows::core::Result<Self> {
+        // SAFETY: the class is registered on this thread and the owner window outlives the pane.
+        let window = unsafe {
+            CreateWindowExW(
+                windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE(0),
+                class,
+                windows::core::w!(""),
+                WS_CHILD | WS_CLIPSIBLINGS,
+                frame.x,
+                frame.y,
+                frame.width.max(1),
+                frame.height.max(1),
+                Some(HWND(owner as _)),
+                None,
+                Some(instance),
+                None,
+            )
+        }?;
+
+        let assets = assets_dir().ok_or_else(windows::core::Error::from_thread)?;
+        let profile = profile_dir().ok_or_else(windows::core::Error::from_thread)?;
+        std::fs::create_dir_all(&profile).ok();
+
+        let folder = wide(&profile.to_string_lossy());
+        let options = CoreWebView2EnvironmentOptions::default();
+        let options: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2EnvironmentOptions =
+            options.into();
+        let (sender, receiver) = mpsc::channel();
+        CreateCoreWebView2EnvironmentCompletedHandler::wait_for_async_operation(
+            Box::new(move |handler| {
+                // SAFETY: the folder and options outlive the call, and the handler is the one
+                // this function waits on.
+                unsafe {
+                    CreateCoreWebView2EnvironmentWithOptions(
+                        PCWSTR::null(),
+                        PCWSTR(folder.as_ptr()),
+                        Some(&options),
+                        &handler,
+                    )
+                    .map_err(webview2_com::Error::WindowsError)
+                }
+            }),
+            Box::new(move |error, environment| {
+                error?;
+                let environment: ICoreWebView2Environment =
+                    environment.ok_or_else(|| windows::core::Error::from_thread())?;
+                let _ = sender.send(environment);
+                Ok(())
+            }),
+        )
+        .map_err(|_| windows::core::Error::from_thread())?;
+        let environment = receiver
+            .recv_timeout(Duration::from_secs(30))
+            .map_err(|_| windows::core::Error::from_thread())?;
+
+        let (sender, receiver) = mpsc::channel();
+        CreateCoreWebView2ControllerCompletedHandler::wait_for_async_operation(
+            Box::new(move |handler| {
+                // SAFETY: the window outlives the controller, and the handler is waited on below.
+                unsafe {
+                    environment
+                        .CreateCoreWebView2Controller(window, &handler)
+                        .map_err(webview2_com::Error::WindowsError)
+                }
+            }),
+            Box::new(move |error, controller| {
+                error?;
+                let controller = controller.ok_or_else(|| windows::core::Error::from_thread())?;
+                let _ = sender.send(controller);
+                Ok(())
+            }),
+        )
+        .map_err(|_| windows::core::Error::from_thread())?;
+        let controller = receiver
+            .recv_timeout(Duration::from_secs(30))
+            .map_err(|_| windows::core::Error::from_thread())?;
+        let webview = unsafe { controller.CoreWebView2() }?;
+
+        // The viewer's files, and nothing else, come from this host.
+        if let Ok(three) = webview.cast::<ICoreWebView2_3>() {
+            let host = wide(VIEWER_HOST);
+            let folder = wide(&assets.to_string_lossy());
+            // SAFETY: both strings outlive the call.
+            unsafe {
+                let _ = three.SetVirtualHostNameToFolderMapping(
+                    PCWSTR(host.as_ptr()),
+                    PCWSTR(folder.as_ptr()),
+                    COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS,
+                );
+            }
+        }
+
+        // A page that loaded is what lets the pane stop drawing its own; one that did not leaves
+        // the pane's own page standing.
+        let handler = NavigationCompletedEventHandler::create(Box::new(|_sender, args| {
+            let mut arrived = windows::Win32::Foundation::BOOL(0);
+            // SAFETY: args belongs to this event.
+            let success = unsafe { args.is_some_and(|args| args.IsSuccess(&mut arrived).is_ok()) };
+            LIVE.store(success && arrived.as_bool(), Ordering::Relaxed);
+            if !success {
+                BROKEN.store(true, Ordering::Relaxed);
+            }
+            Ok(())
+        }));
+        let mut token = EventRegistrationToken::default();
+        // SAFETY: the handler is registered for the life of the webview.
+        unsafe {
+            let _ = webview.add_NavigationCompleted(&handler, &mut token);
+        }
+
+        log::info!("the pane's PDF surface is up (pdf.js in WebView2)");
+        Ok(Self {
+            window,
+            controller,
+            webview,
+            assets,
+            document: None,
+            placed: Frame::default(),
+        })
+    }
+
+    fn show(&mut self, path: &Path, spread: bool) -> windows::core::Result<()> {
+        let folder = path.parent().unwrap_or(Path::new("."));
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if let Ok(three) = self.webview.cast::<ICoreWebView2_3>() {
+            let host = wide(DOC_HOST);
+            let folder = wide(&folder.to_string_lossy());
+            // SAFETY: both strings outlive the call.
+            unsafe {
+                let _ = three.SetVirtualHostNameToFolderMapping(
+                    PCWSTR(host.as_ptr()),
+                    PCWSTR(folder.as_ptr()),
+                    COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS,
+                );
+            }
+        }
+        let changed = self.document.as_ref() != Some(&(path.to_path_buf(), spread));
+        self.document = Some((path.to_path_buf(), spread));
+        if changed {
+            LIVE.store(false, Ordering::Relaxed);
+            let url = wide(&viewer_url(&name, spread));
+            // SAFETY: the URL string outlives the call.
+            unsafe { self.webview.Navigate(PCWSTR(url.as_ptr())) }?;
+        }
+        let _ = &self.assets;
+        Ok(())
+    }
+
+    fn place(&mut self, frame: Frame) {
+        if frame == self.placed || frame.width <= 0 || frame.height <= 0 {
+            return;
+        }
+        self.placed = frame;
+        // SAFETY: a stale handle only makes the call fail.
+        unsafe {
+            let _ = SetWindowPos(
+                self.window,
+                None,
+                frame.x,
+                frame.y,
+                frame.width,
+                frame.height,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+            let _ = ShowWindow(self.window, SW_SHOWNA);
+        }
+        let _ = &self.controller;
+    }
+
+    fn hide(&mut self) {
+        // SAFETY: a stale handle only makes the call fail.
+        unsafe {
+            let _ = ShowWindow(self.window, SW_HIDE);
+        }
+    }
+
+    fn pump(&self) {
+        let mut message = MSG::default();
+        // SAFETY: this thread owns the window and the browser that posts to it.
+        unsafe {
+            while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        // SAFETY: the controller and window are this thread's, and both are closed once.
+        unsafe {
+            let _ = self.controller.Close();
+            let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(self.window);
+        }
+    }
+}
+
+extern "system" fn window_proc(
+    window: HWND,
+    message: u32,
+    wparam: windows::Win32::Foundation::WPARAM,
+    lparam: windows::Win32::Foundation::LPARAM,
+) -> windows::Win32::Foundation::LRESULT {
+    // SAFETY: the default procedure answers everything this window does not.
+    unsafe { DefWindowProcW(window, message, wparam, lparam) }
+}

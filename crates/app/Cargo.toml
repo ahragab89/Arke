@@ -46,6 +46,8 @@ thiserror.workspace = true
 # these failing to build (#57).
 [target.'cfg(windows)'.dependencies]
 arke-indexd.workspace = true
+# The pane's PDF surface: pdf.js hosted by the WebView2 runtime (see pdf_surface.rs)
+webview2-com = "0.39"
 gpui_windows.workspace = true
 windows-core.workspace = true
 
