@@ -87,7 +87,9 @@ impl DocxEditor {
                 None => {
                     let text = paragraph.text.clone();
                     let input = cx.new(|cx| {
-                        let mut input = TextInput::new("", cx);
+                        // A box that keeps its keys: a letter typed into a paragraph is that
+                        // letter, not the pane's shortcut for it.
+                        let mut input = TextInput::new("", cx).key_stop();
                         input.set_text(text, cx);
                         input
                     });
