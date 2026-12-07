@@ -1516,8 +1516,13 @@ impl PreviewPane {
 /// multiple selection's summary there instead; Quick Look is the pane's floating layer
 /// ([`PreviewPane::render_quick_look`]).
 impl Render for PreviewPane {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         crate::redraw::drawing(cx.entity_id());
+        // The hover card is the same preview in a small box: its own bar with Pin and Close, and its content sized
+        // from the card. Drawn with the pane's frame it would spill out of the card's box.
+        if self.props.card {
+            return self.render_hover_card(cx);
+        }
         let frame = preview_frame(self.props.width).when(self.props.bordered, |frame| {
             frame.border_l_1().border_color(theme::line())
         });
