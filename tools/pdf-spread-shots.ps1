@@ -144,15 +144,24 @@ function ClickControl($window, [string] $name, [string] $shot) {
   $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
   $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
   if ($null -eq $el) { Log "no control named $name"; return }
+  # Invoke first: a control at the window's bottom edge can sit outside the screen, where a mouse
+  # click would land on nothing. The pointer click is the fallback for controls that cannot invoke.
   $r = $el.Current.BoundingRectangle
   $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
   [W]::SetForegroundWindow($window) | Out-Null
   Start-Sleep 1
-  [W]::MoveTo($x, $y)
-  Start-Sleep 1
-  [W]::Click()
+  $invoked = $false
+  try {
+    $pattern = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    $pattern.Invoke()
+    $invoked = $true
+  } catch {
+    [W]::MoveTo($x, $y)
+    Start-Sleep 1
+    [W]::Click()
+  }
   Start-Sleep 3
-  Log "clicked $name at $x,$y"
+  Log "clicked $name at $x,$y invoked=$invoked"
   Shot $window $shot
 }
 
