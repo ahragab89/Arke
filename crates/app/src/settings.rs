@@ -1125,6 +1125,12 @@ pub(crate) struct Settings {
     pub(crate) tray_icon: bool,
     /// The bookmarks bar: the favorites as a strip under the tabs, as a browser has it.
     pub(crate) bookmarks_bar: bool,
+    /// The shortcuts bar: folders of his own as a strip under the tabs, apart from the favorites.
+    #[serde(default)]
+    pub(crate) shortcuts_bar: bool,
+    /// The shortcuts bar's folders, in the order they were dropped onto it.
+    #[serde(default)]
+    pub(crate) shortcut_folders: Vec<PathBuf>,
     /// Arke context menu entries turned off (keys from `workspace/menuprefs.rs`).
     pub(crate) menu_hidden: Vec<String>,
     /// Arke context menu entries in the order dragged to in Settings › Context menu (keys from
@@ -1312,6 +1318,8 @@ impl Default for Settings {
             decimal_sizes: false,
             tray_icon: true,
             bookmarks_bar: true,
+            shortcuts_bar: true,
+            shortcut_folders: Vec::new(),
             menu_hidden: Vec::new(),
             menu_order: Vec::new(),
             menu_pinned: Vec::new(),

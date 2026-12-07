@@ -85,6 +85,14 @@ impl Workspace {
     ) {
         self.menu = None;
         match action {
+            // The shortcuts bar's own rows, and the menu rows that only report.
+            SidebarAction::Report => {}
+            SidebarAction::OpenShortcut(path) => self.open_shortcut(path, window, cx),
+            SidebarAction::ExportShortcuts => self.export_shortcuts(cx),
+            SidebarAction::ImportShortcuts => self.import_shortcuts(window, cx),
+            SidebarAction::HideShortcutsBar => {
+                Self::set_shortcuts_bar(false, cx);
+            }
             SidebarAction::ShelfToHere { .. }
             | SidebarAction::ShelfClear
             | SidebarAction::ShelfRemove(_)

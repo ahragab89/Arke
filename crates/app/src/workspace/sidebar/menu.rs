@@ -53,6 +53,7 @@ const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::CopyPath(_) => Icon::CopyPath,
         A::Properties(..) => Icon::Info,
         A::OpenFile(_) => Icon::Open,
+        A::OpenShortcut(_) => Icon::Folder,
         A::RevealFile(_) | A::ShelfReveal(_) | A::HistoryJump { .. } | A::TimelineStep { .. } => {
             Icon::Folder
         }
@@ -85,7 +86,11 @@ const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::ShowSection(_, false)
         | A::ToggleFollow(false)
         | A::CloseOtherTabs(_)
-        | A::CloseAllTabs => return None,
+        | A::CloseAllTabs
+        | A::ExportShortcuts
+        | A::ImportShortcuts
+        | A::HideShortcutsBar
+        | A::Report => return None,
     })
 }
 
@@ -139,7 +144,12 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::ShelfReveal(_)
         | A::HistoryJump { .. }
         | A::TimelineStep { .. }
-        | A::SetRecyclePinned(true) => return None,
+        | A::SetRecyclePinned(true)
+        | A::OpenShortcut(_)
+        | A::ExportShortcuts
+        | A::ImportShortcuts
+        | A::HideShortcutsBar
+        | A::Report => return None,
     })
 }
 
@@ -203,6 +213,10 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         A::ToggleFollow(_) => 14,
         // A heading's own Hide, kept apart from the sections list under it (#465).
         A::HideSection(_) => 15,
+        // The shortcuts bar's own rows (#shbar): a shortcut opens like a favorite, and the rest
+        // sit apart from everything else.
+        A::OpenShortcut(_) => 0,
+        A::ExportShortcuts | A::ImportShortcuts | A::HideShortcutsBar | A::Report => 16,
     }
 }
 

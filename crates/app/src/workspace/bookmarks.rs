@@ -85,8 +85,8 @@ impl Workspace {
                             .text_color(theme::text())
                             .child(label),
                     )
-                    .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
-                        this.open_clicked(target.clone(), e.modifiers(), window, cx);
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.open_shortcut(target.clone(), window, cx);
                     })),
             );
         }

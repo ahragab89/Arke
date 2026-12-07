@@ -50,6 +50,7 @@ mod saved;
 mod session_save;
 mod settings_panel;
 mod shelf_view;
+mod shortcuts;
 mod sidebar;
 mod sidebar_edge;
 pub(crate) mod sidebar_keys;

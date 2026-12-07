@@ -277,6 +277,12 @@ fn tabs_card(s: &Settings, ui: &Ui) -> AnyElement {
                 st.bookmarks_bar = !st.bookmarks_bar;
             }),
         ))
+        .child(sub_row(
+            t!("settings.shortcuts_bar"),
+            switch("shortcuts-bar", s.shortcuts_bar, |st| {
+                st.shortcuts_bar = !st.shortcuts_bar;
+            }),
+        ))
         .into_any_element()
 }
 

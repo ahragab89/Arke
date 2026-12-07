@@ -64,6 +64,16 @@ pub(super) use tree::place_default_name;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum SidebarAction {
     OpenInNewTab(PathBuf),
+    /// A shortcut picked from the bar's overflow list: its folder, in a new tab.
+    OpenShortcut(PathBuf),
+    /// Export the shortcuts bar's folders to a plain text file in Downloads.
+    ExportShortcuts,
+    /// Import shortcuts from a text file, adding the ones not already on the bar.
+    ImportShortcuts,
+    /// Turn the shortcuts bar off, as Settings › Appearance does.
+    HideShortcutsBar,
+    /// A menu row that only reports something: it closes the menu and does nothing else.
+    Report,
     TogglePin(PathBuf),
     /// Move a tile down to the pinned list.
     MoveToList(PathBuf),

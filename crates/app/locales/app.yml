@@ -11990,3 +11990,39 @@ hover.pin:
 hover.close:
   en: "Close"
   ar: "إغلاق"
+settings.shortcuts_bar:
+  en: Show the shortcuts bar under the tabs
+  ar: إظهار شريط الاختصارات تحت التبويبات
+shortcuts.empty:
+  en: Drag a folder here for a shortcut
+  ar: اسحب مجلداً هنا ليكون اختصاراً
+shortcuts.export:
+  en: Export shortcuts…
+  ar: تصدير الاختصارات…
+shortcuts.import:
+  en: Import shortcuts…
+  ar: استيراد الاختصارات…
+shortcuts.hide:
+  en: Hide the shortcuts bar
+  ar: إخفاء شريط الاختصارات
+shortcuts.exported:
+  en: "Shortcuts saved to %{name} in Downloads"
+  ar: "تم حفظ الاختصارات في %{name} داخل التنزيلات"
+shortcuts.export_failed:
+  en: "Couldn't export the shortcuts: %{error}"
+  ar: "تعذر تصدير الاختصارات: %{error}"
+shortcuts.imported:
+  en: "Added %{added} shortcuts, %{already} already there"
+  ar: "تمت إضافة %{added} اختصاراً، و%{already} موجودة بالفعل"
+shortcuts.import_failed:
+  en: "Couldn't import the shortcuts: %{error}"
+  ar: "تعذر استيراد الاختصارات: %{error}"
+shortcuts.import_title:
+  en: Import Arke shortcuts
+  ar: استيراد اختصارات Arke
+shortcuts.import_filter:
+  en: Arke shortcuts
+  ar: اختصارات Arke
+shortcuts.no_folder:
+  en: No Downloads or profile folder to save into
+  ar: لا يوجد مجلد تنزيلات أو مجلد مستخدم للحفظ فيه

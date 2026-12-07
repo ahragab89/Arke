@@ -287,8 +287,8 @@ impl Sidebar {
                     this.place_pin(&dragged.path, slot, cx);
                 }
             }))
-            .on_click(self.on_window(move |this, e: &ClickEvent, window, cx| {
-                this.open_clicked(open.clone(), e.modifiers(), window, cx);
+            .on_click(self.on_window(move |this, _: &ClickEvent, window, cx| {
+                this.open_shortcut(open.clone(), window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Middle,
@@ -318,7 +318,7 @@ impl Sidebar {
                 depth: 1,
                 expanded: None,
                 open: Rc::new(move |this, window, cx| {
-                    this.open_clicked(open.clone(), gpui::Modifiers::default(), window, cx);
+                    this.open_shortcut(open.clone(), window, cx);
                 }),
                 expand: None,
                 menu: Some(Rc::new({
