@@ -484,6 +484,7 @@ impl Explorer {
             show_hidden: self.display.show_hidden,
             sort: self.sort,
             position: (self.current_cursor(), self.list_len()),
+            card: self.hover.is_visible(),
         }
     }
 
@@ -562,7 +563,7 @@ impl Explorer {
             PreviewEvent::Step { forward } => self.look_step(*forward, cx),
             PreviewEvent::CloseLook => self.close_quick_look(cx),
             PreviewEvent::PinHover => self.hover_pin(cx),
-            PreviewEvent::CloseHover => self.hover_close(cx),
+            PreviewEvent::CloseHover => self.hover_dismiss(cx),
             PreviewEvent::Pressed => self.pressed_preview(window, cx),
             PreviewEvent::SplitMoved => Self::save_preview_split(cx),
         }
@@ -935,15 +936,53 @@ impl Explorer {
         self.preview.read(cx).a11y_description()
     }
 
-    pub(super) fn render_preview_pane(&self) -> Option<AnyElement> {
+    pub(super) fn render_preview_pane(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.preview_shown() || self.quick_look.open {
             return None;
         }
-        Some(self.side_preview(|| {
+        let content = self.side_preview(|| {
             preview_frame(self.measured.fit.preview_w)
                 .border_l_1()
                 .border_color(theme::line())
-        }))
+        });
+        // Its own Close, on the pane itself: the pane goes and stays gone, on its own setting
+        // (the Preview button's), whatever the hover card is set to.
+        Some(
+            div()
+                .h_full()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .justify_end()
+                        .px(theme::s_8())
+                        .pt(theme::s_8())
+                        .child(super::ghost_button(
+                            "pane-close",
+                            crate::assets::Icon::Close,
+                            true,
+                            t!("preview.close"),
+                            cx.listener(|this, _: &gpui::ClickEvent, _, cx| {
+                                this.close_preview_pane(cx);
+                            }),
+                        )),
+                )
+                .child(content)
+                .into_any_element(),
+        )
+    }
+
+    /// The preview pane's Close: the pane goes off in the settings (its own switch, the Preview
+    /// button's), so it stays off until the button or the settings turn it back on. The hover card
+    /// keeps its own switch and is not touched.
+    fn close_preview_pane(&mut self, cx: &mut Context<Self>) {
+        crate::settings::SettingsStore::global(cx).update(cx, |store, cx| {
+            store.update(|st| st.preview_pane = false, cx);
+        });
+        cx.notify();
     }
 
     /// What the side preview shows: a summary of a multiple selection in `frame` (previewing the

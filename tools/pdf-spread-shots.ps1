@@ -92,12 +92,13 @@ New-Item -ItemType Directory -Force $word | Out-Null
 python tools/make-test-docx.py (Join-Path $word 'word-test.docx')
 if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
-function Start-Arke([string] $folder, [bool] $single) {
+function Start-Arke([string] $folder, [bool] $single, [bool] $pane = $true, [bool] $hover = $false) {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
   $settings = @{ whats_new_auto = $false; keep_running = $false; update_auto = $false
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
-    preview_pane = $true; preview_on_select = $true; pdf_single_page = $single
+    preview_pane = $pane; preview_on_select = $true; pdf_single_page = $single
+    hover = @{ on = $hover; delay_ms = 200 }
     sidebar_collapsed = $true; preview_width = 640
     window = @{ x = 10; y = 10; width = 1900; height = 1150; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
@@ -218,6 +219,18 @@ Stop-Process -Id $e.proc.Id -Force
 $f = Start-Arke $word $false
 Shot $f.window '8-word-in-pane'
 Stop-Process -Id $f.proc.Id -Force
+
+# The hover card, with the preview pane switched off: the card is the only preview then, and the
+# page it shows fills the card's area instead of sitting in a dark band. Its bar carries Pin and
+# Close, as the pane's own close control sits in the pane's corner.
+$g = Start-Arke $twelve $false $false $true
+[W]::SetForegroundWindow($g.window) | Out-Null
+Start-Sleep 1
+$gframe = [W]::Frame($g.window)
+[W]::MoveTo([int]($gframe.l + ($gframe.r - $gframe.l) * 0.30), [int]($gframe.t + ($gframe.b - $gframe.t) * 0.22))
+Start-Sleep 3
+Shot $g.window '9-hover-pdf-card'
+Stop-Process -Id $g.proc.Id -Force
 
 # What the app said while it drew: a page that failed to render says so here.
 foreach ($f in $script:logs) {

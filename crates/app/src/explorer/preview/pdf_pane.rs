@@ -231,7 +231,7 @@ fn page_slot(
         .h(slot)
         .debug_selector(move || format!("pane-pdf-page-{}", page + 1))
         .child(if let Some(render) = image {
-            PreviewPane::pdf_page_view(render, gpui::size(width, slot), false)
+            PreviewPane::pdf_page_view(render, gpui::size(width, slot), false, false)
         } else {
             // Until it renders: a blank sheet of the slot's shape, pulsing like the other
             // placeholders (still once it failed, so nothing keeps drawing).

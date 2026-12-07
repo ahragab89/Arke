@@ -242,7 +242,7 @@ impl PreviewPane {
                     return div().into_any_element();
                 };
                 match picture(page) {
-                    Some(render) => Self::pdf_page_view(render, half, true),
+                    Some(render) => Self::pdf_page_view(render, half, true, false),
                     // Still rendering: a blank sheet of the page's shape.
                     None => div()
                         .size_full()
@@ -288,6 +288,7 @@ impl PreviewPane {
                     &view.render,
                     self.look_pdf_area(),
                     true,
+                    false,
                 ))
                 .children(controls)
                 .into_any_element();
@@ -935,6 +936,7 @@ impl PreviewPane {
                             Rc::clone(&self.previewer.look_hscrollbar),
                         ),
                         PANE_IMAGE_RATIO,
+                        false,
                     ),
                 };
                 let body = if Self::scrolls(&preview.body) {

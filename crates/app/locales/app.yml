@@ -12254,6 +12254,9 @@ hover.pin:
 hover.close:
   en: "Close"
   ar: "إغلاق"
+preview.close:
+  en: "Close the preview"
+  ar: "إغلاق المعاينة"
 settings.shortcuts_bar:
   en: Show the shortcuts bar under the tabs
   ar: إظهار شريط الاختصارات تحت التبويبات

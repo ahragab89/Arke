@@ -102,6 +102,9 @@ pub(crate) struct Hover {
     on_card: bool,
     /// The timer waiting out the delay, or closing after the pointer left.
     timer: Option<Task<()>>,
+    /// The item whose card the user closed by hand: the card stays away from it while the
+    /// pointer rests there, instead of opening again a moment later.
+    dismissed: Option<PathBuf>,
     /// The preview the card draws in: the pane's own, since only one of them shows at a time.
     pane: Entity<PreviewPane>,
 }
@@ -114,6 +117,7 @@ impl Hover {
             at: point(px(0.), px(0.)),
             card: (px(380.), px(340.)),
             on_card: false,
+            dismissed: None,
             timer: None,
             pane,
         }
@@ -193,6 +197,11 @@ impl Explorer {
         let Some((path, entry)) = self.hover_target(ix) else {
             return;
         };
+        // Closed by hand on this item: it stays closed until the pointer rests on another one.
+        if self.hover.dismissed.as_deref() == Some(path.as_path()) {
+            return;
+        }
+        self.hover.dismissed = None;
         // The pane already showing this item says everything the card would: the card is for the
         // items the pane is not showing. It used to stay closed whenever the pane was open at
         // all, so with the pane up nothing ever opened on hover.
@@ -324,8 +333,19 @@ impl Explorer {
         self.hover.on_card = false;
         if self.hover.shown.take().is_some() {
             self.preview.update(cx, PreviewPane::clear);
+            // The card is gone: the pane draws at pane size again, not at the card's.
+            self.push_preview_props(cx);
             cx.notify();
         }
+    }
+
+    /// The card's Close: it goes, and stays away from that item while the pointer rests on it
+    /// (moving to another item brings the card back for that one).
+    pub(super) fn hover_dismiss(&mut self, cx: &mut Context<Self>) {
+        if let Some((path, _)) = self.hover.shown.clone() {
+            self.hover.dismissed = Some(path);
+        }
+        self.hover_close(cx);
     }
 
     /// The card's Pin: the item opens in a window of its own that stays open.

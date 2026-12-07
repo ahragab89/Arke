@@ -61,6 +61,9 @@ pub(crate) struct PreviewProps {
     pub(crate) sort: arke_core::SortSpec,
     /// The cursor's place in the list and the list's length, for Quick Look's bottom bar.
     pub(crate) position: (Option<usize>, usize),
+    /// The hover card draws this preview: its picture or page covers the card's area instead of
+    /// fitting inside it, so no dark band shows around the content.
+    pub(crate) card: bool,
 }
 
 /// What the preview asks of the pane it belongs to: the list, navigation and the item's commands
@@ -373,12 +376,19 @@ impl PreviewPane {
         render: &PdfPage,
         area: gpui::Size<Pixels>,
         raised: bool,
+        fill: bool,
     ) -> AnyElement {
         let fit = fit_rect(
             Bounds::new(Point::default(), area),
             render.width,
             render.height,
         );
+        // In the hover card the page covers the card's area, so no dark band shows around it.
+        let (w, h) = if fill {
+            (area.width, area.height)
+        } else {
+            (fit.size.width, fit.size.height)
+        };
         div()
             .size_full()
             .flex()
@@ -386,8 +396,8 @@ impl PreviewPane {
             .justify_center()
             .child(
                 div()
-                    .w(fit.size.width)
-                    .h(fit.size.height)
+                    .w(w)
+                    .h(h)
                     .flex_none()
                     .rounded(theme::r_4())
                     .overflow_hidden()
@@ -396,7 +406,11 @@ impl PreviewPane {
                     .child(
                         img(Arc::clone(&render.image))
                             .size_full()
-                            .object_fit(ObjectFit::Contain),
+                            .object_fit(if fill {
+                                ObjectFit::Cover
+                            } else {
+                                ObjectFit::Contain
+                            }),
                     ),
             )
             .into_any_element()
@@ -790,25 +804,37 @@ impl PreviewPane {
     }
 
     /// `frame_ratio`: width over height of the frame the body is drawn in.
+    /// `fill`: the hover card, where a picture or a page covers the card's area instead of
+    /// fitting inside it (a fitted one leaves a dark band on two sides of the card).
     pub(super) fn preview_body(
         preview: &Preview,
         scroll: &gpui::ScrollHandle,
         bars: super::office::SheetBars,
         frame_ratio: f32,
+        fill: bool,
     ) -> AnyElement {
         match &preview.body {
             // Give the element the frame's aspect ratio; otherwise GPUI sizes by the image's own
             // ratio and portrait photos overflow (and a frame hugging a wide picture would cut
             // it off).
-            PreviewBody::Image { image, .. } => img(Arc::clone(image))
-                .size_full()
-                .aspect_ratio(frame_ratio)
-                .object_fit(ObjectFit::Contain)
-                .rounded(theme::r_8())
-                .into_any_element(),
+            PreviewBody::Image { image, .. } => {
+                let picture = img(Arc::clone(image)).size_full().rounded(theme::r_8());
+                if fill {
+                    picture.object_fit(ObjectFit::Cover).into_any_element()
+                } else {
+                    picture
+                        .aspect_ratio(frame_ratio)
+                        .object_fit(ObjectFit::Contain)
+                        .into_any_element()
+                }
+            }
             PreviewBody::Pdf(view) => img(Arc::clone(&view.render.image))
                 .size_full()
-                .object_fit(ObjectFit::Contain)
+                .object_fit(if fill {
+                    ObjectFit::Cover
+                } else {
+                    ObjectFit::Contain
+                })
                 .into_any_element(),
             PreviewBody::Text { doc, .. } => {
                 super::text::code_view(doc, None, !Self::is_table_text(preview), scroll)
@@ -1417,7 +1443,7 @@ impl PreviewPane {
                             if view.render.pages > 1 {
                                 self.pane_pdf_pages(view, shown, cx)
                             } else {
-                                Self::pdf_page_view(&view.render, shown, false)
+                                Self::pdf_page_view(&view.render, shown, false, self.props.card)
                             }
                         } else if let PreviewBody::Slides(view) = &preview.body
                             && view.deck.slides.len() > 1
@@ -1436,6 +1462,7 @@ impl PreviewPane {
                                     Rc::clone(&self.previewer.hscrollbar),
                                 ),
                                 f32::from(shown.width) / f32::from(shown.height).max(1.),
+                                self.props.card,
                             );
                             if Self::scrolls(&preview.body) {
                                 // A table reaches past the frame sideways: its own bar.

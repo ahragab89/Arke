@@ -457,7 +457,7 @@ impl Explorer {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let pane = self.render_preview_pane()?;
+        let pane = self.render_preview_pane(cx)?;
         let description = crate::a11y::active()
             .then(|| self.preview_a11y_description(cx))
             .flatten();
