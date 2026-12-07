@@ -36,7 +36,8 @@ mod surface {
         CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
         CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
     };
-    use windows::Win32::Foundation::{HINSTANCE, HWND};
+    use windows::Win32::Foundation::{HINSTANCE, HWND, POINT};
+    use windows::Win32::Graphics::Gdi::MapWindowPoints;
     use windows::Win32::System::Com::{
         COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     };
@@ -44,8 +45,8 @@ mod surface {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE,
         PeekMessageW, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER,
-        SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD,
-        WS_CLIPSIBLINGS,
+        SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOOLWINDOW,
+        WS_POPUP,
     };
     use windows::core::{BOOL, Interface, PCWSTR, PWSTR};
 
@@ -314,13 +315,22 @@ mod surface {
         }
     }
 
-    /// One browser, one child window, one document at a time.
+    /// One browser, one window of its own over the pane, one document at a time.
+    ///
+    /// The window is a popup owned by Arke's window rather than a child of it: Arke draws with a
+    /// swap chain, and a child window underneath one is never seen. Owned, it stays above the
+    /// window it belongs to, goes with it when it is minimized, and is left out of the task bar.
     struct Host {
+        owner: HWND,
         window: HWND,
         controller: ICoreWebView2Controller,
         webview: ICoreWebView2,
         document: Option<(PathBuf, bool)>,
-        placed: Frame,
+        /// The pane's frame, in the owner window's client pixels.
+        frame: Frame,
+        /// Where the window was last put, in screen pixels.
+        at: (i32, i32),
+        shown: bool,
     }
 
     impl Host {
@@ -330,18 +340,20 @@ mod surface {
             instance: HINSTANCE,
             frame: Frame,
         ) -> windows::core::Result<Self> {
-            // SAFETY: the class is registered on this thread, and the owner outlives the pane.
+            let owner = HWND(owner as _);
+            // SAFETY: the class is registered on this thread, the owner window outlives the pane,
+            // and the window starts hidden: it is placed and shown once the pane has a frame.
             let window = unsafe {
                 CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
+                    WS_EX_TOOLWINDOW,
                     class,
                     windows::core::w!(""),
-                    WS_CHILD | WS_CLIPSIBLINGS,
+                    WS_POPUP,
                     frame.x,
                     frame.y,
                     frame.width.max(1),
                     frame.height.max(1),
-                    Some(HWND(owner as _)),
+                    Some(owner),
                     None,
                     Some(instance),
                     None,
@@ -441,11 +453,14 @@ mod surface {
 
             log::info!("the pane's PDF surface is up (pdf.js in WebView2)");
             Ok(Self {
+                owner,
                 window,
                 controller,
                 webview,
                 document: None,
-                placed: Frame::default(),
+                frame,
+                at: (i32::MIN, i32::MIN),
+                shown: false,
             })
         }
 
@@ -481,33 +496,57 @@ mod surface {
         }
 
         fn place(&mut self, frame: Frame) {
-            if frame == self.placed || frame.width <= 0 || frame.height <= 0 {
+            if frame.width <= 0 || frame.height <= 0 {
                 return;
             }
-            self.placed = frame;
-            // SAFETY: a stale handle only makes the call fail.
+            self.frame = frame;
+            self.reposition();
+            if !self.shown {
+                self.shown = true;
+                // SAFETY: a stale handle only makes the call fail.
+                unsafe {
+                    let _ = ShowWindow(self.window, SW_SHOWNA);
+                }
+            }
+        }
+
+        /// Puts the window where the pane is now: the frame is in the owner's client pixels, the
+        /// window in the screen's, so the owner may have moved since the last time.
+        fn reposition(&mut self) {
+            let frame = self.frame;
+            let mut corner = POINT {
+                x: frame.x,
+                y: frame.y,
+            };
+            // SAFETY: both windows belong to this process; a stale handle only makes the call fail.
             unsafe {
+                let _ = MapWindowPoints(Some(self.owner), None, std::slice::from_mut(&mut corner));
+                if (corner.x, corner.y) == self.at {
+                    return;
+                }
+                self.at = (corner.x, corner.y);
                 let _ = SetWindowPos(
                     self.window,
                     None,
-                    frame.x,
-                    frame.y,
+                    corner.x,
+                    corner.y,
                     frame.width,
                     frame.height,
                     SWP_NOACTIVATE | SWP_NOZORDER,
                 );
-                let _ = ShowWindow(self.window, SW_SHOWNA);
             }
         }
 
         fn hide(&mut self) {
+            self.shown = false;
             // SAFETY: a stale handle only makes the call fail.
             unsafe {
                 let _ = ShowWindow(self.window, SW_HIDE);
             }
         }
 
-        fn pump(&self) {
+        fn pump(&mut self) {
+            self.reposition();
             let mut message = MSG::default();
             // SAFETY: this thread owns the window and the browser that posts to it.
             unsafe {
