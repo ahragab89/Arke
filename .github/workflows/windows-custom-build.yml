@@ -10,9 +10,9 @@ jobs:
     env:
       CARGO_BUILD_JOBS: "2"
       ARKE_RELEASES_REPO: ""
-      # The version the build reports: the exe's file version, the window title ("Arke v5.0.1")
-      # and the About box. Stage 4 was v4; 5.0.1 is the PDF spread order fix on top of 5.0.0.
-      ARKE_VERSION: "5.0.1"
+      # The version the build reports: the exe's file version, the window title ("Arke v5.1.0")
+      # and the About box. Stage 4 was v4; 5.1.0 adds editing a Word document's text in the pane.
+      ARKE_VERSION: "5.1.0"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
