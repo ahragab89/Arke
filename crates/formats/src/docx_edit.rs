@@ -212,7 +212,9 @@ impl Docx {
 /// Tracked changes anywhere in the body: inserting or deleting a revision is not something a save
 /// can do safely.
 fn has_tracked_changes(xml: &str) -> bool {
-    xml.contains("<w:ins ") || xml.contains("<w:del ") || xml.contains("<w:moveFrom ")
+    xml.contains("<w:ins ")
+        || xml.contains("<w:del ")
+        || xml.contains("<w:moveFrom ")
         || xml.contains("<w:moveTo ")
 }
 
@@ -388,7 +390,10 @@ mod tests {
             let paragraph = &docx.paragraphs()[1];
             for (n, range) in paragraph.texts.iter().enumerate().rev() {
                 let body = if n == 0 {
-                    format!("<w:t xml:space=\"preserve\">{}</w:t>", escape("Second, edited"))
+                    format!(
+                        "<w:t xml:space=\"preserve\">{}</w:t>",
+                        escape("Second, edited")
+                    )
                 } else {
                     "<w:t xml:space=\"preserve\"></w:t>".to_owned()
                 };
@@ -410,8 +415,14 @@ mod tests {
 
     #[test]
     fn entities_round_trip() {
-        assert_eq!(unescape("a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;"), "a & b <c> \"d\" 'e'");
-        assert_eq!(escape("a & b <c> \"d\" 'e'"), "a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;");
+        assert_eq!(
+            unescape("a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;"),
+            "a & b <c> \"d\" 'e'"
+        );
+        assert_eq!(
+            escape("a & b <c> \"d\" 'e'"),
+            "a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;"
+        );
         assert_eq!(unescape("&#65;&#x42;"), "AB");
     }
 
@@ -425,7 +436,8 @@ mod tests {
             r#"</w:body></w:document>"#
         );
         let docx = open(sample_with(xml));
-        let reasons: Vec<Option<ReadOnly>> = docx.paragraphs().iter().map(|p| p.read_only).collect();
+        let reasons: Vec<Option<ReadOnly>> =
+            docx.paragraphs().iter().map(|p| p.read_only).collect();
         assert_eq!(
             reasons,
             [None, Some(ReadOnly::Unsupported), Some(ReadOnly::NoRun)]

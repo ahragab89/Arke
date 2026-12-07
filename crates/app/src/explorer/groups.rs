@@ -427,7 +427,6 @@ fn build(
     (rows, row_of)
 }
 
-
 /// The broad kind of an entry, for grouping by kind.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
@@ -460,14 +459,16 @@ fn kind_of(entry: &Entry) -> Kind {
     }
     let ext = entry.extension().to_ascii_lowercase();
     match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "ico" | "heic" | "avif"
-        | "svg" | "psd" | "raw" => Kind::Images,
+        "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "ico" | "heic"
+        | "avif" | "svg" | "psd" | "raw" => Kind::Images,
         "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" | "mpg" | "mpeg" | "3gp" => {
             Kind::Video
         }
         "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" | "opus" | "aiff" => Kind::Audio,
-        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "rtf" | "odt" | "ods"
-        | "odp" | "csv" | "md" | "epub" | "json" | "xml" | "html" | "htm" => Kind::Documents,
+        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "rtf" | "odt"
+        | "ods" | "odp" | "csv" | "md" | "epub" | "json" | "xml" | "html" | "htm" => {
+            Kind::Documents
+        }
         "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "iso" | "cab" => Kind::Archives,
         "exe" | "msi" | "bat" | "cmd" | "ps1" | "dll" | "com" | "jar" => Kind::Programs,
         _ => Kind::Other,
@@ -542,7 +543,10 @@ fn hidden_from_rows(rows: &[Row], row_of: &[u32]) -> Vec<Range<usize>> {
     for (ix, &row) in row_of.iter().enumerate() {
         let hidden = matches!(
             rows.get(row as usize),
-            Some(Row::Header { collapsed: true, .. })
+            Some(Row::Header {
+                collapsed: true,
+                ..
+            })
         );
         if !hidden {
             continue;

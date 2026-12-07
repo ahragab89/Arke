@@ -44,7 +44,8 @@ fn hover_media(path: &std::path::Path) -> bool {
         .unwrap_or_default();
     matches!(
         ext.as_str(),
-        "png" | "jpg"
+        "png"
+            | "jpg"
             | "jpeg"
             | "gif"
             | "bmp"

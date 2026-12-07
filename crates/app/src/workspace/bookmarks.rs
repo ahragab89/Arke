@@ -77,9 +77,7 @@ impl Workspace {
                     .rounded(theme::r_8())
                     .cursor_pointer()
                     .hover(|d| d.bg(theme::wash_strong()))
-                    .children(icon.map(|image| {
-                        gpui::img(image).size(theme::icon()).flex_none()
-                    }))
+                    .children(icon.map(|image| gpui::img(image).size(theme::icon()).flex_none()))
                     .when(!has_icon, |d| {
                         d.child(
                             gpui::svg()
