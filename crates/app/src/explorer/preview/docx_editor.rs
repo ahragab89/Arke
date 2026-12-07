@@ -42,6 +42,8 @@ enum Row {
         text: SharedString,
         why: SharedString,
     },
+    /// A paragraph Word wrote empty: a blank line, not a line of text to label.
+    Gap,
 }
 
 /// Why a paragraph or a document can't be edited, in words.
@@ -91,6 +93,11 @@ impl DocxEditor {
                     });
                     self.rows.push(Row::Field { ix, input });
                 }
+                // A blank line stays a blank line: labelling every one of them would read worse
+                // than the document does.
+                Some(ReadOnly::NoRun) if paragraph.text.trim().is_empty() => {
+                    self.rows.push(Row::Gap);
+                }
                 Some(why) => self.rows.push(Row::Fixed {
                     text: paragraph.text.clone().into(),
                     why: reason(why),
@@ -105,7 +112,7 @@ impl DocxEditor {
             .iter()
             .filter_map(|row| match row {
                 Row::Field { ix, input } => Some((*ix, input.read(cx).text().to_owned())),
-                Row::Fixed { .. } => None,
+                Row::Fixed { .. } | Row::Gap => None,
             })
             .collect()
     }
@@ -135,6 +142,7 @@ impl DocxEditor {
         for row in &self.rows {
             rows.push(match row {
                 Row::Field { input, .. } => div().w_full().child(input.clone()).into_any_element(),
+                Row::Gap => div().h(theme::s_8()).into_any_element(),
                 Row::Fixed { text, why } => div()
                     .flex()
                     .items_start()

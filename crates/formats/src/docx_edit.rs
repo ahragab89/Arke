@@ -247,6 +247,17 @@ fn scan_paragraphs(xml: &str) -> Vec<Paragraph> {
         let Some(open_end) = find_from(xml, ">", start) else {
             break;
         };
+        // A paragraph Word wrote empty is `<w:p/>`: it has no text, and it has no `</w:p>` of its
+        // own, so reading on would take the next paragraph's text for its own.
+        if xml.as_bytes().get(open_end.wrapping_sub(1)) == Some(&b'/') {
+            out.push(Paragraph {
+                text: String::new(),
+                read_only: Some(ReadOnly::NoRun),
+                texts: Vec::new(),
+            });
+            at = open_end + 1;
+            continue;
+        }
         let Some(end) = find_from(xml, "</w:p>", open_end) else {
             break;
         };
@@ -446,6 +457,21 @@ mod tests {
             reasons,
             [None, Some(ReadOnly::Unsupported), Some(ReadOnly::NoRun)]
         );
+    }
+
+    #[test]
+    fn an_empty_paragraph_does_not_swallow_the_next_one() {
+        let xml = concat!(
+            r#"<w:document><w:body>"#,
+            r#"<w:p><w:r><w:t>one</w:t></w:r></w:p>"#,
+            r#"<w:p w:rsidR="00A1"/>"#,
+            r#"<w:p/>"#,
+            r#"<w:p><w:r><w:t>two</w:t></w:r></w:p>"#,
+            r#"</w:body></w:document>"#
+        );
+        let docx = open(sample_with(xml));
+        let texts: Vec<&str> = docx.paragraphs().iter().map(|p| p.text.as_str()).collect();
+        assert_eq!(texts, ["one", "", "", "two"]);
     }
 
     #[test]
