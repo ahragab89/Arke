@@ -45,6 +45,22 @@ public static class W {
     }, IntPtr.Zero);
     return best;
   }
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
+  // The pointer onto a spot, so the pane under it takes the focus and the wheel.
+  public static void MoveTo(int x, int y) { SetCursorPos(x, y); }
+  public static void Click() {
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(60);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  }
+  // Positive notches scroll down: one row of the page list each.
+  public static void Wheel(int notches) {
+    for (int i = 0; i < Math.Abs(notches); i++) {
+      mouse_event(0x0800, 0, 0, notches > 0 ? -120 : 120, UIntPtr.Zero);
+      System.Threading.Thread.Sleep(60);
+    }
+  }
   // A key press to whatever holds the focus: Right turns the PDF page, End goes to the last spread.
   public static void Key(byte vk) {
     keybd_event(vk, 0, 1, UIntPtr.Zero);
@@ -81,7 +97,7 @@ function Start-Arke([string] $folder, [bool] $single) {
   $settings = @{ whats_new_auto = $false; keep_running = $false; update_auto = $false
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single
-    window = @{ x = 40; y = 30; width = 1400; height = 920; maximized = $false } }
+    window = @{ x = 10; y = 10; width = 1900; height = 1150; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
@@ -122,13 +138,34 @@ function Press($window, [byte] $vk, [string] $name) {
   Shot $window $name
 }
 
+# The pointer over the preview pane, which is the right-hand part of the window, and one click so
+# the pane takes the focus the wheel and the keys need.
+function PanePoint($window) {
+  $f = [W]::Frame($window)
+  $x = [int]($f.l + ($f.r - $f.l) * 0.80)
+  $y = [int]($f.t + ($f.b - $f.t) * 0.45)
+  [W]::MoveTo($x, $y)
+  Start-Sleep 1
+  [W]::Click()
+  Start-Sleep 1
+  Log "pointer on the pane at $x,$y"
+}
+
+function Turn($window, [int] $notches, [string] $name) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  PanePoint $window
+  [W]::Wheel($notches)
+  Start-Sleep 2
+  Shot $window $name
+}
+
 $VK_RIGHT = 0x27; $VK_END = 0x23
 
 # Two pages at a time, twelve pages: (1,2), then (3,4), then (5,6).
 $a = Start-Arke $twelve $false
 Shot $a.window '1-spread-open'
-Press $a.window $VK_RIGHT '2-spread-after-one-next'
-Press $a.window $VK_RIGHT '3-spread-after-two-next'
+Turn $a.window 1 '2-spread-after-one-next'
+Turn $a.window 1 '3-spread-after-two-next'
 Stop-Process -Id $a.proc.Id -Force
 
 # One page at a time: the same document, page 1 alone.
@@ -139,13 +176,16 @@ Stop-Process -Id $b.proc.Id -Force
 # The last spread: an even page count ends on a full spread, an odd one leaves the last page on
 # the right, and the 334-page book ends on 333 right, 334 left.
 $c = Start-Arke $even $false
-Press $c.window $VK_END '5-last-spread-even-4'
+Turn $c.window 6 '5-last-spread-even-4'
 Stop-Process -Id $c.proc.Id -Force
 $d = Start-Arke $odd $false
-Press $d.window $VK_END '6-last-spread-odd-5'
+Turn $d.window 6 '6-last-spread-odd-5'
 Stop-Process -Id $d.proc.Id -Force
 $e = Start-Arke $book $false
-Press $e.window $VK_END '7-last-spread-334'
+PanePoint $e.window
+[W]::Key($VK_END)
+Start-Sleep 3
+Shot $e.window '7-last-spread-334'
 Stop-Process -Id $e.proc.Id -Force
 
 # A Word document in the pane, which is where the pencil that edits its text lives.
