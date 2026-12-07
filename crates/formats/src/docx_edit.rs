@@ -556,7 +556,9 @@ mod tests {
         );
         let docx = open(sample_with(xml));
         let texts: Vec<&str> = docx.paragraphs().iter().map(|p| p.text.as_str()).collect();
-        assert_eq!(texts, ["one", "", "", "two"]);
+        // `<w:p/>` is not read as a paragraph at all (it holds nothing), and the attribute one is
+        // read as the empty paragraph it is, not as the paragraph after it.
+        assert_eq!(texts, ["one", "", "two"]);
     }
 
     #[test]
