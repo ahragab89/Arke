@@ -8,6 +8,7 @@ $out = Join-Path $PWD 'shots'
 New-Item -ItemType Directory -Force $out | Out-Null
 function Log($m) { Write-Host $m; Add-Content "$out\log.txt" $m }
 $build = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuild
+$script:logs = @()
 Log "OS build $build"
 
 Add-Type -AssemblyName System.Drawing
@@ -101,7 +102,10 @@ function Start-Arke([string] $folder, [bool] $single) {
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
-  $proc = Start-Process (Join-Path $PWD 'target\debug\arke.exe') $folder -PassThru
+  $err = Join-Path $env:RUNNER_TEMP ("arke-" + [guid]::NewGuid().ToString('N') + ".err")
+  $outf = "$err.out"
+  $proc = Start-Process (Join-Path $PWD 'target\debug\arke.exe') $folder -PassThru -RedirectStandardError $err -RedirectStandardOutput $outf
+  $script:logs += $err
   $window = [IntPtr]::Zero
   for ($i = 0; $i -lt 120 -and $window -eq [IntPtr]::Zero; $i++) {
     Start-Sleep -Milliseconds 500; $window = [W]::WindowOf([uint32]$proc.Id)
@@ -193,4 +197,10 @@ $f = Start-Arke $word $false
 Shot $f.window '8-word-in-pane'
 Stop-Process -Id $f.proc.Id -Force
 
+# What the app said while it drew: a page that failed to render says so here.
+foreach ($f in $script:logs) {
+  if (Test-Path $f) {
+    Get-Content $f | Select-String -Pattern 'pdf page|failed|panic|error' | ForEach-Object { Log "app: $_" }
+  }
+}
 Log 'done'
