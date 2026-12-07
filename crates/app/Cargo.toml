@@ -48,6 +48,8 @@ thiserror.workspace = true
 arke-indexd.workspace = true
 # The pane's PDF surface: pdf.js hosted by the WebView2 runtime (see pdf_surface.rs)
 webview2-com = "0.39"
+# The viewer's files, embedded in the exe as one zip and written out on first use
+zip.workspace = true
 gpui_windows.workspace = true
 windows-core.workspace = true
 
