@@ -31,6 +31,41 @@ use crate::theme;
 /// How long the pointer has to be off the row and the card before the card closes: long enough to
 /// cross the gap between them.
 const HOVER_GRACE: Duration = Duration::from_millis(220);
+/// How much of the window a picture or video fills in the hover card: wide enough to see the
+/// frame itself, never past the window.
+const HOVER_MEDIA_SHARE: f32 = 0.62;
+const HOVER_MEDIA_TALL: f32 = 0.72;
+
+/// Whether the item is a picture or a video, the kinds the card shows at their own size.
+fn hover_media(path: &std::path::Path) -> bool {
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "png" | "jpg"
+            | "jpeg"
+            | "gif"
+            | "bmp"
+            | "webp"
+            | "tif"
+            | "tiff"
+            | "ico"
+            | "heic"
+            | "avif"
+            | "svg"
+            | "mp4"
+            | "mkv"
+            | "avi"
+            | "mov"
+            | "webm"
+            | "wmv"
+            | "m4v"
+            | "mpg"
+            | "mpeg"
+    )
+}
 
 /// Whether the settings let the card show this kind of item.
 pub(crate) fn shows(kind: FileKind, hover: &HoverSettings) -> bool {
@@ -186,7 +221,7 @@ impl Explorer {
         &mut self,
         ix: usize,
         name: &Arc<str>,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !self
@@ -213,7 +248,17 @@ impl Explorer {
             .hover
             .size
             .card();
-        self.hover.card = (theme::scaled_px(w), theme::scaled_px(h));
+        let mut card = (theme::scaled_px(w), theme::scaled_px(h));
+        // A picture or a video shows at its own size, as large as the window allows, instead of
+        // in a card the size of a thumbnail.
+        if hover_media(&path) {
+            let view = window.viewport_size();
+            card = (
+                (view.width * HOVER_MEDIA_SHARE).max(card.0),
+                (view.height * HOVER_MEDIA_TALL).max(card.1),
+            );
+        }
+        self.hover.card = card;
         self.hover.shown = Some((path.clone(), entry.clone()));
         // The pane sizes its content from its props: the card's width, before it reads the item.
         self.push_preview_props(cx);
