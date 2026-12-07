@@ -218,7 +218,7 @@ fn page_slot(
     list: &PanePages,
 ) -> AnyElement {
     let Some(page) = page else {
-        return div().w(width).h(slot).into_any_element();
+        return div().w(width).h(slot).flex_none().into_any_element();
     };
     let image = if opened == Some(page) {
         Some(first)
@@ -229,6 +229,7 @@ fn page_slot(
     div()
         .w(width)
         .h(slot)
+        .flex_none()
         .debug_selector(move || format!("pane-pdf-page-{}", page + 1))
         .child(if let Some(render) = image {
             PreviewPane::pdf_page_view(render, gpui::size(width, slot), false, false)
@@ -434,7 +435,16 @@ impl PreviewPane {
             .map(|ix| {
                 let row = u32::try_from(ix).unwrap_or(u32::MAX);
                 let [left, right] = row_pages(row, pages, spread);
-                let mut element = div().flex_row().w(row_w).h(slot + gap()).pb(gap());
+                if row == 0 {
+                    log::info!(
+                        "pane row 0: left={left:?} right={right:?} opened={opened:?} left_image={} right_image={} failed={:?} pending={:?}",
+                        left.is_some_and(|p| list.image(p).is_some()),
+                        right.is_some_and(|p| list.image(p).is_some()),
+                        list.failed,
+                        list.pending,
+                    );
+                }
+                let mut element = div().flex_row().flex_none().w(row_w).h(slot + gap()).pb(gap());
                 element = element.child(page_slot(left, width, slot, opened, &first, list));
                 if spread {
                     element = element.child(page_slot(right, width, slot, opened, &first, list));

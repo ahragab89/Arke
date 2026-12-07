@@ -92,13 +92,12 @@ New-Item -ItemType Directory -Force $word | Out-Null
 python tools/make-test-docx.py (Join-Path $word 'word-test.docx')
 if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
-function Start-Arke([string] $folder, [bool] $single, [bool] $pane = $true, [bool] $hover = $false) {
+function Start-Arke([string] $folder, [bool] $single) {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
   $settings = @{ whats_new_auto = $false; keep_running = $false; update_auto = $false
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
-    preview_pane = $pane; preview_on_select = $true; pdf_single_page = $single
-    hover = @{ on = $hover; delay_ms = 200 }
+    preview_pane = $true; preview_on_select = $true; pdf_single_page = $single
     sidebar_collapsed = $true; preview_width = 640
     window = @{ x = 10; y = 10; width = 1900; height = 1150; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
@@ -220,16 +219,20 @@ $f = Start-Arke $word $false
 Shot $f.window '8-word-in-pane'
 Stop-Process -Id $f.proc.Id -Force
 
-# The hover card, with the preview pane switched off: the card is the only preview then, and the
-# page it shows fills the card's area instead of sitting in a dark band. Its bar carries Pin and
-# Close, as the pane's own close control sits in the pane's corner.
-$g = Start-Arke $twelve $false $false $true
+# The pane's own Close (the x in its corner), then the hover card where the pane was: the two surfaces are separate, and
+# the card's page fills its area instead of sitting in a dark band.
+$g = Start-Arke $twelve $false
 [W]::SetForegroundWindow($g.window) | Out-Null
 Start-Sleep 1
 $gframe = [W]::Frame($g.window)
-[W]::MoveTo([int]($gframe.l + ($gframe.r - $gframe.l) * 0.30), [int]($gframe.t + ($gframe.b - $gframe.t) * 0.22))
+[W]::MoveTo([int]($gframe.r - 22), [int]($gframe.t + 162))
+Start-Sleep 1
+[W]::Click()
+Start-Sleep 2
+Shot $g.window '9-pane-closed'
+[W]::MoveTo([int]($gframe.l + ($gframe.r - $gframe.l) * 0.30), [int]($gframe.t + ($gframe.b - $gframe.t) * 0.225))
 Start-Sleep 3
-Shot $g.window '9-hover-pdf-card'
+Shot $g.window '10-hover-pdf-card'
 Stop-Process -Id $g.proc.Id -Force
 
 # What the app said while it drew: a page that failed to render says so here.
