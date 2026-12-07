@@ -37,10 +37,25 @@ let hits = [];
 let hitAt = -1;
 let relayoutTimer = 0;
 
+// pdf.js builds its exceptions on a prototype made with `new Error`, so their `stack` is the one
+// that prototype was made with, not where the failure was: the message and the code are what says
+// what went wrong.
+function describe(error) {
+  if (!error) return String(error);
+  if (typeof error === "string") return error;
+  const name = error.name || (error.constructor && error.constructor.name) || "Error";
+  const lines = [`${name}: ${error.message || "(no message)"}`];
+  for (const key of ["code", "details", "status", "statusText"]) {
+    const value = error[key];
+    if (value !== undefined && value !== null && value !== "") lines.push(`${key}: ${value}`);
+  }
+  return lines.join("\n");
+}
+
 function showError(error) {
   const box = byId("error");
   box.hidden = false;
-  box.textContent = String((error && (error.stack || error.message)) || error);
+  box.textContent = describe(error);
 }
 
 window.addEventListener("error", (event) => showError(event.error ?? event.message));
@@ -407,4 +422,16 @@ async function main() {
   layout();
 }
 
-main().catch(showError);
+// A failure to read the document at all is said plainly: the address, what came back, and the
+// pdf.js build, which is more than pdf.js's own error carries.
+main().catch(async (error) => {
+  let probe = "";
+  try {
+    const response = await fetch(docUrl);
+    const type = response.headers.get("content-type");
+    probe = `\n${docUrl} answered ${response.status} ${response.statusText}, ${type}`;
+  } catch (failure) {
+    probe = `\n${docUrl} could not be fetched: ${describe(failure)}`;
+  }
+  showError(`${describe(error)}${probe}\npdf.js ${pdfjs.version}`);
+});

@@ -21,8 +21,12 @@ html, body {
 
 #error {
   position: fixed;
-  inset: 0 0 auto 0;
+  top: 34px;
+  left: 0;
+  right: 0;
   z-index: 20;
+  max-height: 50%;
+  overflow: auto;
   padding: 8px 12px;
   background: #b3261e;
   color: #fff;
