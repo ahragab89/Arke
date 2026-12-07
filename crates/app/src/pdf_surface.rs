@@ -40,13 +40,14 @@ mod surface {
     use windows::Win32::System::Com::{
         COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     };
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetModuleHandleW, MSG,
-        PM_REMOVE, PeekMessageW, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE,
+        PeekMessageW, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER,
         SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD,
         WS_CLIPSIBLINGS,
     };
-    use windows::core::{Interface, PCWSTR, PWSTR};
+    use windows::core::{BOOL, Interface, PCWSTR, PWSTR};
 
     /// The viewer's own files, one zip: `viewer.html`, `viewer.js`, `viewer.css`, pdf.js and its
     /// worker, `cmaps/`, `standard_fonts/`, `iccs/` and `wasm/`.
@@ -196,7 +197,9 @@ mod surface {
         let mut zip = zip::ZipArchive::new(Cursor::new(ASSETS)).ok()?;
         for index in 0..zip.len() {
             let mut entry = zip.by_index(index).ok()?;
-            let name = entry.name().to_string();
+            let Ok(name) = entry.name().map(str::to_string) else {
+                continue;
+            };
             if name.contains("..") {
                 continue;
             }
@@ -403,7 +406,7 @@ mod surface {
             // A page that loaded is what lets the pane stop drawing its own; one that did not
             // leaves the pane's own page standing.
             let handler = NavigationCompletedEventHandler::create(Box::new(|_sender, args| {
-                let mut arrived = windows::Win32::Foundation::BOOL(0);
+                let mut arrived = BOOL(0);
                 // SAFETY: args belongs to this event.
                 let ok = unsafe { args.is_some_and(|a| a.IsSuccess(&mut arrived).is_ok()) };
                 LIVE.store(ok && arrived.as_bool(), Ordering::Relaxed);
