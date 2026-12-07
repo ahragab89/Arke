@@ -56,6 +56,10 @@ mod surface {
     /// Written beside the extracted files, so a build with newer assets extracts over the old ones.
     const STAMP: &str = "pdfjs-6.5.438-2";
 
+    /// COM is not initialized on this thread: not an answer about the runtime at all.
+    const CO_E_NOTINITIALIZED: windows::core::HRESULT =
+        windows::core::HRESULT(0x8004_01F0u32 as i32);
+
     /// The two local hosts the browser is given: the viewer's folder, and the document's.
     const VIEWER_HOST: &str = "arke.pdfjs";
     const DOC_HOST: &str = "arke.doc";
@@ -115,15 +119,21 @@ mod surface {
             let asked = unsafe {
                 GetAvailableCoreWebView2BrowserVersionString(PCWSTR::null(), &mut version)
             };
-            if let Err(error) = asked {
-                log::warn!("the WebView2 runtime check failed: {error}");
-            }
             let installed = asked.is_ok() && !version.is_null();
             if !version.is_null() {
                 // SAFETY: the runtime wrote this string and handed it over.
                 unsafe { CoTaskMemFree(Some(version.0 as *const std::ffi::c_void)) };
             }
-            installed
+            match asked {
+                Ok(()) => installed,
+                // This thread has no COM apartment of its own to ask from. The surface's own thread
+                // asks with one, so let it decide instead of keeping the pane on Arke's reader.
+                Err(error) if error.code() == CO_E_NOTINITIALIZED => true,
+                Err(error) => {
+                    log::warn!("the WebView2 runtime check failed: {error}");
+                    false
+                }
+            }
         });
         runtime && !BROKEN.load(Ordering::Relaxed)
     }
