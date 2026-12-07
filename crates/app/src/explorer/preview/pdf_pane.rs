@@ -426,6 +426,10 @@ impl PreviewPane {
             cx.defer(move |cx| this.update(cx, Self::evict_pane_pages));
         }
         let row_w = if spread { width * 2. } else { width };
+        log::info!(
+            "pane pdf rows: spread={spread} width={width:?} slot={slot:?} row_w={row_w:?} visible={visible:?} rows={rows} first={:?}",
+            row_pages(0, pages, spread)
+        );
         range
             .map(|ix| {
                 let row = u32::try_from(ix).unwrap_or(u32::MAX);
