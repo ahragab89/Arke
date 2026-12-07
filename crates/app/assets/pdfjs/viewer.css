@@ -36,15 +36,25 @@ html, body {
 #bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: 34px;
-  padding: 0 8px;
+  padding: 0 6px;
+  overflow: hidden;
   background: var(--chrome);
   border-bottom: 1px solid var(--line);
   user-select: none;
 }
 
 #bar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+
+/* The pane can be a few hundred pixels wide, and the whole bar has to fit inside it: the find box
+   gives way first, the page box stays narrow, and the count never wraps. */
+#bar #page { width: 34px; }
+#bar #count { white-space: nowrap; }
+#bar #zoom { max-width: 88px; }
+#bar #find { flex: 1 1 48px; min-width: 36px; }
+#bar #hits { white-space: nowrap; }
+
 
 #bar button {
   height: 24px;
