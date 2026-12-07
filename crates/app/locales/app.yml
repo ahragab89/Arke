@@ -9254,6 +9254,70 @@ preview.pages_of:
   es: "Páginas %{from}-%{to} de %{pages}"
   pt-BR: "Páginas %{from}-%{to} de %{pages}"
   ja: "%{from}-%{to} / %{pages} ページ"
+preview.docx_edit:
+  en: Edit text
+  zh-TW: 編輯文字
+  zh-CN: 编辑文字
+  de: Text bearbeiten
+  es: Editar texto
+  pt-BR: Editar texto
+  ja: テキストを編集
+preview.docx_save:
+  en: Save
+  zh-TW: 儲存
+  zh-CN: 保存
+  de: Speichern
+  es: Guardar
+  pt-BR: Salvar
+  ja: 保存
+preview.docx_cancel:
+  en: Cancel
+  zh-TW: 取消
+  zh-CN: 取消
+  de: Abbrechen
+  es: Cancelar
+  pt-BR: Cancelar
+  ja: キャンセル
+preview.docx_saved:
+  en: "Saved. The original is beside it as %{name}."
+  zh-TW: "已儲存。原始檔案保留為 %{name}。"
+  zh-CN: "已保存。原始文件保留为 %{name}。"
+  de: "Gespeichert. Das Original liegt als %{name} daneben."
+  es: "Guardado. El original está al lado como %{name}."
+  pt-BR: "Salvo. O original está ao lado como %{name}."
+  ja: "保存しました。元のファイルは %{name} として隣にあります。"
+preview.docx_unchanged:
+  en: Nothing to save.
+  zh-TW: 沒有需要儲存的變更。
+  zh-CN: 没有需要保存的更改。
+  de: Nichts zu speichern.
+  es: No hay nada que guardar.
+  pt-BR: Nada para salvar.
+  ja: 保存する変更はありません。
+preview.docx_tracked:
+  en: This document has tracked changes, so its text can't be edited here.
+  zh-TW: 這份文件有追蹤修訂，因此無法在此編輯文字。
+  zh-CN: 此文档有修订记录，因此无法在此编辑文字。
+  de: Dieses Dokument enthält Änderungsverfolgung, deshalb lässt sich der Text hier nicht bearbeiten.
+  es: Este documento tiene cambios registrados, así que su texto no se puede editar aquí.
+  pt-BR: Este documento tem alterações controladas, então o texto não pode ser editado aqui.
+  ja: この文書には変更履歴があるため、ここではテキストを編集できません。
+preview.docx_no_run:
+  en: Empty paragraph
+  zh-TW: 空白段落
+  zh-CN: 空白段落
+  de: Leerer Absatz
+  es: Párrafo vacío
+  pt-BR: Parágrafo vazio
+  ja: 空の段落
+preview.docx_unsupported:
+  en: Not editable here
+  zh-TW: 無法在此編輯
+  zh-CN: 无法在此编辑
+  de: Hier nicht bearbeitbar
+  es: No editable aquí
+  pt-BR: Não editável aqui
+  ja: ここでは編集できません
 preview.press_space:
   en: Press Space to preview
   zh-TW: 按空白鍵預覽

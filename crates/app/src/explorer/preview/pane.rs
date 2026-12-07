@@ -22,6 +22,7 @@ use rust_i18n::t;
 
 use super::super::details::DateTexts;
 use super::super::{AppEvent, Services, kind_icon};
+use super::docx_editor::DocxEditor;
 use super::load::{PdfCache, gzip_summary, shows_pixel_size};
 use super::quick_look::media_loading;
 use super::zoom::{DOC_ZOOM_NORMAL, Zoom, fit_rect};
@@ -111,6 +112,8 @@ pub(crate) struct PreviewPane {
     pub(crate) preview: Option<Preview>,
     /// The reads, scrolling, zoom and dividers.
     pub(crate) previewer: Previewer,
+    /// The Word document on screen open for editing its text, when the pane is in edit mode.
+    pub(super) editor: Option<DocxEditor>,
     /// Dates as the details show them (see `details.rs`), kept for the minute they were made in.
     dates: std::cell::RefCell<DateTexts>,
     /// Redraws when the display preferences it draws from change: the boundary's place, dates
@@ -132,6 +135,7 @@ impl PreviewPane {
             events_tx,
             preview: None,
             previewer: Previewer::new(),
+            editor: None,
             dates: std::cell::RefCell::default(),
             _redraw: crate::redraw::follow(crate::redraw::Stores::PREFS, cx),
         }
@@ -449,11 +453,26 @@ impl PreviewPane {
     /// on purpose (small, with a light hover), so the preview stays the thing to look at.
     pub(super) fn pane_actions(preview: &Preview, cx: &mut Context<Self>) -> AnyElement {
         let is_dir = preview.entry.is_dir_like();
+        // Arke edits the text of a Word document itself; the old binary `.doc` is not parsed at
+        // all, so there is nothing to edit there.
+        let word = preview
+            .path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("docx"));
         div()
             .flex()
             .flex_none()
             .items_center()
             .gap(theme::s_2())
+            .when(word, |actions| {
+                actions.child(quiet_button(
+                    "pane-edit-text",
+                    crate::assets::Icon::Rename,
+                    true,
+                    t!("preview.docx_edit"),
+                    cx.listener(|this, _: &ClickEvent, _, cx| this.open_docx_editor(cx)),
+                ))
+            })
             .child(quiet_button(
                 "pane-open",
                 crate::assets::Icon::External,
@@ -1387,7 +1406,14 @@ impl PreviewPane {
                     })
                     .child(measure)
                     .child({
-                        if let PreviewBody::Pdf(view) = &preview.body {
+                        if let Some(editor) = &self.editor {
+                            let view = editor.view(&self.previewer.scroll, cx);
+                            Self::with_preview_scrollbar(
+                                view,
+                                &self.previewer.scroll,
+                                &self.previewer.scrollbar,
+                            )
+                        } else if let PreviewBody::Pdf(view) = &preview.body {
                             if view.render.pages > 1 {
                                 self.pane_pdf_pages(view, shown, cx)
                             } else {

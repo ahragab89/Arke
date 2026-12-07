@@ -59,6 +59,7 @@ use rust_i18n::t;
 use super::{AppEvent, Explorer, kind_icon, spawn_thread};
 use office::{SlidesView, WorkbookView};
 
+mod docx_editor;
 mod hover_card;
 mod load;
 mod office;

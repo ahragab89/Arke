@@ -797,6 +797,16 @@ impl PreviewPane {
             }
             return;
         }
+        // Another item: the editor was opened on the file that was there, and its text boxes hold
+        // that file's paragraphs, so it closes rather than writing them into this one. A read of
+        // the same file leaves it open.
+        if self
+            .editor
+            .as_ref()
+            .is_some_and(|editor| self.preview.as_ref().is_none_or(|p| p.path != editor.path))
+        {
+            self.editor = None;
+        }
         if self.handle_pdf_page(&data, cx) {
             return;
         }
