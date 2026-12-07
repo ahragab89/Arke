@@ -322,6 +322,10 @@ pub(super) struct PaneSplit {
 pub(super) const PDF_FRAME_RATIO: f32 = 1.3;
 /// The least height the side preview's frame keeps when the window is short (it gives up the rest
 /// so the name and details stay on screen).
+/// The room the title row under the preview keeps when the details are hidden, so the pane's own
+/// controls stay on screen.
+const TITLE_ROOM: f32 = 48.;
+
 pub(super) fn pane_frame_min_h() -> gpui::Pixels {
     crate::theme::scaled_px(96.)
 }
@@ -1407,15 +1411,21 @@ impl PreviewPane {
         // details below it stay on screen. PDF pages fit the height it got (measured at the last
         // layout; drawn once more when that changes).
         // With the details hidden the preview takes the room they had: the frame grows to the
-        // column's height instead of stopping at the page-shaped one.
+        // column's height, less the room the title row under it keeps, so the pane's own controls
+        // never scroll off the pane.
         let details = crate::prefs::preview_details();
+        let column = self.previewer.split.get().column;
+        let cap = if details || column <= px(0.) {
+            frame_h
+        } else {
+            (column - px(TITLE_ROOM)).max(pane_frame_min_h())
+        };
         let shown = gpui::size(
             frame_w,
-            match (self.previewer.frame_h.get(), details) {
-                (Some(h), true) => h.clamp(pane_frame_min_h(), frame_h),
-                (Some(h), false) => h.max(pane_frame_min_h()),
-                (None, _) => frame_h,
-            },
+            self.previewer
+                .frame_h
+                .get()
+                .map_or(cap, |h| h.clamp(pane_frame_min_h(), cap)),
         );
         let measured = std::rc::Rc::clone(&self.previewer.frame_h);
         let frame_split = Rc::clone(&self.previewer.split);
@@ -1469,10 +1479,8 @@ impl PreviewPane {
                         if dragged.is_some() {
                             // The dragged height, giving way first when the window is too short.
                             d.h(frame_h).flex_shrink(1.)
-                        } else if details {
-                            d.flex_1().max_h(frame_h)
                         } else {
-                            d.flex_1()
+                            d.flex_1().max_h(cap)
                         }
                     })
                     .child(measure)
