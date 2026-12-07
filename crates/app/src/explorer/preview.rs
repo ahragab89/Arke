@@ -979,6 +979,9 @@ impl Explorer {
     /// button's), so it stays off until the button or the settings turn it back on. The hover card
     /// keeps its own switch and is not touched.
     fn close_preview_pane(&mut self, cx: &mut Context<Self>) {
+        // The pane's PDF surface is a window of its own over this one: closing the pane has to take
+        // it down, or it stays where the pane was.
+        crate::pdf_surface::hide();
         crate::settings::SettingsStore::global(cx).update(cx, |store, cx| {
             store.update(|st| st.preview_pane = false, cx);
         });
@@ -991,6 +994,9 @@ impl Explorer {
     /// preview redraws without this pane when a read lands.
     pub(super) fn side_preview(&self, frame: impl FnOnce() -> gpui::Div) -> AnyElement {
         if self.selection.len() > 1 && !self.search.mode {
+            // The pane is not drawn: the summary takes its place, and the browser's window over the
+            // pane has to go with it.
+            crate::pdf_surface::hide();
             return self.selection_summary(frame());
         }
         self.preview.clone().into_any_element()

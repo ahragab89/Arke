@@ -1438,12 +1438,16 @@ impl PreviewPane {
         // A PDF in the pane, with the WebView2 runtime installed, is drawn by the browser: pdf.js
         // keeps the spread in Arke's right-to-left order, and the toolbar it carries is the one the
         // pane's own reader has never had. The hover card keeps Arke's reader, and so does the pane
-        // on a machine without the runtime.
-        let surface = match &preview.body {
-            PreviewBody::Pdf(_) if !self.props.card && crate::pdf_surface::available() => {
-                Some((preview.path.clone(), crate::prefs::pdf_spread()))
-            }
-            _ => None,
+        // on a machine without the runtime. The browser draws in a window of its own over this one,
+        // so anything drawn above the pane - Quick Look, the hover card - has to take it down first.
+        let browser = !self.props.card
+            && !self.props.look_open
+            && matches!(&preview.body, PreviewBody::Pdf(_))
+            && crate::pdf_surface::available();
+        let surface = if browser {
+            Some((preview.path.clone(), crate::prefs::pdf_spread()))
+        } else {
+            None
         };
         let browser_draws = surface.is_some() && crate::pdf_surface::live();
         let measured = std::rc::Rc::clone(&self.previewer.frame_h);
