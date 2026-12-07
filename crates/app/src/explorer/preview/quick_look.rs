@@ -21,7 +21,7 @@ use super::pane::{
     PANE_IMAGE_RATIO, PreviewEvent, PreviewPane, archive_summary, media_placeholder,
 };
 use super::zoom::{DOC_ZOOM_NORMAL, actual_size, fit_rect, shown_rect};
-use super::{PageTurn, PdfView, Preview, PreviewBody};
+use super::{PageTurn, PdfPage, PdfView, Preview, PreviewBody};
 use crate::a11y::A11yExt as _;
 use crate::theme::{self, UiFont as _};
 
@@ -221,6 +221,63 @@ impl PreviewPane {
     /// sits in a scroll view: the wheel scrolls it, then turns the page.
     pub(super) fn pdf_look(&self, view: &PdfView, cx: &mut Context<Self>) -> AnyElement {
         let controls = (view.render.pages > 1).then(|| Self::page_controls(view, cx));
+        // A book reads right to left: the earlier page of the spread on the right, the next one
+        // on the left, the way the pane shows it. One page at a time once zoomed past fitting.
+        if crate::prefs::pdf_spread() && view.render.pages > 1 && self.doc_zoom() <= 1. {
+            let right = view.page - view.page % 2;
+            let left = right + 1;
+            let area = self.look_pdf_area();
+            let half = gpui::size(area.width / 2., area.height);
+            let picture = |page: u32| -> Option<&PdfPage> {
+                if page == view.page {
+                    return Some(&view.render);
+                }
+                view.peer
+                    .as_ref()
+                    .filter(|(shown, _)| *shown == page)
+                    .map(|(_, render)| render)
+            };
+            let sheet = |page: Option<u32>| -> AnyElement {
+                let Some(page) = page else {
+                    return div().into_any_element();
+                };
+                match picture(page) {
+                    Some(render) => Self::pdf_page_view(render, half, true),
+                    // Still rendering: a blank sheet of the page's shape.
+                    None => div()
+                        .size_full()
+                        .rounded(theme::r_4())
+                        .border_1()
+                        .border_color(theme::line())
+                        .bg(theme::wash())
+                        .into_any_element(),
+                }
+            };
+            return div()
+                .size_full()
+                .pt(pdf_pad())
+                .px(pdf_pad())
+                .pb(pdf_pad_bottom())
+                .flex()
+                .flex_row()
+                .gap(pdf_pad())
+                .child(
+                    div()
+                        .w(half.width)
+                        .h(area.height)
+                        .flex_none()
+                        .child(sheet((left < view.render.pages).then_some(left))),
+                )
+                .child(
+                    div()
+                        .w(half.width)
+                        .h(area.height)
+                        .flex_none()
+                        .child(sheet(Some(right))),
+                )
+                .children(controls)
+                .into_any_element();
+        }
         if self.doc_zoom() <= 1. {
             return div()
                 .size_full()

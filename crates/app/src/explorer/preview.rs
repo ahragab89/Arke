@@ -300,6 +300,9 @@ pub(crate) struct PdfView {
     pending: Option<(u32, (u32, u32))>,
     /// The pane's own pages, scrolled through
     pane: pdf_pane::PanePages,
+    /// The other page of the spread Quick Look shows beside this one, once it is rendered: its
+    /// number and its picture.
+    pub(crate) peer: Option<(u32, PdfPage)>,
 }
 
 #[cfg(test)]

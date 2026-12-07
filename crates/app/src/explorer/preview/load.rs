@@ -661,6 +661,7 @@ impl PreviewPane {
                         target: pdf_target,
                         pending: None,
                         pane: super::pdf_pane::PanePages::default(),
+                        peer: None,
                     }),
                 }),
                 cx,
@@ -859,6 +860,7 @@ impl PreviewPane {
                         target,
                         pending: None,
                         pane: super::pdf_pane::PanePages::default(),
+                        peer: None,
                     })
                 }
                 PreviewData::Markdown(doc) => PreviewBody::Markdown(Arc::new(doc)),
@@ -1005,6 +1007,7 @@ impl PreviewPane {
     /// A page rendered for the PDF already on screen (page turn or new size). Returns whether
     /// `data` was that.
     pub(super) fn handle_pdf_page(&mut self, data: &PreviewData, cx: &mut Context<Self>) -> bool {
+        let mut warm = None;
         let Some(preview) = self.preview.as_mut() else {
             return false;
         };
@@ -1026,14 +1029,66 @@ impl PreviewPane {
                     view.page = *page;
                     view.target = *target;
                     view.pending = None;
+                    view.peer = None;
                     crate::media::drop_image_later(old.image, cx);
                     cx.notify();
+                }
+                // The spread's other page, for Quick Look: keep it when it arrives, and ask for
+                // it when it is the one missing.
+                if crate::prefs::pdf_spread() && view.render.pages > 1 {
+                    let partner = if view.page % 2 == 0 {
+                        view.page + 1
+                    } else {
+                        view.page - 1
+                    };
+                    if *page == partner && *target == view.target {
+                        view.peer = Some((*page, render.clone()));
+                        cx.notify();
+                    }
+                    if partner < view.render.pages
+                        && partner != *page
+                        && view.peer.as_ref().map(|(p, _)| *p) != Some(partner)
+                    {
+                        warm = Some(partner);
+                    }
                 }
             }
             // A page that failed to render: stay on the current one.
             _ => view.pending = None,
         }
+        if let Some(page) = warm {
+            self.warm_pdf_page(page, cx);
+        }
         true
+    }
+
+    /// Renders page `page` into the page cache without changing the page on screen, so the
+    /// spread's other page is there when it arrives.
+    pub(super) fn warm_pdf_page(&mut self, page: u32, cx: &mut Context<Self>) {
+        let target = self.pdf_target();
+        let generation = self.previewer.generation;
+        let Some(preview) = self.preview.as_mut() else {
+            return;
+        };
+        if !matches!(preview.body, PreviewBody::Pdf(_)) {
+            return;
+        }
+        if self
+            .previewer
+            .pdf_cache
+            .get(&PdfKey::new(&preview.path, &preview.entry, page, target))
+            .is_some()
+        {
+            return;
+        }
+        let path = preview.path.clone();
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        spawn_thread("pdf-page-warm", move || {
+            let data = load_pdf(shell.as_ref(), &path, page, target);
+            let _ = tx.send(AppEvent::Preview { generation, data });
+        });
+        let _ = cx;
     }
 
     /// Quick Look on a PDF with several pages (or a presentation with several slides): turn
