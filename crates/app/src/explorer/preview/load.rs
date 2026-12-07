@@ -21,7 +21,7 @@ use super::text::{Reader, TextDoc, TextHead, TextSource, TextUpdate};
 use super::{
     ARCHIVE_ITEMS, FOLDER_ITEMS, GzipInner, IMAGE_SIDE, LOADING_GRACE, PREVIEW_DELAY, PageTurn,
     PdfPage, PdfView, Preview, PreviewBody, PreviewData, Saved, TEXT_HEAD, markdown_lines,
-    saved_since, split_lines, turned,
+    saved_since, split_lines, turned, turned_spread,
 };
 use crate::shell::Shell;
 
@@ -1046,20 +1046,20 @@ impl PreviewPane {
                 // The spread's other page, for Quick Look: keep it when it arrives, and ask for
                 // it when it is the one missing.
                 if crate::prefs::pdf_spread() && view.render.pages > 1 {
-                    let partner = if view.page % 2 == 0 {
-                        view.page + 1
-                    } else {
-                        view.page - 1
-                    };
-                    if *page == partner && *target == view.target {
-                        view.peer = Some((*page, render.clone()));
-                        cx.notify();
-                    }
-                    if partner < view.render.pages
-                        && partner != *page
-                        && view.peer.as_ref().map(|(p, _)| *p) != Some(partner)
-                    {
-                        warm = Some(partner);
+                    // The other page of the opening: the same layout the pane draws from.
+                    let partner = super::spread_pages(view.page, view.render.pages)
+                        .into_iter()
+                        .flatten()
+                        .find(|partner| *partner != view.page);
+                    if let Some(partner) = partner {
+                        if *page == partner && *target == view.target {
+                            view.peer = Some((*page, render.clone()));
+                            cx.notify();
+                        }
+                        if partner != *page && view.peer.as_ref().map(|(p, _)| *p) != Some(partner)
+                        {
+                            warm = Some(partner);
+                        }
                     }
                 }
             }
@@ -1121,7 +1121,14 @@ impl PreviewPane {
             return false;
         }
         let from = view.pending.map_or(view.page, |(page, _)| page);
-        if let Some(page) = turned(from, view.render.pages, turn) {
+        // With a spread on screen a turn moves one opening at a time, so the page it lands on is
+        // the one that was not already showing beside the current page.
+        let next = if crate::prefs::pdf_spread() {
+            turned_spread(from, view.render.pages, turn)
+        } else {
+            turned(from, view.render.pages, turn)
+        };
+        if let Some(page) = next {
             self.request_pdf_page(page, cx);
         }
         true

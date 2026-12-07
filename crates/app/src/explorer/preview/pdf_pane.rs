@@ -22,7 +22,7 @@ use rust_i18n::t;
 
 use super::super::{AppEvent, spawn_thread};
 use super::pane::PreviewPane;
-use super::{PdfPage, PdfView, PreviewBody};
+use super::{PdfPage, PdfView, PreviewBody, spread_pages};
 use crate::shell::Shell;
 use crate::theme;
 
@@ -129,22 +129,17 @@ fn aspect_of(page: &PdfPage) -> f32 {
 }
 
 /// The pages of a row, left slot first. Without a spread a row is one page in the left slot; with
-/// one the earlier page sits on the right, the way an Arabic book reads, and an odd last page
-/// keeps the right slot as a book's last page does.
+/// one a row is a spread of the book, which [`spread_pages`] lays out: the lower page number on
+/// the right.
 fn row_pages(row: u32, pages: u32, spread: bool) -> [Option<u32>; 2] {
     if spread {
-        let right = row * 2;
-        let left = right + 1;
-        [
-            (left < pages).then_some(left),
-            (right < pages).then_some(right),
-        ]
+        spread_pages(2 * row, pages)
     } else {
         [(row < pages).then_some(row), None]
     }
 }
 
-/// Rows a document's `pages` take: one each, or two side by side.
+/// Rows a document's `pages` take: one each, or two a row.
 fn row_count(pages: u32, spread: bool) -> u32 {
     if spread { pages.div_ceil(2) } else { pages }
 }
@@ -153,7 +148,9 @@ fn row_count(pages: u32, spread: bool) -> u32 {
 fn kept_pages(visible: Range<u32>, rows: u32, pages: u32, spread: bool) -> Range<u32> {
     let rows = visible.start.saturating_sub(NEAR)..(visible.end + NEAR).min(rows);
     if spread {
-        (rows.start * 2)..(rows.end * 2).min(pages)
+        let start = (2 * rows.start).min(pages);
+        let end = (2 * rows.end).min(pages);
+        start..end.max(start)
     } else {
         rows.start.min(pages)..rows.end.min(pages)
     }
@@ -512,29 +509,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_spread_puts_the_earlier_page_on_the_right() {
+    fn a_spread_puts_the_lower_page_number_on_the_right() {
         // One page a row without a spread.
         assert_eq!(row_count(5, false), 5);
         assert_eq!(row_pages(2, 5, false), [Some(2), None]);
         assert_eq!(row_pages(5, 5, false), [None, None]);
-        // Two a row with one: the right slot holds the earlier page.
+        // Two a row: (1 right, 2 left), then (3 right, 4 left), ...
         assert_eq!(row_count(5, true), 3);
         assert_eq!(row_pages(0, 5, true), [Some(1), Some(0)]);
         assert_eq!(row_pages(1, 5, true), [Some(3), Some(2)]);
-        // An odd last page keeps the right slot, as a book's last page does.
+        // The last page of an odd page count has nothing after it and keeps the right half.
         assert_eq!(row_pages(2, 5, true), [None, Some(4)]);
-        // An even document ends on a full spread.
+        // An even page count ends on a full spread: 5 right, 6 left.
+        assert_eq!(row_count(6, true), 3);
         assert_eq!(row_pages(2, 6, true), [Some(5), Some(4)]);
     }
 
     #[test]
     fn kept_pages_cover_the_rows_around_the_view() {
-        // A spread showing row 3 (pages 6 and 7) keeps rows 2 to 5: pages 4 to 9.
-        assert_eq!(kept_pages(3..4, 10, 20, true), 4..10);
-        // One page a row: the pages in view and one on each side.
-        assert_eq!(kept_pages(3..4, 10, 20, false), 2..5);
+        // Row 3 with two rows either side is rows 1 to 5, which a spread fills with pages 2 to
+        // 11: the range it keeps runs from 2 up to 12.
+        assert_eq!(kept_pages(3..4, 10, 20, true), 2..12);
+        // One page a row: the same rows are the same pages.
+        assert_eq!(kept_pages(3..4, 10, 20, false), 1..6);
         // At the ends it stops at the document.
-        assert_eq!(kept_pages(0..1, 3, 5, true), 0..4);
+        assert_eq!(kept_pages(0..1, 3, 5, true), 0..5);
     }
 
     #[test]

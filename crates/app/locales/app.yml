@@ -9360,6 +9360,14 @@ preview.office_protected:
   es: Este archivo está protegido con contraseña
   pt-BR: Este arquivo é protegido por senha
   ja: このファイルはパスワードで保護されています
+preview.office_legacy_word:
+  en: "Word 97-2003 (.doc) files can't be previewed. Save it as .docx to read or edit it here"
+  zh-TW: 無法預覽 Word 97-2003 (.doc) 檔案。請另存為 .docx 後再在這裡閱讀或編輯
+  zh-CN: 无法预览 Word 97-2003 (.doc) 文件。请另存为 .docx 后再在这里阅读或编辑
+  de: Word 97-2003 (.doc) lässt sich nicht anzeigen. Als .docx speichern, um es hier zu lesen oder zu bearbeiten
+  es: Los archivos de Word 97-2003 (.doc) no se pueden previsualizar. Guárdalo como .docx para leerlo o editarlo aquí
+  pt-BR: Arquivos do Word 97-2003 (.doc) não podem ser visualizados. Salve como .docx para ler ou editar aqui
+  ja: Word 97-2003 (.doc) ファイルはプレビューできません。.docx で保存すると、ここで読んだり編集したりできます
 preview.office_too_large:
   en: Too large to preview
   zh-TW: 檔案太大，無法預覽

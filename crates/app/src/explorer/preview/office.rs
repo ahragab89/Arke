@@ -146,6 +146,14 @@ pub(super) fn load_office(
         log::info!("office preview of {} failed: {e}", path.display());
         PreviewData::Unreadable(
             match e {
+                // Word 97-2003 is not an archive: the old binary format is not read at all, and
+                // its error is the same one a password gives.
+                _ if path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("doc")) =>
+                {
+                    t!("preview.office_legacy_word")
+                }
                 OfficeError::Protected => t!("preview.office_protected"),
                 OfficeError::TooLarge => t!("preview.office_too_large"),
                 OfficeError::Malformed | OfficeError::Io(_) => t!("preview.office_unreadable"),

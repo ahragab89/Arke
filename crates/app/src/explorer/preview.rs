@@ -323,6 +323,26 @@ pub(crate) enum PageTurn {
     Last,
 }
 
+/// The two pages of a two-page view, left slot first: the lower page number on the right and the
+/// one after it on the left, so a book written right to left reads in order (1 right, 2 left; then
+/// 3 right, 4 left). A last page with nothing after it keeps the right half.
+pub(crate) const fn spread_pages(page: u32, pages: u32) -> [Option<u32>; 2] {
+    if pages == 0 {
+        return [None, None];
+    }
+    let right = page - page % 2;
+    let left = right + 1;
+    [
+        (left < pages).then_some(left),
+        (right < pages).then_some(right),
+    ]
+}
+
+/// The lower page number of the spread `page` belongs to: where a turn in a spread lands.
+pub(crate) const fn opening_start(page: u32) -> u32 {
+    page - page % 2
+}
+
 /// The page a turn leads to, or `None` at the ends (and for single pages).
 pub(crate) const fn turned(page: u32, pages: u32, turn: PageTurn) -> Option<u32> {
     let last = pages.saturating_sub(1);
@@ -334,6 +354,30 @@ pub(crate) const fn turned(page: u32, pages: u32, turn: PageTurn) -> Option<u32>
         _ => return None,
     };
     if next == page { None } else { Some(next) }
+}
+
+/// [`turned`] with a spread on screen: a turn moves one spread at a time, so it lands on the
+/// right-hand page of the next spread (`Next`) or of the one before (`Prev`), never on a page that
+/// is already showing beside the current one.
+pub(crate) const fn turned_spread(page: u32, pages: u32, turn: PageTurn) -> Option<u32> {
+    let last = pages.saturating_sub(1);
+    let start = opening_start(page);
+    let next = match turn {
+        PageTurn::First => 0,
+        PageTurn::Last => opening_start(last),
+        PageTurn::Next => start + 2,
+        PageTurn::Prev => {
+            if start == 0 {
+                return None;
+            }
+            start - 2
+        }
+    };
+    if next > last || next == page {
+        None
+    } else {
+        Some(next)
+    }
 }
 
 /// How an item's list entry differs from the one a preview was made from.
@@ -1142,5 +1186,52 @@ mod turn_tests {
         assert_eq!(turned(2, 3, PageTurn::Last), None);
         assert_eq!(turned(0, 1, PageTurn::Next), None);
         assert_eq!(turned(0, 0, PageTurn::Last), None);
+    }
+}
+
+#[cfg(test)]
+mod spread_tests {
+    use super::*;
+
+    #[test]
+    fn a_spread_reads_in_order_from_the_right() {
+        // 1 right, 2 left; then 3 right, 4 left; and so on.
+        assert_eq!(spread_pages(0, 10), [Some(1), Some(0)]);
+        assert_eq!(spread_pages(1, 10), [Some(1), Some(0)]);
+        assert_eq!(spread_pages(2, 10), [Some(3), Some(2)]);
+        assert_eq!(spread_pages(3, 10), [Some(3), Some(2)]);
+        assert_eq!(spread_pages(8, 10), [Some(9), Some(8)]);
+        // A last page with nothing after it keeps the right half; no page is ever repeated.
+        assert_eq!(spread_pages(8, 9), [None, Some(8)]);
+        assert_eq!(spread_pages(0, 1), [None, Some(0)]);
+        assert_eq!(spread_pages(0, 0), [None, None]);
+    }
+
+    #[test]
+    fn a_turn_in_a_spread_moves_one_spread() {
+        // (1,2), then (3,4), then (5,6), ...
+        assert_eq!(turned_spread(0, 10, PageTurn::Next), Some(2));
+        assert_eq!(turned_spread(1, 10, PageTurn::Next), Some(2));
+        assert_eq!(turned_spread(2, 10, PageTurn::Next), Some(4));
+        assert_eq!(turned_spread(3, 10, PageTurn::Next), Some(4));
+        // Back the same way, and the first spread is the start.
+        assert_eq!(turned_spread(1, 10, PageTurn::Prev), None);
+        assert_eq!(turned_spread(2, 10, PageTurn::Prev), Some(0));
+        assert_eq!(turned_spread(3, 10, PageTurn::Prev), Some(0));
+        assert_eq!(turned_spread(0, 10, PageTurn::Prev), None);
+        assert_eq!(turned_spread(0, 10, PageTurn::First), None);
+        // The end is the last spread of the document: 334 pages end on 333 right, 334 left.
+        assert_eq!(turned_spread(0, 334, PageTurn::Last), Some(332));
+        assert_eq!(turned_spread(330, 334, PageTurn::Next), Some(332));
+        assert_eq!(turned_spread(332, 334, PageTurn::Next), None);
+        assert_eq!(spread_pages(332, 334), [Some(333), Some(332)]);
+    }
+
+    #[test]
+    fn one_page_at_a_time_still_turns_one_page() {
+        assert_eq!(turned(0, 10, PageTurn::Next), Some(1));
+        assert_eq!(turned(1, 10, PageTurn::Next), Some(2));
+        assert_eq!(turned(9, 10, PageTurn::Next), None);
+        assert_eq!(turned(0, 10, PageTurn::Prev), None);
     }
 }

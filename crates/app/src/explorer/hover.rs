@@ -148,6 +148,17 @@ impl Hover {
 }
 
 impl Explorer {
+    /// Whether the preview pane on screen is already showing `path`.
+    fn pane_shows(&self, path: &std::path::Path, cx: &gpui::App) -> bool {
+        self.preview_shown()
+            && self
+                .preview
+                .read(cx)
+                .preview
+                .as_ref()
+                .is_some_and(|shown| shown.path.as_path() == path)
+    }
+
     /// The item under `ix`: its path and entry, in the folder or in the search results.
     fn hover_target(&self, ix: usize) -> Option<(PathBuf, Entry)> {
         if self.search.mode {
@@ -170,7 +181,6 @@ impl Explorer {
     ) {
         let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
         if !hover.on
-            || self.preview_shown()
             || self.quick_look.open
             || self.renaming.is_some()
             || self.marquee.is_some()
@@ -183,6 +193,13 @@ impl Explorer {
         let Some((path, entry)) = self.hover_target(ix) else {
             return;
         };
+        // The pane already showing this item says everything the card would: the card is for the
+        // items the pane is not showing. It used to stay closed whenever the pane was open at
+        // all, so with the pane up nothing ever opened on hover.
+        if self.pane_shows(&path, cx) {
+            self.hover_close(cx);
+            return;
+        }
         if !shows(known_kind(&path, &entry), &hover) {
             self.hover_close(cx);
             return;
@@ -234,12 +251,15 @@ impl Explorer {
             return;
         }
         self.hover.pending = None;
-        if self.preview_shown() || self.quick_look.open || cx.has_active_drag() {
+        if self.quick_look.open || cx.has_active_drag() {
             return;
         }
         let Some((path, entry)) = self.hover_target(ix) else {
             return;
         };
+        if self.pane_shows(&path, cx) {
+            return;
+        }
         if entry.name != *name {
             return;
         }

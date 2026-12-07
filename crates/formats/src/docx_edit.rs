@@ -488,6 +488,27 @@ mod tests {
     }
 
     #[test]
+    fn a_save_works_through_a_path_with_arabic_in_it() {
+        let dir = std::env::temp_dir().join("arke-docx-edit-arabic");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = package(&dir, "ملف عربي (نسخة).docx");
+        let docx = Docx::open(&path).unwrap();
+        assert_eq!(docx.paragraphs()[0].text, "before");
+        let backup = docx
+            .save(&[(0, "بعد التعديل".to_owned())])
+            .unwrap()
+            .unwrap();
+        assert!(backup.exists());
+        let saved = Docx::open(&path).unwrap();
+        assert_eq!(saved.paragraphs()[0].text, "بعد التعديل");
+        // The copy beside it kept the original text.
+        let original = Docx::open(&backup).unwrap();
+        assert_eq!(original.paragraphs()[0].text, "before");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_save_keeps_every_other_part_and_their_order() {
         let dir = std::env::temp_dir().join("arke-docx-edit-save");
         let _ = std::fs::remove_dir_all(&dir);

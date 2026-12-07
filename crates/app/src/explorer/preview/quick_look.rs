@@ -224,8 +224,8 @@ impl PreviewPane {
         // A book reads right to left: the earlier page of the spread on the right, the next one
         // on the left, the way the pane shows it. One page at a time once zoomed past fitting.
         if crate::prefs::pdf_spread() && view.render.pages > 1 && self.doc_zoom() <= 1. {
-            let right = view.page - view.page % 2;
-            let left = right + 1;
+            // The opening the current page belongs to, laid out the way the pane lays it out.
+            let [left, right] = super::spread_pages(view.page, view.render.pages);
             let area = self.look_pdf_area();
             let half = gpui::size(area.width / 2., area.height);
             let picture = |page: u32| -> Option<&PdfPage> {
@@ -266,14 +266,14 @@ impl PreviewPane {
                         .w(half.width)
                         .h(area.height)
                         .flex_none()
-                        .child(sheet((left < view.render.pages).then_some(left))),
+                        .child(sheet(left)),
                 )
                 .child(
                     div()
                         .w(half.width)
                         .h(area.height)
                         .flex_none()
-                        .child(sheet(Some(right))),
+                        .child(sheet(right)),
                 )
                 .children(controls)
                 .into_any_element();

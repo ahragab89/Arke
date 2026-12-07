@@ -1,0 +1,39 @@
+name: pdf-spread-shots
+
+# Screenshots of a real Arke window reading a numbered PDF, so which page sits on which half of a
+# two-page spread can be seen instead of argued from the code: the first spread, the spread after
+# one Right press, after two, and single-page mode. Run by hand (Actions › pdf-spread-shots › Run
+# workflow), on any branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+
+jobs:
+  shots:
+    name: pdf spread shots
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: window-shots
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        run: cargo build -p arke-app
+      - name: Screenshots
+        shell: powershell
+        run: ./tools/pdf-spread-shots.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pdf-spread-shots-${{ github.sha }}
+          path: shots
