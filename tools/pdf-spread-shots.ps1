@@ -95,11 +95,18 @@ if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 function Start-Arke([string] $folder, [bool] $single) {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
+  # The window has to clear the taskbar: one that reaches under it hides the pane's bottom row,
+  # which is where the controls the shots are about live.
+  Add-Type -AssemblyName System.Windows.Forms
+  $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $winW = [Math]::Min(1100, $wa.Width - 40)
+  $winH = [Math]::Min(760, $wa.Height - 40)
+  Log "work area $($wa.Width)x$($wa.Height), window ${winW}x${winH}"
   $settings = @{ whats_new_auto = $false; keep_running = $false; update_auto = $false
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640
-    window = @{ x = 10; y = 10; width = 1000; height = 730; maximized = $false } }
+    window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
