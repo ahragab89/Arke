@@ -1098,6 +1098,8 @@ pub(crate) struct Settings {
     pub(crate) status_chip: bool,
     /// Group rows in details view by the sort column.
     pub(crate) group_rows: bool,
+    /// Group details view by kind (folders, images, documents, ...) instead of the sort column.
+    pub(crate) group_by_kind: bool,
     /// Details view: folders get an expand arrow and list their contents indented below them.
     pub(crate) details_tree: bool,
     /// Full date and time for modified dates instead of the short form ("Today 07:49").
@@ -1351,6 +1353,7 @@ impl Default for Settings {
             show_checkboxes: false,
             status_chip: true,
             group_rows: false,
+            group_by_kind: false,
             details_tree: false,
             autostart: false,
             start_menu: false,

@@ -73,7 +73,7 @@ impl ListOf {
 
 pub(crate) struct Groups {
     list: ListOf,
-    key: (SortColumn, bool, i64),
+    key: (SortColumn, bool, i64, bool),
     pub(crate) rows: Vec<Row>,
     /// Row index of each item; an item of a collapsed section maps to the section's header.
     row_of: Vec<u32>,
@@ -427,6 +427,134 @@ fn build(
     (rows, row_of)
 }
 
+
+/// The broad kind of an entry, for grouping by kind.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Folders,
+    Images,
+    Video,
+    Audio,
+    Documents,
+    Archives,
+    Programs,
+    Other,
+}
+
+/// The kinds in the order their sections are shown.
+const KINDS: [Kind; 8] = [
+    Kind::Folders,
+    Kind::Images,
+    Kind::Video,
+    Kind::Audio,
+    Kind::Documents,
+    Kind::Archives,
+    Kind::Programs,
+    Kind::Other,
+];
+
+/// Which kind an entry belongs to, from its extension.
+fn kind_of(entry: &Entry) -> Kind {
+    if entry.is_dir_like() {
+        return Kind::Folders;
+    }
+    let ext = entry.extension().to_ascii_lowercase();
+    match ext.as_str() {
+        "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "ico" | "heic" | "avif"
+        | "svg" | "psd" | "raw" => Kind::Images,
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" | "mpg" | "mpeg" | "3gp" => {
+            Kind::Video
+        }
+        "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" | "opus" | "aiff" => Kind::Audio,
+        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "rtf" | "odt" | "ods"
+        | "odp" | "csv" | "md" | "epub" | "json" | "xml" | "html" | "htm" => Kind::Documents,
+        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "iso" | "cab" => Kind::Archives,
+        "exe" | "msi" | "bat" | "cmd" | "ps1" | "dll" | "com" | "jar" => Kind::Programs,
+        _ => Kind::Other,
+    }
+}
+
+/// The section label of a kind.
+fn kind_label(kind: Kind) -> SharedString {
+    SharedString::from(match kind {
+        Kind::Folders => t!("group.kind_folders").into_owned(),
+        Kind::Images => t!("group.kind_images").into_owned(),
+        Kind::Video => t!("group.kind_video").into_owned(),
+        Kind::Audio => t!("group.kind_audio").into_owned(),
+        Kind::Documents => t!("group.kind_documents").into_owned(),
+        Kind::Archives => t!("group.kind_archives").into_owned(),
+        Kind::Programs => t!("group.kind_programs").into_owned(),
+        Kind::Other => t!("group.kind_other").into_owned(),
+    })
+}
+
+/// Splits the list into one section per kind, in [`KINDS`] order: the sort order holds inside
+/// each section, and the items of an expanded folder stay in the folders section, with it.
+fn build_by_kind(
+    entries: &[Entry],
+    depth: impl Fn(usize) -> u16,
+    collapsed: &HashSet<SharedString>,
+) -> (Vec<Row>, Vec<u32>) {
+    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); KINDS.len()];
+    let mut folder = Kind::Other;
+    for (ix, entry) in entries.iter().enumerate() {
+        if depth(ix) == 0 {
+            folder = kind_of(entry);
+        }
+        if let Some(slot) = KINDS.iter().position(|k| *k == folder) {
+            buckets[slot].push(ix);
+        }
+    }
+    let mut rows: Vec<Row> = Vec::with_capacity(entries.len() + KINDS.len());
+    let mut row_of = vec![0u32; entries.len()];
+    for (slot, kind) in KINDS.iter().enumerate() {
+        let items = &buckets[slot];
+        let Some(&first) = items.first() else {
+            continue;
+        };
+        let label = kind_label(*kind);
+        let hide = collapsed.contains(&label);
+        let header_at = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+        let top = items.iter().filter(|ix| depth(**ix) == 0).count();
+        rows.push(Row::Header {
+            label,
+            start: first,
+            count: top,
+            span: items.len(),
+            collapsed: hide,
+        });
+        for &ix in items {
+            if hide {
+                row_of[ix] = header_at;
+            } else {
+                row_of[ix] = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+                rows.push(Row::Item(ix));
+            }
+        }
+    }
+    (rows, row_of)
+}
+
+/// Items of the collapsed sections, read off the rows: works for sections whose items are not a
+/// contiguous run of the list, as the kind sections are.
+fn hidden_from_rows(rows: &[Row], row_of: &[u32]) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for (ix, &row) in row_of.iter().enumerate() {
+        let hidden = matches!(
+            rows.get(row as usize),
+            Some(Row::Header { collapsed: true, .. })
+        );
+        if !hidden {
+            continue;
+        }
+        match out.last_mut() {
+            Some(last) if last.end == ix => last.end = ix + 1,
+            _ => out.push(ix..ix + 1),
+        }
+    }
+    out
+}
+
 /// Items covered by the collapsed sections.
 fn hidden_ranges(rows: &[Row]) -> Vec<Range<usize>> {
     rows.iter()
@@ -574,7 +702,8 @@ impl Explorer {
         }
         let view = self.view()?;
         let (today, folders_apart) = self.section_basis()?;
-        let key = (self.sort.column, folders_apart, today.day);
+        let by_kind = self.display.group_by_kind;
+        let key = (self.sort.column, folders_apart, today.day, by_kind);
         if let Some(cached) = self
             .sections
             .cache
@@ -595,15 +724,23 @@ impl Explorer {
                 .and_then(|rows| rows.get(ix))
                 .map_or(0, |r| r.depth)
         };
-        let (rows, row_of) = build(
-            &view,
-            depth,
-            self.sort.column,
-            folders_apart,
-            today,
-            &self.sections.collapsed,
-        );
-        let hidden = hidden_ranges(&rows);
+        let (rows, row_of) = if by_kind {
+            build_by_kind(&view, depth, &self.sections.collapsed)
+        } else {
+            build(
+                &view,
+                depth,
+                self.sort.column,
+                folders_apart,
+                today,
+                &self.sections.collapsed,
+            )
+        };
+        let hidden = if by_kind {
+            hidden_from_rows(&rows, &row_of)
+        } else {
+            hidden_ranges(&rows)
+        };
         let groups = Rc::new(Groups {
             list: ListOf::new(&view),
             key,
@@ -613,6 +750,37 @@ impl Explorer {
         });
         *self.sections.cache.0.borrow_mut() = Some(Rc::clone(&groups));
         Some(groups)
+    }
+
+    /// Collapses every section at once.
+    pub(super) fn collapse_all_groups(&mut self, cx: &mut Context<Self>) {
+        let Some(groups) = self.groups() else {
+            return;
+        };
+        let labels: Vec<SharedString> = groups
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Header { label, .. } => Some(label.clone()),
+                Row::Item(_) => None,
+            })
+            .collect();
+        if labels.iter().all(|l| self.sections.collapsed.contains(l)) {
+            return;
+        }
+        self.sections.collapsed.extend(labels);
+        self.sections.cache.clear();
+        cx.notify();
+    }
+
+    /// Expands every section at once.
+    pub(super) fn expand_all_groups(&mut self, cx: &mut Context<Self>) {
+        if self.sections.collapsed.is_empty() {
+            return;
+        }
+        self.sections.collapsed.clear();
+        self.sections.cache.clear();
+        cx.notify();
     }
 
     /// Number of rows in the list, including headers when grouping.

@@ -1684,6 +1684,38 @@ settings.group_rows_desc:
   es: Según la columna de ordenación, como Hoy, Ayer, La semana pasada
   pt-BR: Pela coluna de ordenação, como Hoje, Ontem, Semana passada
   ja: 並べ替えの列に基づき、今日、昨日、先週などに分けます
+settings.group_by_kind:
+  en: "Group by kind"
+  zh-TW: "依類型分組"
+  zh-CN: "按类型分组"
+  de: "Nach Art gruppieren"
+  es: "Agrupar por tipo"
+  pt-BR: "Agrupar por tipo"
+  ja: "種類でグループ化"
+settings.group_by_kind_desc:
+  en: "Folders, images, documents and the rest, each under its own heading"
+  zh-TW: "資料夾、圖片、文件等，各自一個標題"
+  zh-CN: "文件夹、图片、文档等，各自一个标题"
+  de: "Ordner, Bilder, Dokumente und der Rest, jeweils unter einer Überschrift"
+  es: "Carpetas, imágenes, documentos y el resto, cada uno con su título"
+  pt-BR: "Pastas, imagens, documentos e o resto, cada um com seu título"
+  ja: "フォルダー、画像、ドキュメントなどをそれぞれの見出しに分けます"
+view.collapse_all:
+  en: "Collapse all"
+  zh-TW: "全部收合"
+  zh-CN: "全部折叠"
+  de: "Alle zuklappen"
+  es: "Contraer todo"
+  pt-BR: "Recolher tudo"
+  ja: "すべて折りたたむ"
+view.expand_all:
+  en: "Expand all"
+  zh-TW: "全部展開"
+  zh-CN: "全部展开"
+  de: "Alle aufklappen"
+  es: "Expandir todo"
+  pt-BR: "Expandir tudo"
+  ja: "すべて展開"
 settings.details_tree:
   en: "Expand folders in the list"
   zh-TW: "在清單中展開資料夾"
@@ -1785,6 +1817,70 @@ group.other:
   zh-TW: 其他
   zh-CN: 其他
   de: Andere
+  es: Otros
+  pt-BR: Outros
+  ja: その他
+group.kind_folders:
+  en: Folders
+  zh-TW: 資料夾
+  zh-CN: 文件夹
+  de: Ordner
+  es: Carpetas
+  pt-BR: Pastas
+  ja: フォルダー
+group.kind_images:
+  en: Images
+  zh-TW: 圖片
+  zh-CN: 图片
+  de: Bilder
+  es: Imágenes
+  pt-BR: Imagens
+  ja: 画像
+group.kind_video:
+  en: Video
+  zh-TW: 影片
+  zh-CN: 视频
+  de: Videos
+  es: Vídeo
+  pt-BR: Vídeo
+  ja: 動画
+group.kind_audio:
+  en: Audio
+  zh-TW: 音訊
+  zh-CN: 音频
+  de: Audio
+  es: Audio
+  pt-BR: Áudio
+  ja: 音声
+group.kind_documents:
+  en: Documents
+  zh-TW: 文件
+  zh-CN: 文档
+  de: Dokumente
+  es: Documentos
+  pt-BR: Documentos
+  ja: ドキュメント
+group.kind_archives:
+  en: Archives
+  zh-TW: 壓縮檔
+  zh-CN: 压缩包
+  de: Archive
+  es: Archivos comprimidos
+  pt-BR: Arquivos compactados
+  ja: 圧縮ファイル
+group.kind_programs:
+  en: Programs
+  zh-TW: 程式
+  zh-CN: 程序
+  de: Programme
+  es: Programas
+  pt-BR: Programas
+  ja: プログラム
+group.kind_other:
+  en: Other
+  zh-TW: 其他
+  zh-CN: 其他
+  de: Sonstiges
   es: Otros
   pt-BR: Outros
   ja: その他

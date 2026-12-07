@@ -121,6 +121,14 @@ pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElem
             }),
         ),
         card(
+            Icon::ViewList,
+            t!("settings.group_by_kind"),
+            Some(t!("settings.group_by_kind_desc")),
+            switch("group-by-kind", s.group_by_kind, |st| {
+                st.group_by_kind = !st.group_by_kind;
+            }),
+        ),
+        card(
             Icon::Subfolders,
             t!("settings.details_tree"),
             Some(t!("settings.details_tree_desc")),

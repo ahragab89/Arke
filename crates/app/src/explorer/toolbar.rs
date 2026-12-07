@@ -326,6 +326,10 @@ pub(super) enum Choice {
     Density(Density),
     /// View options: a switch.
     Switch(ViewSwitch),
+    /// View options: collapse every group.
+    CollapseGroups,
+    /// View options: expand every group.
+    ExpandGroups,
 }
 
 /// The view options flyout's switches (the same settings as in Settings).
@@ -333,6 +337,8 @@ pub(super) enum Choice {
 pub(super) enum ViewSwitch {
     /// Group rows (not in Columns).
     GroupRows,
+    /// Group by kind rather than by the sort column.
+    GroupByKind,
     /// The Details tree (Details only).
     DetailsTree,
     /// Hidden items.
@@ -346,6 +352,7 @@ impl ViewSwitch {
     pub(super) const fn on(self, s: &Settings) -> bool {
         match self {
             Self::GroupRows => s.group_rows,
+            Self::GroupByKind => s.group_by_kind,
             Self::DetailsTree => s.details_tree,
             Self::ShowHidden => s.show_hidden,
             Self::ShowExtensions => s.show_extensions,
@@ -356,6 +363,7 @@ impl ViewSwitch {
     pub(super) const fn flip(self, s: &mut Settings) {
         match self {
             Self::GroupRows => s.group_rows = !s.group_rows,
+            Self::GroupByKind => s.group_by_kind = !s.group_by_kind,
             Self::DetailsTree => s.details_tree = !s.details_tree,
             Self::ShowHidden => s.show_hidden = !s.show_hidden,
             Self::ShowExtensions => s.show_extensions = !s.show_extensions,
@@ -550,6 +558,8 @@ impl Explorer {
             Choice::IconSize => {}
             Choice::Density(density) => change(cx, |s| s.density = density),
             Choice::Switch(switch) => change(cx, |s| switch.flip(s)),
+            Choice::CollapseGroups => self.collapse_all_groups(cx),
+            Choice::ExpandGroups => self.expand_all_groups(cx),
         }
     }
 }

@@ -98,6 +98,10 @@ impl Explorer {
             choices.push(Choice::Switch(ViewSwitch::GroupRows));
         }
         if mode == ViewMode::Details {
+            choices.push(Choice::Switch(ViewSwitch::GroupByKind));
+            if self.display.group_rows {
+                choices.extend([Choice::CollapseGroups, Choice::ExpandGroups]);
+            }
             choices.push(Choice::Switch(ViewSwitch::DetailsTree));
         }
         choices.extend([
@@ -300,6 +304,24 @@ impl Explorer {
         } else {
             None
         };
+        let actions: Vec<AnyElement> = choices
+            .iter()
+            .filter_map(|&choice| match choice {
+                Choice::CollapseGroups => Some(action_row(
+                    "vo-collapse-groups",
+                    t!("view.collapse_all").into_owned(),
+                    mark(choice),
+                    cx.listener(|this, _: &ClickEvent, _, cx| this.collapse_all_groups(cx)),
+                )),
+                Choice::ExpandGroups => Some(action_row(
+                    "vo-expand-groups",
+                    t!("view.expand_all").into_owned(),
+                    mark(choice),
+                    cx.listener(|this, _: &ClickEvent, _, cx| this.expand_all_groups(cx)),
+                )),
+                _ => None,
+            })
+            .collect();
         let toggles: Vec<AnyElement> = choices
             .iter()
             .filter_map(|&choice| match choice {
@@ -327,6 +349,7 @@ impl Explorer {
             .children(size_block)
             .child(div().my(theme::s_4()).h(px(1.)).bg(theme::line()))
             .children(toggles)
+            .children(actions)
     }
 
     /// Icons: label with the current size, and the slider between a small and a large grid glyph.
@@ -515,11 +538,47 @@ fn density_block(density: Density, marks: [Mark; 3]) -> AnyElement {
         .into_any_element()
 }
 
+/// A row that does something at once rather than turning a setting on or off.
+fn action_row(
+    id: &'static str,
+    label: String,
+    (claim, ring): Mark,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .a11y(gpui::Role::Button, label.clone())
+        .when(
+            claim,
+            gpui::StatefulInteractiveElement::aria_active_descendant,
+        )
+        .flex()
+        .items_center()
+        .h(theme::h_ctl())
+        .px(theme::s_8())
+        .rounded(theme::r_8())
+        .cursor_pointer()
+        .hover(|d| d.bg(theme::wash_strong()))
+        .when(ring, |d| d.shadow(crate::theme::focus_ring()))
+        .text_size(theme::fs_14())
+        .text_color(theme::text())
+        .child(label)
+        .on_click(on_click)
+        .into_any_element()
+}
+
 /// A switch row: label (and a one-line description), an optional shortcut, the switch.
 /// `(claim, ring)`: the keyboard is on the switch.
 fn toggle_row(switch: ViewSwitch, settings: &Settings, (claim, ring): Mark) -> AnyElement {
     let (id, label, desc, shortcut) = match switch {
         ViewSwitch::GroupRows => ("vo-group-rows", t!("settings.group_rows"), None, None),
+        ViewSwitch::GroupByKind => (
+            "vo-group-by-kind",
+            t!("settings.group_by_kind"),
+            Some(t!("settings.group_by_kind_desc")),
+            None,
+        ),
         ViewSwitch::DetailsTree => (
             "vo-details-tree",
             t!("settings.details_tree"),
