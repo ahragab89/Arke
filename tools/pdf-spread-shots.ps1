@@ -99,7 +99,7 @@ function Start-Arke([string] $folder, [bool] $single) {
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640
-    window = @{ x = 10; y = 10; width = 1900; height = 1150; maximized = $false } }
+    window = @{ x = 10; y = 10; width = 1200; height = 900; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
