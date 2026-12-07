@@ -57,7 +57,7 @@ pub(crate) struct Imported {
 impl Workspace {
     /// The Windows icon of each shortcut, as far as it has loaded: the same shell icon the sidebar
     /// draws for a favorite, asked of the media cache each frame the bar draws.
-    fn shortcut_icons(
+    pub(super) fn shortcut_icons(
         &self,
         entries: &[(PathBuf, String, Icon)],
         cx: &mut Context<Self>,

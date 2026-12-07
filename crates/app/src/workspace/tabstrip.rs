@@ -38,6 +38,9 @@ pub(super) fn close_room() -> Pixels {
 pub(super) struct Strip {
     /// The strip, which scrolls sideways when the tabs don't fit.
     pub(super) scroll: ScrollHandle,
+    /// The bookmarks bar under the tabs, which scrolls sideways the same way when its entries
+    /// are wider than it.
+    pub(super) bookmarks_scroll: ScrollHandle,
     /// The tab last scrolled into view there (the active one, once each time it changes), and
     /// the strip's width then.
     pub(super) revealed: std::cell::Cell<Option<(usize, Pixels)>>,

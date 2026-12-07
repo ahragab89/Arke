@@ -1,8 +1,10 @@
 //! The bookmarks bar: the favorites as a strip under the tabs, as a browser has it.
 //!
 //! It shows the same favorites the sidebar does, so a folder pinned anywhere appears here too.
-//! Clicking one goes there in the active pane; Ctrl+click opens it in a tab of its own. Settings ›
-//! Appearance turns the bar off.
+//! Each entry wears the folder's own Windows icon, the yellow one Explorer draws, the same icon
+//! the shortcuts bar shows. Clicking one goes there in the active pane; Ctrl+click opens it in a
+//! tab of its own. More entries than fit scroll sideways with the mouse wheel instead of being
+//! cut off. Settings › Appearance turns the bar off.
 
 use super::Workspace;
 use super::sidebar::tree::place_default_name;
@@ -11,10 +13,6 @@ use crate::assets::Icon;
 use crate::settings::SettingsStore;
 use crate::theme;
 use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*};
-
-/// How many favorites the bar shows. Past that the bar stops rather than pushing the panes down
-/// further; the sidebar still lists them all.
-const BAR_MAX: usize = 16;
 
 impl Workspace {
     /// The strip under the tabs: nothing when Settings › Appearance turns it off or nothing is
@@ -35,7 +33,6 @@ impl Workspace {
             }
             paths
                 .into_iter()
-                .take(BAR_MAX)
                 .map(|path| {
                     let name = place_default_name(s, &places, &path).unwrap_or_else(|| {
                         path.file_name().map_or_else(
@@ -47,49 +44,74 @@ impl Workspace {
                 })
                 .collect()
         };
-        let mut bar = div()
-            .id("bookmarks-bar")
-            .debug_selector(|| "bookmarks-bar".to_owned())
-            .flex_none()
+        let entries: Vec<(std::path::PathBuf, String, Icon)> = items
+            .into_iter()
+            .map(|(path, name)| (path, name, Icon::Folder))
+            .collect();
+        let icons = self.shortcut_icons(&entries, cx);
+        // The wheel scrolls the bar sideways once the entries are wider than it.
+        let scroll = self.strip.bookmarks_scroll.clone();
+        let mut row = div()
+            .id("bookmarks-row")
+            .debug_selector(|| "bookmarks-row".to_owned())
             .flex()
+            .flex_1()
             .items_center()
             .gap(theme::s_4())
-            .h(theme::h_ctl())
-            .pl(theme::s_8())
-            .pr(theme::s_8())
-            .border_b_1()
-            .border_color(theme::line());
-        for (path, name) in items {
+            .min_w_0()
+            .overflow_x_scroll()
+            .track_scroll(&scroll);
+        for (ix, ((path, name), icon)) in entries.into_iter().zip(icons).enumerate() {
             let target = path.clone();
-            let label = name.clone();
-            bar = bar.child(
+            let has_icon = icon.is_some();
+            row = row.child(
                 div()
                     .id(SharedString::from(format!("bookmark-{}", path.display())))
+                    .debug_selector(move || format!("bookmark-{ix}"))
                     .a11y_button(name.clone())
                     .flex()
+                    .flex_none()
                     .items_center()
                     .gap(theme::s_4())
                     .px(theme::s_8())
                     .rounded(theme::r_8())
                     .cursor_pointer()
                     .hover(|d| d.bg(theme::wash_strong()))
-                    .child(
-                        gpui::svg()
-                            .path(Icon::Folder.path())
-                            .size(theme::icon())
-                            .text_color(theme::text_muted()),
-                    )
+                    .children(icon.map(|image| {
+                        gpui::img(image).size(theme::icon()).flex_none()
+                    }))
+                    .when(!has_icon, |d| {
+                        d.child(
+                            gpui::svg()
+                                .path(Icon::Folder.path())
+                                .size(theme::icon())
+                                .flex_none()
+                                .text_color(theme::text_muted()),
+                        )
+                    })
                     .child(
                         div()
                             .text_size(theme::fs_14())
                             .text_color(theme::text())
-                            .child(label),
+                            .child(name),
                     )
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.open_shortcut(target.clone(), window, cx);
                     })),
             );
         }
+        let bar = div()
+            .id("bookmarks-bar")
+            .debug_selector(|| "bookmarks-bar".to_owned())
+            .flex_none()
+            .flex()
+            .items_center()
+            .h(theme::h_ctl())
+            .pl(theme::s_8())
+            .pr(theme::s_8())
+            .border_b_1()
+            .border_color(theme::line())
+            .child(row);
         Some(bar.into_any_element())
     }
 }
