@@ -452,8 +452,12 @@ mod surface {
                 let mut arrived = BOOL(0);
                 // SAFETY: args belongs to this event.
                 let ok = unsafe { args.is_some_and(|a| a.IsSuccess(&mut arrived).is_ok()) };
-                LIVE.store(ok && arrived.as_bool(), Ordering::Relaxed);
-                if !ok {
+                let landed = ok && arrived.as_bool();
+                LIVE.store(landed, Ordering::Relaxed);
+                if landed {
+                    log::info!("pane pdf surface: the page is in the browser");
+                } else {
+                    log::warn!("pane pdf surface: the page did not load in the browser");
                     BROKEN.store(true, Ordering::Relaxed);
                 }
                 Ok(())
@@ -521,13 +525,21 @@ mod surface {
             }
             self.frame = frame;
             self.reposition();
-            if !self.shown {
-                self.shown = true;
-                // SAFETY: a stale handle only makes the call fail.
-                let was = unsafe { ShowWindow(self.window, SW_SHOWNA) };
-                let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
-                log::info!("pane pdf surface: shown, visible {visible}, was {was:?}");
+            self.settle();
+        }
+
+        /// Shows the window once a page is in it, and takes it down while another loads: until the
+        /// browser has something to draw, the pane keeps showing the page Arke draws itself.
+        fn settle(&mut self) {
+            let ready = live();
+            if ready == self.shown {
+                return;
             }
+            self.shown = ready;
+            // SAFETY: a stale handle only makes the call fail.
+            let was = unsafe { ShowWindow(self.window, if ready { SW_SHOWNA } else { SW_HIDE }) };
+            let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
+            log::info!("pane pdf surface: page in {ready}, window visible {visible}, was {was:?}");
         }
 
         /// Puts the window where the pane is now: the frame is in the owner's client pixels, the
@@ -583,6 +595,7 @@ mod surface {
 
         fn pump(&mut self) {
             self.reposition();
+            self.settle();
             let mut message = MSG::default();
             // SAFETY: this thread owns the window and the browser that posts to it.
             unsafe {

@@ -7,6 +7,22 @@ $ErrorActionPreference = 'Stop'
 $out = Join-Path $PWD 'shots'
 New-Item -ItemType Directory -Force $out | Out-Null
 function Log($m) { Write-Host $m; Add-Content "$out\log.txt" $m }
+# The browser puts the page into its window a few seconds after the pane opens a document, and until
+# it does the pane still shows the page Arke draws itself. A shot waits for the browser's page, so
+# what is captured is the browser rather than the reader underneath it.
+function PageCount() {
+  if ($script:logs.Count -eq 0) { return 0 }
+  $log = $script:logs[-1]
+  if (-not (Test-Path $log)) { return 0 }
+  @(Get-Content $log | Select-String -SimpleMatch 'the page is in the browser').Count
+}
+function Wait-Page([int] $was = 0) {
+  for ($i = 0; $i -lt 60; $i++) {
+    if ((PageCount) -gt $was) { return }
+    Start-Sleep -Milliseconds 500
+  }
+  Log 'the page never came into the browser'
+}
 $build = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuild
 $script:logs = @()
 Log "OS build $build"
@@ -132,6 +148,7 @@ function Start-Arke([string] $folder, [bool] $single) {
 }
 
 function Shot($window, $name) {
+  Wait-Page 0
   [W]::SetForegroundWindow($window) | Out-Null
   Start-Sleep 1
   $f = [W]::Frame($window); $pad = 24
@@ -158,6 +175,7 @@ function ClickControl($window, [string] $name, [string] $shot) {
   [W]::SetForegroundWindow($window) | Out-Null
   Start-Sleep 1
   $invoked = $false
+  $was = PageCount
   try {
     $pattern = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
     $pattern.Invoke()
@@ -169,6 +187,8 @@ function ClickControl($window, [string] $name, [string] $shot) {
   }
   Start-Sleep 3
   Log "clicked $name at $x,$y invoked=$invoked"
+  # One page and Two pages load the document again in the browser.
+  if ($name -match 'page') { Wait-Page $was }
   Shot $window $shot
 }
 
