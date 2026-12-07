@@ -1481,8 +1481,12 @@ impl PreviewPane {
                     }),
             )
             .child(self.preview_split_handle(cx))
-            .child(div().flex_none().child(Self::pane_title(preview, cx)))
-            .child(self.pane_info_block(preview, cx))
+            // The hover card is the content alone, filling the card: the name and details it would
+            // put under the preview are the card's own header, not a second copy inside it.
+            .when(!self.props.card, |this| {
+                this.child(div().flex_none().child(Self::pane_title(preview, cx)))
+                    .child(self.pane_info_block(preview, cx))
+            })
             .into_any_element()
     }
 
