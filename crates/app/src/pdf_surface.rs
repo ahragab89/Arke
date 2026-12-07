@@ -29,8 +29,8 @@ mod surface {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW,
         COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS, CreateCoreWebView2EnvironmentWithOptions,
-        GetAvailableCoreWebView2BrowserVersionString, ICoreWebView2, ICoreWebView2Controller,
-        ICoreWebView2Environment, ICoreWebView2EnvironmentOptions, ICoreWebView2_3,
+        GetAvailableCoreWebView2BrowserVersionString, ICoreWebView2, ICoreWebView2_3,
+        ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2EnvironmentOptions,
     };
     use webview2_com::{
         CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
@@ -38,11 +38,11 @@ mod surface {
     };
     use windows::Win32::Foundation::{HINSTANCE, HWND};
     use windows::Win32::System::Com::{
-        CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+        COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetModuleHandleW, MSG,
-        PM_REMOVE, PeekMessageW, RegisterClassW, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOWNA,
+        PM_REMOVE, PeekMessageW, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER,
         SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD,
         WS_CLIPSIBLINGS,
     };
@@ -176,7 +176,12 @@ mod surface {
     /// The browser's own folder for its profile: rebuilt by Arke, nothing of the user's.
     fn profile_dir() -> Option<PathBuf> {
         let local = std::env::var_os("LOCALAPPDATA")?;
-        Some(PathBuf::from(local).join("Arke").join("pdfjs").join("profile"))
+        Some(
+            PathBuf::from(local)
+                .join("Arke")
+                .join("pdfjs")
+                .join("profile"),
+        )
     }
 
     /// The viewer's files, written out of the exe on first use.
@@ -346,8 +351,7 @@ mod surface {
                 }),
                 Box::new(move |error, environment| {
                     error?;
-                    let environment =
-                        environment.ok_or_else(windows::core::Error::from_thread)?;
+                    let environment = environment.ok_or_else(windows::core::Error::from_thread)?;
                     let _ = sender.send(environment);
                     Ok(())
                 }),
