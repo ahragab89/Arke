@@ -68,7 +68,10 @@ impl Docx {
         let mut xml = None;
         for ix in 0..zip.len() {
             let mut entry = zip.by_index(ix).map_err(|e| format!("entry {ix}: {e}"))?;
-            let name = entry.name().to_owned();
+            let name = entry
+                .name()
+                .map_err(|e| format!("entry {ix}: {e}"))?
+                .into_owned();
             let mut bytes = Vec::new();
             entry
                 .read_to_end(&mut bytes)
