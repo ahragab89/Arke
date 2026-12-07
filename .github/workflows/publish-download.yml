@@ -14,6 +14,10 @@ on:
       tag:
         description: Release tag to attach the exe to
         required: true
+      asset_name:
+        description: Name the exe is published under
+        required: false
+        default: arke.exe
 permissions:
   contents: write
   actions: read
@@ -32,6 +36,7 @@ jobs:
       - name: Publish the exe
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASSET: ${{ inputs.asset_name }}
         run: |
           exe=$(find dist -name arke.exe -type f | head -1)
           test -n "$exe"
@@ -42,7 +47,7 @@ jobs:
           echo "arke.exe bytes=$bytes"
           echo "SHA256=$sha"
           echo "MD5=$md5"
-          gh release create "${{ inputs.tag }}" "$exe#arke.exe" \
+          gh release create "${{ inputs.tag }}" "$exe#${ASSET:-arke.exe}" \
             --repo "${{ github.repository }}" \
             --title "Arke for Windows, icon build" \
             --notes "The Windows build with Windows shell icons in place of Arke's own. Portable: keep arke.exe in a folder of its own. Updates are disabled in this build; it is a download, not an update channel." \

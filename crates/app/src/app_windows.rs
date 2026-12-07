@@ -362,7 +362,8 @@ fn open_workspace_window(
             // The title bar is drawn by us (the frame's top bar); the system keeps only the border
             // and snap layouts.
             titlebar: Some(TitlebarOptions {
-                title: Some("Arke".into()),
+                // The version in the title, so a build on screen can be told from another.
+                title: Some(format!("Arke v{}", crate::build_info::VERSION).into()),
                 appears_transparent: true,
                 ..Default::default()
             }),
