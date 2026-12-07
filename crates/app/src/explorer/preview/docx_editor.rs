@@ -111,7 +111,7 @@ impl DocxEditor {
     }
 
     /// Whether the document can be saved at all.
-    pub(super) const fn editable(&self) -> bool {
+    pub(super) fn editable(&self) -> bool {
         self.doc.is_some() && !self.rows.is_empty()
     }
 
