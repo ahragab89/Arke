@@ -428,8 +428,8 @@ mod surface {
             // SAFETY: the window and the controller were made above, on this thread.
             unsafe {
                 let _ = GetClientRect(window, &mut client);
-                let _ = controller.SetBounds(&client);
-                let _ = controller.SetIsVisible(BOOL(1));
+                let _ = controller.SetBounds(client);
+                let _ = controller.SetIsVisible(true);
             }
 
             // The viewer's files, and nothing else, come from this host.
@@ -557,7 +557,7 @@ mod surface {
                 // The webview fills the window, and the window just changed size.
                 let mut client = RECT::default();
                 let _ = GetClientRect(self.window, &mut client);
-                let _ = self.controller.SetBounds(&client);
+                let _ = self.controller.SetBounds(client);
                 let mut rect = RECT::default();
                 let _ = GetWindowRect(self.window, &mut rect);
                 let visible = IsWindowVisible(self.window).as_bool();
