@@ -1488,18 +1488,18 @@ impl PreviewPane {
                     width: (f32::from(bounds.size.width) * scale).round() as i32,
                     height: (f32::from(bounds.size.height) * scale).round() as i32,
                 };
-                match surface.clone() {
-                    Some((path, spread)) => {
-                        let owner = crate::shell::window_ref(window)
-                            .map_or(0, crate::shell::WindowRef::raw);
-                        if card {
-                            crate::pdf_surface::show_card(owner, frame, &path, spread);
-                        } else {
+                // While the hover card is up the overlay in hover.rs places the surface on the
+                // card's body and owns it for as long as the card lasts: a pane that asked for it
+                // here would move it back to this frame, or take it down again, every frame.
+                if !card {
+                    match surface.clone() {
+                        Some((path, spread)) => {
+                            let owner = crate::shell::window_ref(window)
+                                .map_or(0, crate::shell::WindowRef::raw);
                             crate::pdf_surface::show(owner, frame, &path, spread);
                         }
+                        None => crate::pdf_surface::hide(),
                     }
-                    None if card => crate::pdf_surface::hide_card(),
-                    None => crate::pdf_surface::hide(),
                 }
             },
         )
