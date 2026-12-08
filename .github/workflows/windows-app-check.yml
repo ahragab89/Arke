@@ -36,4 +36,6 @@ jobs:
         if: always()
         with:
           name: check-${{ github.sha }}
-          path: D:\check
+          path: |
+            D:\check\*.png
+            D:\check\*.txt
