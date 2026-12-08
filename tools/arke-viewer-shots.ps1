@@ -344,13 +344,17 @@ Start-Sleep -Milliseconds 150
 FastShot $a.window 'p17-full-screen-flip'
 Start-Sleep 2
 FastShot $a.window 'p18-full-screen-after'
+# Leaving full screen is a key to the page like any other: the pointer goes back on the pane first.
+PanePoint $a.window
 [W]::Key(0x46)
 Start-Sleep 2
+FastShot $a.window 'p19-left-full-screen'
 
 # ── Quick Look mid-document ─────────────────────────────────────────────────────────────────────
+PanePoint $a.window
 [W]::Key(0x20)
 Start-Sleep 3
-Shot $a.window 'p19-quicklook-mid'
+Shot $a.window 'p20-quicklook-mid'
 [W]::Key(0x1B)
 Start-Sleep 1
 Stop-Process -Id $a.proc.Id -Force
