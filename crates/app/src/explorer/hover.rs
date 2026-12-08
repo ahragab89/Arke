@@ -367,8 +367,12 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if !self.hover.is_visible() {
+            // The card is not up, so the pane may have the surface back.
+            crate::pdf_surface::set_card_up(false);
             return None;
         }
+        // Up: the pane draws its own pages under it and leaves the surface to the card.
+        crate::pdf_surface::set_card_up(true);
         let (w, h) = self.hover.card;
         let at = self.hover.place(window);
         let pane = self.preview.clone();

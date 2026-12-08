@@ -1444,16 +1444,18 @@ impl PreviewPane {
         // window, so the surface's window simply stands where the card's body is. One surface
         // serves both - the card owns it while it is up, and the pane waits for it to go.
         let card = self.props.card;
+        let card_up = crate::pdf_surface::card_up();
         let browser = !self.props.look_open
             && matches!(&preview.body, PreviewBody::Pdf(_))
             && crate::pdf_surface::available()
-            && (card || !crate::pdf_surface::card_open());
+            && (card || !card_up);
         let surface = if browser {
             Some((preview.path.clone(), crate::prefs::pdf_spread()))
         } else {
             None
         };
-        let browser_draws = surface.is_some() && crate::pdf_surface::live();
+        // The pane draws its own pages while the card is up, so it is never a blank body under it.
+        let browser_draws = surface.is_some() && crate::pdf_surface::live() && (card || !card_up);
         let measured = std::rc::Rc::clone(&self.previewer.frame_h);
         let frame_split = Rc::clone(&self.previewer.split);
         let measure = gpui::canvas(
@@ -1465,11 +1467,6 @@ impl PreviewPane {
             },
             move |bounds, (), window, _| {
                 if bounds.size.height.clamp(pane_frame_min_h(), frame_h) != shown.height {
-                    window.refresh();
-                }
-                // The card took the surface since this frame was built: draw the pane's own pages
-                // again, so the pane is not left blank underneath the card.
-                if !card && browser_draws && crate::pdf_surface::card_open() {
                     window.refresh();
                 }
                 // The browser's window is a child of this one, so it stands where the frame is: the

@@ -122,6 +122,20 @@ mod surface {
     /// card that has gone.
     static CARD_AT: AtomicU64 = AtomicU64::new(0);
 
+    /// Whether the hover card is up at all, whatever it shows. The pane reads this while it builds
+    /// its frame, so it draws its own pages instead of a blank body the moment the card covers it.
+    static CARD_UP: AtomicBool = AtomicBool::new(false);
+
+    /// The hover card has opened or closed: the pane must not ask for the surface while it is up.
+    pub(crate) fn set_card_up(up: bool) {
+        CARD_UP.store(up, Ordering::Relaxed);
+    }
+
+    /// Whether the hover card is up.
+    pub(crate) fn card_up() -> bool {
+        CARD_UP.load(Ordering::Relaxed)
+    }
+
     fn now_ms() -> u64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -686,7 +700,9 @@ mod surface {
 }
 
 #[cfg(windows)]
-pub(crate) use surface::{Frame, available, card_open, hide, hide_card, live, show, show_card};
+pub(crate) use surface::{
+    Frame, available, card_open, card_up, hide, hide_card, live, set_card_up, show, show_card,
+};
 
 /// Not Windows: there is no browser to hand the pane to, and the pane keeps drawing its own pages.
 #[cfg(not(windows))]
@@ -720,6 +736,14 @@ pub(crate) fn hide() {}
 
 #[cfg(not(windows))]
 pub(crate) fn card_open() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub(crate) fn set_card_up(_up: bool) {}
+
+#[cfg(not(windows))]
+pub(crate) fn card_up() -> bool {
     false
 }
 
