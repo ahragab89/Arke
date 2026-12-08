@@ -305,7 +305,13 @@ Stop-Process -Id $g.proc.Id -Force
 # The hover card takes the pane's surface down while it is up, and the pane has to come back to it
 # when the card goes: the same document, still drawn by pdf.js with its toolbar and its spread,
 # not the single raster page the pane falls back to when the browser is not drawing.
-$h = Start-Arke $twelve $false
+# Two documents in one folder, so a row that is not the selected one can be hovered: the card opens
+# over the pane, and when the card goes the pane has to come back to the page it kept.
+$pair = Join-Path $env:RUNNER_TEMP 'arke-pair'
+New-Item -ItemType Directory -Force $pair | Out-Null
+Copy-Item (Join-Path $twelve 'numbers.pdf') (Join-Path $pair 'a-twelve.pdf') -Force
+Copy-Item (Join-Path $even 'numbers.pdf') (Join-Path $pair 'b-even.pdf') -Force
+$h = Start-Arke $pair $false
 [W]::SetForegroundWindow($h.window) | Out-Null
 Start-Sleep 3
 Shot $h.window '11-pane-before-hover'
@@ -314,11 +320,11 @@ $hframe = [W]::Frame($h.window)
 # it, and the card never opens.
 [W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.85), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.45))
 Start-Sleep 1
-[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.225))
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.297))
 Start-Sleep 3
 Shot $h.window '12-hover-card-over-pane'
 # Off the row, and the card goes: the pane has to come back to the page it kept.
-[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.50), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.62))
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.50), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.10))
 Start-Sleep 4
 Shot $h.window '13-pane-back-after-hover'
 # The pane still answers to its own keys after the card: one turn shows the next spread, which only
