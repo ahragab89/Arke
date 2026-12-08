@@ -95,7 +95,7 @@ Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 function Fixture([string] $name, [int] $pages) {
   $dir = Join-Path $root $name
   New-Item -ItemType Directory -Force $dir | Out-Null
-  python tools/make-test-pdf.py $pages (Join-Path $dir 'numbers.pdf')
+  python tools/make-test-pdf.py $pages (Join-Path $dir 'numbers.pdf') | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "the test PDF was not written: $name" }
   return $dir
 }
@@ -322,11 +322,17 @@ $hframe = [W]::Frame($h.window)
 Start-Sleep 1
 [W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.297))
 Start-Sleep 3
-Shot $h.window '12-hover-card-over-pane'
-# Off the row, and the card goes: the pane has to come back to the page it kept.
-[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.50), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.10))
-Start-Sleep 4
-Shot $h.window '13-pane-back-after-hover'
+Shot $h.window '12-card-pdf-page-1'
+# The card's own page: a click inside it gives the browser the focus, and one turn shows a page
+# that is not the first - the surface's toolbar and its own paging, not a picture of page one.
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.50), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.51))
+Start-Sleep 1
+[W]::Click()
+Start-Sleep 1
+[W]::Key(0x27)
+Start-Sleep 3
+Shot $h.window '13-card-pdf-next-page'
+Stop-Process -Id $h.proc.Id -Force
 # The pane still answers to its own keys after the card: one turn shows the next spread, which only
 # the browser's page can do.
 Turn $h.window 1 '14-pane-turns-after-hover'
