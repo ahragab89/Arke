@@ -23,6 +23,7 @@ use super::pane::{
 use super::zoom::{DOC_ZOOM_NORMAL, actual_size, fit_rect, shown_rect};
 use super::{PageTurn, PdfPage, PdfView, Preview, PreviewBody};
 use crate::a11y::A11yExt as _;
+use crate::workspace::TooltipBelowExt as _;
 use crate::theme::{self, UiFont as _};
 
 impl PreviewPane {
@@ -181,7 +182,6 @@ impl PreviewPane {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         // A button on its own: its tooltip below it, as in a bar.
-        use crate::workspace::TooltipBelowExt as _;
         if self.previewer.zoom.doc == DOC_ZOOM_NORMAL
             || matches!(
                 preview.body,
@@ -485,7 +485,6 @@ impl PreviewPane {
         scale: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        use crate::workspace::TooltipBelowExt as _;
         let actual = actual_size(width, height, scale);
         let label = if self.previewer.zoom.on {
             format!("{:.0}%", self.previewer.zoom.scale * 100.)
@@ -536,7 +535,6 @@ impl PreviewPane {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         // The title bar is a horizontal bar: its tooltips go below what they explain.
-        use crate::workspace::TooltipBelowExt as _;
         let name = SharedString::from(arke_core::tree::leaf(&preview.entry.name).to_owned());
         let is_dir = preview.entry.is_dir_like();
         div()

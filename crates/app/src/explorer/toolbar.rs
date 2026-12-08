@@ -545,6 +545,7 @@ impl Explorer {
                     self.toggle_funnel_ext(&ext, cx);
                 }
             }
+            Choice::FunnelVideo => self.toggle_funnel_video(cx),
             Choice::FunnelSize(preset) => self.pick_funnel_size(preset, cx),
             Choice::FunnelDate(preset) => self.pick_funnel_date(preset, cx),
             Choice::FunnelContents => self.toggle_funnel_contents(cx),
