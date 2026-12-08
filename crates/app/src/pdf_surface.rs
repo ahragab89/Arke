@@ -603,7 +603,11 @@ mod surface {
         /// browser has something to draw, the pane keeps showing the page Arke draws itself.
         fn settle(&mut self) {
             let ready = live();
-            if ready == self.shown {
+            // The window's own state, not a remembered one: the card and the pane ask in turn, and
+            // whichever asked last must not leave the window down while it is asked for again.
+            let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
+            if ready == visible {
+                self.shown = ready;
                 return;
             }
             self.shown = ready;
