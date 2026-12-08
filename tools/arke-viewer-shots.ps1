@@ -302,9 +302,9 @@ function FastShot($window, $name) {
 # One key, then the shot: Right and Left turn one spread, which is how he reads.
 function Step($window, [byte] $vk, [string] $name) {
   # The keys belong to the browser page, not to the window: the pointer goes back onto the pane and
-  # clicks it before each key, the way a reader would.
+  # clicks it before each key, the way a reader would. Nothing raises the window afterwards - that
+  # takes the keyboard back off the page, which is why only the first turn used to land.
   PanePoint $window
-  [W]::SetForegroundWindow($window) | Out-Null
   [W]::Key($vk)
   Start-Sleep 2
   FastShot $window $name
@@ -335,7 +335,6 @@ Step $a.window 0x25 'p13-back-1-2'
 Step $a.window 0x27 'p14-forward-3-4'
 Step $a.window 0x27 'p15-forward-5-6'
 PanePoint $a.window
-[W]::SetForegroundWindow($a.window) | Out-Null
 [W]::Key(0x46)
 Start-Sleep 2
 FastShot $a.window 'p16-full-screen-mid'
