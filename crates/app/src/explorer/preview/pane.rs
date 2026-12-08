@@ -1308,6 +1308,14 @@ impl PreviewPane {
     )]
     /// A row of the card: the pane's column, `pub(super)` so the hover card draws the same
     /// content at card size.
+    /// What the hover card should show in the pdf.js surface: the document and whether it is a
+    /// spread, when the preview is a PDF. The card is the only caller.
+    pub(crate) fn card_surface(&self) -> Option<(std::path::PathBuf, bool)> {
+        let preview = self.preview.as_ref()?;
+        matches!(&preview.body, PreviewBody::Pdf(_))
+            .then(|| (preview.path.clone(), crate::prefs::pdf_spread()))
+    }
+
     pub(super) fn preview_column(&self, pane: gpui::Div, cx: &mut Context<Self>) -> AnyElement {
         let Some(preview) = &self.preview else {
             return pane
@@ -1445,17 +1453,19 @@ impl PreviewPane {
         // serves both - the card owns it while it is up, and the pane waits for it to go.
         let card = self.props.card;
         let card_up = crate::pdf_surface::card_up();
-        let browser = !self.props.look_open
+        let browser = !card
+            && !self.props.look_open
             && matches!(&preview.body, PreviewBody::Pdf(_))
             && crate::pdf_surface::available()
-            && (card || !card_up);
+            && !card_up;
         let surface = if browser {
             Some((preview.path.clone(), crate::prefs::pdf_spread()))
         } else {
             None
         };
-        // The pane draws its own pages while the card is up, so it is never a blank body under it.
-        let browser_draws = surface.is_some() && crate::pdf_surface::live() && (card || !card_up);
+        // The card is drawn by the overlay, which places the surface itself: this body keeps
+        // drawing its own page, and the pane draws its own pages while the card is up.
+        let browser_draws = surface.is_some() && crate::pdf_surface::live();
         let measured = std::rc::Rc::clone(&self.previewer.frame_h);
         let frame_split = Rc::clone(&self.previewer.split);
         let measure = gpui::canvas(

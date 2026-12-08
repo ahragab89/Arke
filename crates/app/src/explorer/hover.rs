@@ -376,6 +376,10 @@ impl Explorer {
         let (w, h) = self.hover.card;
         let at = self.hover.place(window);
         let pane = self.preview.clone();
+        // The card is the only thing that puts the pdf.js surface where a card is: the pane's own
+        // body draws its pages itself, so the overlay measures the card and places the browser's
+        // window on the card's body, under its header and inside its padding.
+        let surface = self.preview.read(cx).card_surface();
         Some(
             deferred(
                 anchored().position(at).child(
@@ -391,7 +395,39 @@ impl Explorer {
                                 this.hover_card_hover(*hovered, window, cx);
                             },
                         ))
-                        .child(pane),
+                        .child(
+                            gpui::canvas(
+                                move |_bounds, _, _| {},
+                                move |bounds, (), window, _cx| {
+                                    let scale = window.scale_factor();
+                                    let bar = theme::h_bar().0 + theme::s_8().0;
+                                    let pad = theme::s_12().0;
+                                    let frame = crate::pdf_surface::Frame {
+                                        x: ((bounds.origin.x.0 + pad) * scale).round() as i32,
+                                        y: ((bounds.origin.y.0 + bar) * scale).round() as i32,
+                                        width: ((bounds.size.width.0 - 2. * pad) * scale).round()
+                                            as i32,
+                                        height: ((bounds.size.height.0 - bar - pad) * scale)
+                                            .round() as i32,
+                                    };
+                                    match surface.clone() {
+                                        Some((path, spread)) => {
+                                            let owner = crate::shell::window_ref(window)
+                                                .map_or(0, crate::shell::WindowRef::raw);
+                                            crate::pdf_surface::show_card(
+                                                owner, frame, &path, spread,
+                                            );
+                                        }
+                                        None => crate::pdf_surface::hide_card(),
+                                    }
+                                },
+                            )
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .child(pane),
+                        ),
                 ),
             )
             .with_priority(2)
