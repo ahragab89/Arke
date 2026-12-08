@@ -1,6 +1,6 @@
-# Unzip the delivered file with Windows Explorer's own extraction, then double-click the program
-# and photograph what a person would see. The extraction runs in a background job so that a shell
-# dialog cannot hang the check: the desktop is photographed while it runs.
+# Fetch nothing here: the zip is already in D:\check. Extract it with Explorer's own engine, then
+# open the program the way a double-click does, get past SmartScreen the way a person would, and
+# record every window the program owns, with its text, and photograph the screen.
 $ErrorActionPreference = 'Continue'
 $dir = 'D:\check'
 $out = Join-Path $dir 'extracted'
@@ -9,36 +9,11 @@ function Say($line) { $log.Add($line); Write-Host $line }
 function Codes($s) { ([int[]][char[]]$s | ForEach-Object { 'U+{0:X4}' -f $_ }) -join ' ' }
 
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-Add-Type @"
-using System;
-using System.Text;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-public class Win {
-  public delegate bool EnumProc(IntPtr h, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
-  [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  public static List<string> Windows(HashSet<uint> pids) {
-    var found = new List<string>();
-    EnumWindows((h, l) => {
-      if (!IsWindowVisible(h)) return true;
-      uint pid; GetWindowThreadProcessId(h, out pid);
-      var t = new StringBuilder(512); GetWindowText(h, t, 512);
-      var c = new StringBuilder(256); GetClassName(h, c, 256);
-      string cls = c.ToString();
-      if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Windows.UI.Core.CoreWindow" || cls == "ApplicationFrameWindow") return true;
-      found.Add((pids != null && pids.Contains(pid) ? "OURS " : "") + "class=" + cls + " title=" + t + " pid=" + pid);
-      return true;
-    }, IntPtr.Zero);
-    return found;
-  }
-}
-"@
-[Win]::SetProcessDPIAware() | Out-Null
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$AE = [System.Windows.Automation.AutomationElement]
+$TS = [System.Windows.Automation.TreeScope]
+$TRUE = [System.Windows.Automation.Condition]::TrueCondition
+[System.Windows.Forms.SystemInformation]::VirtualScreen | Out-Null
 
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -50,83 +25,129 @@ function Shot($name) {
   Say ("shot " + $name)
 }
 
+function TopWindows { return $AE::RootElement.FindAll($TS::Children, $TRUE) }
+
+function WindowNamed($pattern) {
+  foreach ($w in TopWindows) { try { if ($w.Current.Name -match $pattern) { return $w } } catch {} }
+  return $null
+}
+
+function DumpText($root, $label) {
+  try {
+    $parts = New-Object System.Collections.Generic.List[string]
+    foreach ($e in $root.FindAll($TS::Descendants, $TRUE)) {
+      try {
+        $n = $e.Current.Name
+        if ($n) { $parts.Add($e.Current.ControlType.ProgrammaticName.Replace('ControlType.','') + " '" + $n + "'") }
+      } catch {}
+    }
+    Say ($label + ": " + ($parts -join ' | '))
+  } catch { Say ($label + ": could not be read: " + $_.Exception.Message) }
+}
+
+function InvokeNamed($root, $pattern) {
+  try {
+    foreach ($e in $root.FindAll($TS::Descendants, $TRUE)) {
+      try {
+        if ($e.Current.Name -match $pattern) {
+          $p = $null
+          if ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); return ("invoked '" + $e.Current.Name + "'") }
+          if ($e.TryGetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$p)) { $p.DoDefaultAction(); return ("ran the default action on '" + $e.Current.Name + "'") }
+          return ("found '" + $e.Current.Name + "' but it offers no way to press it")
+        }
+      } catch {}
+    }
+  } catch {}
+  return ("nothing named " + $pattern)
+}
+
+function OwnedWindows($procId) {
+  $found = New-Object System.Collections.Generic.List[string]
+  foreach ($w in TopWindows) {
+    try {
+      if ($w.Current.ProcessId -eq $procId) {
+        $found.Add("window '" + $w.Current.Name + "' class '" + $w.Current.ClassName + "'")
+        DumpText $w ("  text inside '" + $w.Current.Name + "'")
+      }
+    } catch {}
+  }
+  return $found
+}
+
 New-Item -ItemType Directory -Force $out | Out-Null
 $zip = Get-ChildItem $dir -Filter *.zip | Select-Object -First 1
-if (-not $zip) { Say 'no zip found'; $log | Set-Content (Join-Path $dir 'log-extract.txt'); exit 1 }
-Say ("the downloaded file is: " + $zip.Name)
-Say ("its characters: " + (Codes $zip.Name))
-Say ("its size: " + $zip.Length + " bytes")
+if (-not $zip) { Say 'no zip found'; $log | Set-Content (Join-Path $dir 'log-run.txt'); exit 1 }
+Say ("the downloaded file is: " + $zip.Name + "  (" + $zip.Length + " bytes)")
 
-# Explorer's own extraction engine, the same one behind right-click > Extract All.
 $job = Start-Job -ScriptBlock {
   param($zipPath, $outDir)
   $shell = New-Object -ComObject Shell.Application
   $shell.NameSpace($outDir).CopyHere($shell.NameSpace($zipPath).Items(), 0x14)
 } -ArgumentList $zip.FullName, $out
-$waited = 0
-foreach ($mark in @(20, 60, 150, 300)) {
-  while ($waited -lt $mark -and $job.State -eq 'Running') { Start-Sleep -Seconds 5; $waited += 5 }
-  $count = @(Get-ChildItem $out -Recurse -Force -ErrorAction SilentlyContinue).Count
-  Say ("Explorer extraction at " + $waited + "s: state=" + $job.State + " items=" + $count + " windows=" + ([Win]::Windows($null) -join ' ; '))
-  Shot ("extract-" + $waited + "s.png")
-  if ($job.State -ne 'Running') { break }
-}
-if ($job.State -eq 'Running') { Say 'Explorer extraction is still running after five minutes; it is left to finish in the background' }
-else { Receive-Job $job | Out-Null }
+if (Wait-Job $job -Timeout 240) { Receive-Job $job | Out-Null } else { Say 'Explorer extraction did not finish in four minutes' }
 Remove-Job $job -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
-
-Say ''
 Say 'what Explorer left in the folder:'
 Get-ChildItem $out -Recurse -Force | ForEach-Object {
   $rel = $_.FullName.Substring($out.Length).TrimStart('\')
-  if ($_.PSIsContainer) { Say ("  [dir ] " + $rel + "  |  " + (Codes $rel)) }
-  else { Say ("  [file] " + $rel + "  (" + $_.Length + " bytes)  |  " + (Codes $rel)) }
+  if (-not $_.PSIsContainer) { Say ("  [file] " + $rel + "  (" + $_.Length + " bytes)  |  " + (Codes $rel)) }
 }
-$log | Set-Content (Join-Path $dir 'log-extract.txt')
-
-$exe = Get-ChildItem $out -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 1
-if (-not $exe) {
-  Say ''
-  Say 'Explorer produced no exe in the time allowed, so the rest of the check uses a fallback extraction to reach the program. This is not Explorer and is recorded as such.'
-  $fallback = Join-Path $dir 'fallback'
-  New-Item -ItemType Directory -Force $fallback | Out-Null
-  Expand-Archive -LiteralPath $zip.FullName -DestinationPath $fallback -Force
-  $exe = Get-ChildItem $fallback -Recurse -Filter *.exe | Sort-Object Length -Descending | Select-Object -First 1
-  Say ("fallback extraction reached: " + $exe.FullName)
-}
-if (-not $exe) { Say 'no exe anywhere in the delivered zip'; $log | Set-Content (Join-Path $dir 'log-run.txt'); exit 1 }
+$exe = Get-ChildItem $out -Recurse -Filter *.exe | Sort-Object Length -Descending | Select-Object -First 1
+if (-not $exe) { Say 'no exe in the folder'; $log | Set-Content (Join-Path $dir 'log-run.txt'); exit 1 }
 
 Say ''
-Say ("double-clicking: " + $exe.FullName)
-Say ("its characters: " + (Codes $exe.Name))
-
-# What kind of program it is, read from its own headers: subsystem 2 is a window, 3 is a console.
+Say ("the program is: " + $exe.FullName)
+Say ("its sha256: " + (Get-FileHash -Algorithm SHA256 -Path $exe.FullName).Hash.ToLower())
 try {
   $fs = [System.IO.File]::OpenRead($exe.FullName)
   $br = New-Object System.IO.BinaryReader($fs)
   $fs.Position = 0x3C; $peOff = $br.ReadInt32()
-  $fs.Position = $peOff + 4 + 20; $magic = $br.ReadUInt16()
   $fs.Position = $peOff + 4 + 20 + 68; $subsystem = $br.ReadUInt16()
   $fs.Dispose()
   $kind = switch ($subsystem) { 2 { 'a window program (no console)' } 3 { 'a console program (it opens a console window)' } default { 'subsystem ' + $subsystem } }
-  Say ("its header says it is " + $kind + ", PE magic 0x" + $magic.ToString('X'))
+  Say ("its header says it is " + $kind)
 } catch { Say ("could not read its header: " + $_.Exception.Message) }
 
 Shot 'before.png'
-
-# Explorer opens it, which is exactly what a double-click does, and returns at once. The sampling
-# happens here on the main thread so that a program which never gives control back still gets
-# photographed.
 $null = Start-Process -FilePath explorer.exe -ArgumentList ('"' + $exe.FullName + '"') -PassThru
+Start-Sleep -Seconds 5
+Shot 'smartscreen.png'
+Say ("5 s after the double-click, every window with a title: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '))
+
+$ss = WindowNamed 'protected your PC'
+if ($ss) {
+  Say ("the SmartScreen window says '" + $ss.Current.Name + "' and its text is:")
+  DumpText $ss 'SmartScreen'
+  Say (InvokeNamed $ss '^More info')
+  Start-Sleep -Seconds 3
+  Shot 'smartscreen-expanded.png'
+  $ss = WindowNamed 'protected your PC'
+  if ($ss) { Say ("after More info, its buttons are:"); DumpText $ss 'SmartScreen expanded'; Say (InvokeNamed $ss 'Run anyway') }
+  else { Say 'the SmartScreen window is gone after More info' }
+  Start-Sleep -Seconds 4
+  Shot 'after-run-anyway.png'
+  $ss = WindowNamed 'protected your PC'
+  if ($ss) { Say 'SmartScreen is still on screen' } else { Say 'SmartScreen is off the screen' }
+} else { Say 'no SmartScreen window appeared' }
+
+$proc = $null
+foreach ($p in Get-Process) { try { if ($p.Path -and $p.Path -eq $exe.FullName) { $proc = $p } } catch {} }
+if ($proc) { Say ("the program's process is running, id " + $proc.Id) } else { Say "no process of that program is running yet" }
+
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-foreach ($mark in @(300, 1500, 4500, 10500, 20500)) {
+foreach ($mark in @(1000, 4000, 10000, 20000, 40000, 60000, 90000)) {
   $wait = $mark - $sw.ElapsedMilliseconds
   if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+  if (-not $proc) { foreach ($p in Get-Process) { try { if ($p.Path -and $p.Path -eq $exe.FullName) { $proc = $p } } catch {} } }
+  $alive = 'no process'; $procId = 0
+  if ($proc) { $proc.Refresh(); $alive = (-not $proc.HasExited); $procId = $proc.Id }
+  Say ("")
+  Say ("at " + $mark + " ms: alive=" + $alive + " pid=" + $procId)
   $titled = (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '
-  $named = (Get-Process | Where-Object { $_.ProcessName -like '*3.3*' } | ForEach-Object { $_.ProcessName + ":" + $_.Id }) -join ' ; '
-  Say ("at " + $mark + " ms: programs of that name: " + $named + " | every window with a title: " + $titled)
-  Shot ("after-" + $mark + "ms.png")
+  Say ("  every window with a title: " + $titled)
+  if ($procId -ne 0) { foreach ($line in (OwnedWindows $procId)) { Say ("  " + $line) } }
+  Shot ("at-" + $mark + "ms.png")
 }
-Say 'done sampling'
+if ($proc) { $proc.Refresh(); if ($proc.HasExited) { Say ("the process exited with code " + $proc.ExitCode) } }
+Say 'done'
 $log | Set-Content (Join-Path $dir 'log-run.txt')
