@@ -101,16 +101,45 @@ Say ''
 Say ("double-clicking: " + $exe.FullName)
 Say ("its characters: " + (Codes $exe.Name))
 Shot 'before.png'
-$proc = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
-foreach ($step in @(@(300,'t03'), @(1200,'t15'), @(3000,'t45'), @(6000,'t105'), @(10000,'t205'))) {
-  Start-Sleep -Milliseconds $step[0]
-  $alive = -not $proc.HasExited
-  $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
-  [void]$pids.Add([uint32]$proc.Id)
-  Say ("at " + $step[1] + ": process alive=" + $alive + " windows=" + ([Win]::Windows($pids) -join ' ; '))
-  Shot ("after-" + $step[1] + ".png")
-}
-$proc.Refresh()
-if ($proc.HasExited) { Say ("the process exited with code " + $proc.ExitCode) }
-else { Say ("the process is still running, id " + $proc.Id + ", title '" + $proc.MainWindowTitle + "'") }
+
+# The launch and the sampling run in a job with a hard cap, so that a program which never returns
+# control is recorded as that rather than hanging the whole check.
+$watch = Start-Job -ScriptBlock {
+  param($exePath, $workDir, $shotDir)
+  Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+  function Snap($name) {
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+    $bmp.Save((Join-Path $shotDir $name), [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+  }
+  $lines = New-Object System.Collections.Generic.List[string]
+  $lines.Add("before the launch, windows with a title: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '))
+  $lines.Add("calling Start-Process now")
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $exePath
+  $psi.WorkingDirectory = $workDir
+  $psi.UseShellExecute = $true
+  $started = Get-Date
+  try { $p = [System.Diagnostics.Process]::Start($psi); $lines.Add("Start-Process returned after " + [int]((Get-Date) - $started).TotalMilliseconds + " ms, pid " + $p.Id) }
+  catch { $lines.Add("Start-Process threw: " + $_.Exception.Message); $p = $null }
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  foreach ($mark in @(300, 1500, 4500, 10500, 20500)) {
+    $wait = $mark - $sw.ElapsedMilliseconds
+    if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+    $alive = 'unknown'; if ($p) { $alive = -not $p.HasExited }
+    $titles = (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '
+    $own = ''; if ($p) { try { $own = $p.MainWindowTitle } catch { $own = '' } }
+    $lines.Add("at " + $mark + " ms: alive=" + $alive + " own title='" + $own + "' all titled windows: " + $titles)
+    Snap ("after-" + $mark + "ms.png")
+  }
+  if ($p) { $p.Refresh(); if ($p.HasExited) { $lines.Add("the process exited with code " + $p.ExitCode) } else { $lines.Add("the process is still running, id " + $p.Id) } }
+  $lines
+} -ArgumentList $exe.FullName, $exe.DirectoryName, $dir
+
+if (Wait-Job $watch -Timeout 180) { Receive-Job $watch | ForEach-Object { Say $_ } }
+else { Say 'the launch did not return within three minutes: the program never gave control back' }
+Remove-Job $watch -Force -ErrorAction SilentlyContinue
 $log | Set-Content (Join-Path $dir 'log-run.txt')
