@@ -310,10 +310,15 @@ $h = Start-Arke $twelve $false
 Start-Sleep 3
 Shot $h.window '11-pane-before-hover'
 $hframe = [W]::Frame($h.window)
+# The pointer has to come onto the row from somewhere else: one that is already there never enters
+# it, and the card never opens.
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.85), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.45))
+Start-Sleep 1
 [W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.225))
 Start-Sleep 3
 Shot $h.window '12-hover-card-over-pane'
-[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.b - 4))
+# Off the row, and the card goes: the pane has to come back to the page it kept.
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.50), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.62))
 Start-Sleep 4
 Shot $h.window '13-pane-back-after-hover'
 # The pane still answers to its own keys after the card: one turn shows the next spread, which only
