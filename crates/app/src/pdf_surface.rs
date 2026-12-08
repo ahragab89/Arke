@@ -552,12 +552,21 @@ mod surface {
             // Full screen is the window's, not the pane's surface: the page says when its pages
             // want the whole window, and says so again when the reader leaves.
             let handler = WebMessageReceivedEventHandler::create(Box::new(|_sender, args| {
-                let message = args
-                    .and_then(|a| unsafe { a.TryGetWebMessageAsString().ok() })
-                    // SAFETY: the browser owns the string; it is read here, not kept.
-                    .map(|text| unsafe { text.to_string() }.unwrap_or_default())
-                    .unwrap_or_default();
-                match message.as_str() {
+                let mut raw = PWSTR(std::ptr::null_mut());
+                let mut message = String::new();
+                if let Some(a) = args {
+                    // SAFETY: args belongs to this event, and the string it may write is read and
+                    // freed here, not kept.
+                    if unsafe { a.TryGetWebMessageAsString(&mut raw) }.is_ok() && !raw.is_null() {
+                        // SAFETY: the browser wrote this string and handed it over.
+                        message = unsafe { raw.to_string() }.unwrap_or_default();
+                        // SAFETY: the string is the browser's to free, and it is copied by now.
+                        unsafe { CoTaskMemFree(Some(raw.0 as *const std::ffi::c_void)) };
+                    }
+                }
+                // The page posts a plain string; a message that arrived quoted is read the same.
+                let message = message.trim().trim_matches('"');
+                match message {
                     "fill" => FILL.store(true, Ordering::Relaxed),
                     "unfill" => FILL.store(false, Ordering::Relaxed),
                     _ => {}
