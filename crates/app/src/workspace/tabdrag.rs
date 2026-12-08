@@ -254,7 +254,10 @@ fn crosses(from: usize, over: usize, pos: f32, start: f32, len: f32) -> bool {
 fn landing_place(tabs: &super::sidebar::TabsSnapshot, ix: usize) -> AnyElement {
     let from = tabs.dragged;
     let moved_on = from.is_some_and(|from| ix > from);
-    let line = div().absolute().bg(theme::signal()).rounded(theme::R_FULL);
+    // Blue, not the app's accent: the accent is Arke orange, and this line has to read as
+    // "it lands here" rather than "this is selected".
+    const DROP_BLUE: u32 = 0x2563eb;
+    let line = div().absolute().bg(gpui::rgb(DROP_BLUE)).rounded(theme::R_FULL);
     let line = if tabs.horizontal {
         line.top(theme::s_4())
             .bottom(theme::s_4())
