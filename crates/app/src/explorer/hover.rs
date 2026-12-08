@@ -400,14 +400,16 @@ impl Explorer {
                                 move |_bounds, _, _| {},
                                 move |bounds, (), window, _cx| {
                                     let scale = window.scale_factor();
-                                    let bar = theme::h_bar().0 + theme::s_8().0;
-                                    let pad = theme::s_12().0;
+                                    let bar = f32::from(theme::h_bar()) + f32::from(theme::s_8());
+                                    let pad = f32::from(theme::s_12());
                                     let frame = crate::pdf_surface::Frame {
-                                        x: ((bounds.origin.x.0 + pad) * scale).round() as i32,
-                                        y: ((bounds.origin.y.0 + bar) * scale).round() as i32,
-                                        width: ((bounds.size.width.0 - 2. * pad) * scale).round()
+                                        x: ((f32::from(bounds.origin.x) + pad) * scale).round()
                                             as i32,
-                                        height: ((bounds.size.height.0 - bar - pad) * scale)
+                                        y: ((f32::from(bounds.origin.y) + bar) * scale).round()
+                                            as i32,
+                                        width: ((f32::from(bounds.size.width) - 2. * pad) * scale)
+                                            .round() as i32,
+                                        height: ((f32::from(bounds.size.height) - bar - pad) * scale)
                                             .round() as i32,
                                     };
                                     match surface.clone() {
@@ -425,9 +427,9 @@ impl Explorer {
                             .absolute()
                             .top_0()
                             .left_0()
-                            .size_full()
-                            .child(pane),
-                        ),
+                            .size_full(),
+                        )
+                        .child(pane),
                 ),
             )
             .with_priority(2)
