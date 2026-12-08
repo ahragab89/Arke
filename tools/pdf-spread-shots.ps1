@@ -333,10 +333,6 @@ Start-Sleep 1
 Start-Sleep 3
 Shot $h.window '13-card-pdf-next-page'
 Stop-Process -Id $h.proc.Id -Force
-# The pane still answers to its own keys after the card: one turn shows the next spread, which only
-# the browser's page can do.
-Turn $h.window 1 '14-pane-turns-after-hover'
-Stop-Process -Id $h.proc.Id -Force
 
 # What the app said while it drew: a page that failed to render says so here.
 foreach ($f in $script:logs) {

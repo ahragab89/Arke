@@ -1467,6 +1467,11 @@ impl PreviewPane {
                 if bounds.size.height.clamp(pane_frame_min_h(), frame_h) != shown.height {
                     window.refresh();
                 }
+                // The card took the surface since this frame was built: draw the pane's own pages
+                // again, so the pane is not left blank underneath the card.
+                if !card && browser_draws && crate::pdf_surface::card_open() {
+                    window.refresh();
+                }
                 // The browser's window is a child of this one, so it stands where the frame is: the
                 // frame's bounds are logical pixels, the child window is placed in physical ones.
                 let scale = window.scale_factor();
