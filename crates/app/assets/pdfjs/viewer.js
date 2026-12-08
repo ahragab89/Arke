@@ -365,6 +365,13 @@ function setFullScreen(on) {
   document.body.classList.toggle("fill", on);
   byId("fill").classList.toggle("on", on);
   byId("fill").title = on ? "Leave full screen" : "Full screen";
+  // Full screen is the window's, not the pane's surface: the host grows the surface over the whole
+  // window, so the pages grow with it, and puts it back when the reader leaves.
+  try {
+    window.chrome?.webview?.postMessage(on ? "fill" : "unfill");
+  } catch (error) {
+    console.warn("fill:", error);
+  }
   relayout();
 }
 

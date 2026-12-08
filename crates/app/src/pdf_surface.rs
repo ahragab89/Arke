@@ -35,6 +35,7 @@ mod surface {
     use webview2_com::{
         CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
         CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
+        WebMessageReceivedEventHandler,
     };
     use windows::Win32::Foundation::{HINSTANCE, HWND, POINT, RECT};
     use windows::Win32::Graphics::Gdi::{GetStockObject, HBRUSH, MapWindowPoints, WHITE_BRUSH};
@@ -55,7 +56,7 @@ mod surface {
     const ASSETS: &[u8] = include_bytes!("../assets/pdfjs.zip");
 
     /// Written beside the extracted files, so a build with newer assets extracts over the old ones.
-    const STAMP: &str = "pdfjs-6.5.438-10";
+    const STAMP: &str = "pdfjs-6.5.438-11";
 
     /// COM is not initialized on this thread: not an answer about the runtime at all.
     const CO_E_NOTINITIALIZED: windows::core::HRESULT =
@@ -125,6 +126,15 @@ mod surface {
     /// Whether the hover card is up at all, whatever it shows. The pane reads this while it builds
     /// its frame, so it draws its own pages instead of a blank body the moment the card covers it.
     static CARD_UP: AtomicBool = AtomicBool::new(false);
+
+    /// The viewer's pages are in full screen: the surface covers the owner's whole client area
+    /// rather than the pane's box, so the pages grow the way a reader who pressed f expects.
+    static FILL: AtomicBool = AtomicBool::new(false);
+
+    /// Whether the viewer's pages have the whole window.
+    fn fill() -> bool {
+        FILL.load(Ordering::Relaxed)
+    }
 
     /// The hover card has opened or closed: the pane must not ask for the surface while it is up.
     pub(crate) fn set_card_up(up: bool) {
@@ -401,7 +411,7 @@ mod surface {
         /// The pane's frame, in the owner window's client pixels.
         frame: Frame,
         /// Where the window was last put, in screen pixels.
-        at: (i32, i32),
+        at: (i32, i32, i32, i32),
         shown: bool,
     }
 
@@ -539,6 +549,27 @@ mod surface {
                 let _ = webview.add_NavigationCompleted(&handler, &mut token);
             }
 
+            // Full screen is the window's, not the pane's surface: the page says when its pages
+            // want the whole window, and says so again when the reader leaves.
+            let handler = WebMessageReceivedEventHandler::create(Box::new(|_sender, args| {
+                let message = args
+                    .and_then(|a| unsafe { a.TryGetWebMessageAsString().ok() })
+                    // SAFETY: the browser owns the string; it is read here, not kept.
+                    .map(|text| unsafe { text.to_string() }.unwrap_or_default())
+                    .unwrap_or_default();
+                match message.as_str() {
+                    "fill" => FILL.store(true, Ordering::Relaxed),
+                    "unfill" => FILL.store(false, Ordering::Relaxed),
+                    _ => {}
+                }
+                Ok(())
+            }));
+            let mut token = Default::default();
+            // SAFETY: the handler is registered for the life of the webview.
+            unsafe {
+                let _ = webview.add_WebMessageReceived(&handler, &mut token);
+            }
+
             log::info!(
                 "the pane's PDF surface is up (pdf.js in WebView2): window {:?} of {:?}, \
                  client {}x{}",
@@ -554,7 +585,7 @@ mod surface {
                 webview,
                 document: None,
                 frame,
-                at: (i32::MIN, i32::MIN),
+                at: (i32::MIN, i32::MIN, 0, 0),
                 shown: false,
             })
         }
@@ -625,24 +656,33 @@ mod surface {
         /// window in the screen's, so the owner may have moved since the last time.
         fn reposition(&mut self) {
             let frame = self.frame;
-            let mut corner = POINT {
-                x: frame.x,
-                y: frame.y,
+            // Full screen gives the pages the whole window: the surface covers the owner's client
+            // area, with the pane behind it, instead of the pane's box.
+            let (x, y, width, height) = if fill() {
+                let mut client = RECT::default();
+                // SAFETY: the owner window belongs to this process; a stale handle only fails.
+                unsafe {
+                    let _ = GetClientRect(self.owner, &mut client);
+                }
+                (0, 0, client.right - client.left, client.bottom - client.top)
+            } else {
+                (frame.x, frame.y, frame.width, frame.height)
             };
+            let mut corner = POINT { x, y };
             // SAFETY: both windows belong to this process; a stale handle only makes the call fail.
             unsafe {
                 let _ = MapWindowPoints(Some(self.owner), None, std::slice::from_mut(&mut corner));
-                if (corner.x, corner.y) == self.at {
+                if (corner.x, corner.y, width, height) == self.at {
                     return;
                 }
-                self.at = (corner.x, corner.y);
+                self.at = (corner.x, corner.y, width, height);
                 let placed = SetWindowPos(
                     self.window,
                     Some(HWND_TOP),
                     corner.x,
                     corner.y,
-                    frame.width,
-                    frame.height,
+                    width,
+                    height,
                     SWP_NOACTIVATE,
                 );
                 // The webview fills the window, and the window just changed size.
@@ -657,8 +697,8 @@ mod surface {
                      placed {placed:?}",
                     corner.x,
                     corner.y,
-                    frame.width,
-                    frame.height,
+                    width,
+                    height,
                     rect
                 );
             }
@@ -666,6 +706,8 @@ mod surface {
 
         fn hide(&mut self) {
             self.shown = false;
+            // A surface that comes back is the pane's again until its page asks otherwise.
+            FILL.store(false, Ordering::Relaxed);
             // SAFETY: a stale handle only makes the call fail.
             unsafe {
                 let _ = ShowWindow(self.window, SW_HIDE);

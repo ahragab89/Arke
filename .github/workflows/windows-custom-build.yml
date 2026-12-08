@@ -18,8 +18,9 @@ jobs:
       # fill the surface with the two pages touching, adds full screen, paging and direction
       # controls to the viewer, the funnel's Video row, and the place a dragged tab will land in;
       # 5.1.8 gives every page its box before it paints, so a turn lands on the spread it means to
-      # and never on a gap where the surface shows through.
-      ARKE_VERSION: "5.1.8"
+      # and never on a gap where the surface shows through; 5.1.9 gives the pages the whole window
+      # in full screen, not just the pane's surface.
+      ARKE_VERSION: "5.1.9"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
