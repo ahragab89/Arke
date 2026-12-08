@@ -1440,10 +1440,14 @@ impl PreviewPane {
         // pane's own reader has never had. The hover card keeps Arke's reader, and so does the pane
         // on a machine without the runtime. The browser draws in a window of its own over this one,
         // so anything drawn above the pane - Quick Look, the hover card - has to take it down first.
-        let browser = !self.props.card
-            && !self.props.look_open
+        // The card draws its PDF the same way, in the same browser: the card is a box inside this
+        // window, so the surface's window simply stands where the card's body is. One surface
+        // serves both - the card owns it while it is up, and the pane waits for it to go.
+        let card = self.props.card;
+        let browser = !self.props.look_open
             && matches!(&preview.body, PreviewBody::Pdf(_))
-            && crate::pdf_surface::available();
+            && crate::pdf_surface::available()
+            && (card || !crate::pdf_surface::card_open());
         let surface = if browser {
             Some((preview.path.clone(), crate::prefs::pdf_spread()))
         } else {
@@ -1476,8 +1480,13 @@ impl PreviewPane {
                     Some((path, spread)) => {
                         let owner = crate::shell::window_ref(window)
                             .map_or(0, crate::shell::WindowRef::raw);
-                        crate::pdf_surface::show(owner, frame, &path, spread);
+                        if card {
+                            crate::pdf_surface::show_card(owner, frame, &path, spread);
+                        } else {
+                            crate::pdf_surface::show(owner, frame, &path, spread);
+                        }
                     }
+                    None if card => crate::pdf_surface::hide_card(),
                     None => crate::pdf_surface::hide(),
                 }
             },

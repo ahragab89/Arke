@@ -20,7 +20,7 @@
 mod surface {
     use std::io::Cursor;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
@@ -116,6 +116,41 @@ mod surface {
     /// the pane would never hear that it can stop drawing its own pages.
     static HIDDEN: AtomicBool = AtomicBool::new(false);
 
+    /// When the hover card last asked for the surface, in milliseconds since the epoch; zero when
+    /// it is not asking. The card is a box drawn inside the very window this surface stands over,
+    /// so all it can say is "mine, this frame": a request that is not being renewed belongs to a
+    /// card that has gone.
+    static CARD_AT: AtomicU64 = AtomicU64::new(0);
+
+    fn now_ms() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_millis() as u64)
+    }
+
+    /// Whether the hover card is up with a PDF in it, which is when it owns the surface.
+    pub(crate) fn card_open() -> bool {
+        let at = CARD_AT.load(Ordering::Relaxed);
+        at != 0 && now_ms().saturating_sub(at) < 250
+    }
+
+    /// Shows `path` on `frame` because the hover card's body is there. The card and the pane share
+    /// one browser and one page at a time: no second WebView2, no second warm-up.
+    pub(crate) fn show_card(owner: isize, frame: Frame, path: &Path, spread: bool) {
+        CARD_AT.store(now_ms(), Ordering::Relaxed);
+        show(owner, frame, path, spread);
+    }
+
+    /// The hover card is not a PDF any more, or has gone: the surface goes with it, and the pane
+    /// may ask for it again on its next frame.
+    pub(crate) fn hide_card() {
+        CARD_AT.store(0, Ordering::Relaxed);
+        HIDDEN.store(true, Ordering::Relaxed);
+        if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
+            let _ = ask.send(Ask::Hide);
+        }
+    }
+
     /// Whether the pane can hand its PDF surface to the browser at all: the WebView2 runtime is
     /// installed (asked once) and the browser has not failed since.
     pub(crate) fn available() -> bool {
@@ -178,6 +213,11 @@ mod surface {
 
     /// Takes the surface down: the pane is showing something that is not a PDF.
     pub(crate) fn hide() {
+        // The card is drawn inside this window and wins while it is up: a pane that is showing
+        // something else must not take the surface away from the card above it.
+        if card_open() {
+            return;
+        }
         // Only the window goes down; the loaded page stays.
         HIDDEN.store(true, Ordering::Relaxed);
         if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
@@ -646,7 +686,7 @@ mod surface {
 }
 
 #[cfg(windows)]
-pub(crate) use surface::{Frame, available, hide, live, show};
+pub(crate) use surface::{Frame, available, card_open, hide, hide_card, live, show, show_card};
 
 /// Not Windows: there is no browser to hand the pane to, and the pane keeps drawing its own pages.
 #[cfg(not(windows))]
@@ -677,3 +717,14 @@ pub(crate) fn show(_owner: isize, _frame: Frame, _path: &std::path::Path, _sprea
 
 #[cfg(not(windows))]
 pub(crate) fn hide() {}
+
+#[cfg(not(windows))]
+pub(crate) fn card_open() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub(crate) fn show_card(_owner: isize, _frame: Frame, _path: &std::path::Path, _spread: bool) {}
+
+#[cfg(not(windows))]
+pub(crate) fn hide_card() {}
