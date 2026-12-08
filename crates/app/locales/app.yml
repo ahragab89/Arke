@@ -498,6 +498,22 @@ scope.contents_unavailable_hint:
   es: El índice solo conoce los nombres. Busque en esta carpeta o en sus subcarpetas para buscar dentro de los archivos.
   pt-BR: O índice só conhece nomes. Pesquise nesta pasta ou nas subpastas para procurar dentro dos arquivos.
   ja: インデックスには名前しかありません。ファイルの中身を検索するには、このフォルダーまたはサブフォルダーを検索してください。
+filter.video:
+  en: Video (mp4 and more)
+  zh-TW: 影片（mp4 等）
+  zh-CN: 视频（mp4 等）
+  ja: ビデオ（mp4 など）
+  de: Video (mp4 und mehr)
+  es: Vídeo (mp4 y más)
+  pt-BR: Vídeo (mp4 e mais)
+filter.add_type_hint:
+  en: Type an extension like .psd to add it here
+  zh-TW: 輸入 .psd 這類副檔名即可加入
+  zh-CN: 输入 .psd 这类扩展名即可加入
+  ja: .psd などの拡張子を入力すると追加できます
+  de: Eine Endung wie .psd eingeben, um sie aufzunehmen
+  es: Escribe una extensión como .psd para añadirla
+  pt-BR: Digite uma extensão como .psd para adicioná-la
 filter.type:
   en: Type
   zh-TW: 類型
