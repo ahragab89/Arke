@@ -946,6 +946,10 @@ pub(crate) struct Settings {
     /// earlier one on the right (the way an Arabic book reads), and the pane twice as wide so a
     /// page keeps its size.
     pub(crate) pdf_single_page: bool,
+    /// A PDF spread reads right to left: the earlier page of an opening on the right, the way an
+    /// Arabic book reads. Off: left to right, the earlier page on the left. The PDF viewer's
+    /// direction button flips it.
+    pub(crate) pdf_rtl: bool,
     /// The details under the preview (type, size, dates, location). Off: the preview takes their
     /// room, and the pane's own button brings them back.
     pub(crate) preview_details: bool,
@@ -1270,6 +1274,7 @@ impl Default for Settings {
             preview_pane: false,
             preview_on_select: true,
             pdf_single_page: false,
+            pdf_rtl: true,
             preview_details: true,
             external_preview: String::new(),
             search_default: crate::explorer::scope::Scope::default(),

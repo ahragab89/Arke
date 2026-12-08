@@ -55,7 +55,7 @@ mod surface {
     const ASSETS: &[u8] = include_bytes!("../assets/pdfjs.zip");
 
     /// Written beside the extracted files, so a build with newer assets extracts over the old ones.
-    const STAMP: &str = "pdfjs-6.5.438-8";
+    const STAMP: &str = "pdfjs-6.5.438-9";
 
     /// COM is not initialized on this thread: not an answer about the runtime at all.
     const CO_E_NOTINITIALIZED: windows::core::HRESULT =
@@ -307,14 +307,15 @@ mod surface {
         text.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    /// The URL the viewer is opened at: the document as a URL of its own, and whether a row holds
-    /// two pages.
+    /// The URL the viewer is opened at: the document as a URL of its own, whether a row holds two
+    /// pages, and which way round they read.
     fn viewer_url(name: &str, spread: bool) -> String {
         let file = utf8_percent_encode(name, URL_SET).to_string();
         let document = format!("https://{DOC_HOST}/{file}");
         let query = utf8_percent_encode(&document, URL_SET).to_string();
         let spread = u8::from(spread);
-        format!("https://{VIEWER_HOST}/viewer.html?doc={query}&spread={spread}")
+        let dir = if crate::prefs::pdf_rtl() { "rtl" } else { "ltr" };
+        format!("https://{VIEWER_HOST}/viewer.html?doc={query}&spread={spread}&dir={dir}")
     }
 
     fn run(receiver: Receiver<Ask>) {
@@ -394,7 +395,9 @@ mod surface {
         window: HWND,
         controller: ICoreWebView2Controller,
         webview: ICoreWebView2,
-        document: Option<(PathBuf, bool)>,
+        /// The document on show: its path, whether a row holds two pages, and which way round they
+        /// read. Any of the three changing is a navigation.
+        document: Option<(PathBuf, bool, bool)>,
         /// The pane's frame, in the owner window's client pixels.
         frame: Frame,
         /// Where the window was last put, in screen pixels.
@@ -576,8 +579,9 @@ mod surface {
                     );
                 }
             }
-            let changed = self.document.as_ref() != Some(&(path.to_path_buf(), spread));
-            self.document = Some((path.to_path_buf(), spread));
+            let rtl = crate::prefs::pdf_rtl();
+            let changed = self.document.as_ref() != Some(&(path.to_path_buf(), spread, rtl));
+            self.document = Some((path.to_path_buf(), spread, rtl));
             if changed {
                 LIVE.store(false, Ordering::Relaxed);
                 // A new document is a fresh attempt: one navigation that did not land must not

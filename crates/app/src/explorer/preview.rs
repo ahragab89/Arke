@@ -323,18 +323,25 @@ pub(crate) enum PageTurn {
     Last,
 }
 
-/// The two pages of a two-page view, left slot first: the lower page number on the right and the
-/// one after it on the left, so a book written right to left reads in order (1 right, 2 left; then
-/// 3 right, 4 left). A last page with nothing after it keeps the right half.
-pub(crate) const fn spread_pages(page: u32, pages: u32) -> [Option<u32>; 2] {
+/// The two pages of a two-page view, left slot first, in the order `rtl` asks for: the earlier
+/// page on the right for a book that reads right to left (1 right, 2 left; then 3 right, 4 left),
+/// on the left for one that reads left to right (1 left, 2 right). A last page with nothing after
+/// it keeps the earlier page's half.
+pub(crate) const fn spread_pages_dir(page: u32, pages: u32, rtl: bool) -> [Option<u32>; 2] {
     if pages == 0 {
         return [None, None];
     }
-    let right = page - page % 2;
-    let left = right + 1;
+    let earlier = page - page % 2;
+    let later = earlier + 1;
+    let (left, right) = if rtl { (later, earlier) } else { (earlier, later) };
     let left_slot = if left < pages { Some(left) } else { None };
     let right_slot = if right < pages { Some(right) } else { None };
     [left_slot, right_slot]
+}
+
+/// [`spread_pages_dir`] with the direction the reader has chosen (the viewer's direction button).
+pub(crate) fn spread_pages(page: u32, pages: u32) -> [Option<u32>; 2] {
+    spread_pages_dir(page, pages, crate::prefs::pdf_rtl())
 }
 
 /// The lower page number of the spread `page` belongs to: where a turn in a spread lands.

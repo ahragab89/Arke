@@ -31,7 +31,13 @@ use crate::workspace::TooltipBelowExt as _;
 
 /// Most extension values the panel lists: a folder with a hundred extensions is narrowed by
 /// typing the one term instead of scanning a list.
-pub(super) const MAX_VALUES: usize = 8;
+pub(super) const MAX_VALUES: usize = 24;
+
+/// The extensions the Video row filters on: one click for the kinds a folder of clips holds,
+/// rather than ticking them one at a time.
+pub(super) const VIDEO_EXTS: &[&str] = &[
+    "mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "3gp", "ogv",
+];
 
 fn panel_w() -> gpui::Pixels {
     crate::theme::scaled_px(230.)
@@ -85,6 +91,13 @@ impl Explorer {
         let mut out: Vec<(String, usize)> = counts.into_iter().collect();
         out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         out.truncate(MAX_VALUES);
+        // A type the box filters on that this folder holds none of keeps its row, so a type the
+        // reader added by typing it is there to see and to uncheck.
+        for ext in self.funnel_chosen() {
+            if !out.iter().any(|(name, _)| name.eq_ignore_ascii_case(&ext)) {
+                out.push((ext, 0));
+            }
+        }
         out
     }
 
@@ -93,12 +106,11 @@ impl Explorer {
         iq::Query::parse(&self.query, crate::platform::sys::clock()).ext
     }
 
-    /// The panel's choices in order, as drawn: the extensions, the sizes, the dates, then
-    /// Contents.
+    /// The panel's choices in order, as drawn: the Video row, the extensions, the sizes, the dates,
+    /// then Contents.
     pub(super) fn funnel_choices(&self) -> Vec<Choice> {
-        let mut out: Vec<Choice> = (0..self.funnel_exts().len())
-            .map(Choice::FunnelExt)
-            .collect();
+        let mut out: Vec<Choice> = vec![Choice::FunnelVideo];
+        out.extend((0..self.funnel_exts().len()).map(Choice::FunnelExt));
         out.push(Choice::FunnelSize(None));
         out.extend(SizePreset::ALL.map(|p| Choice::FunnelSize(Some(p))));
         out.push(Choice::FunnelDate(None));
@@ -148,6 +160,25 @@ impl Explorer {
             exts.remove(at);
         } else {
             exts.push(ext.to_owned());
+        }
+        let term = (!exts.is_empty()).then(|| format!("ext:{}", exts.join(";")));
+        self.set_funnel_term(Facet::Type, term.as_deref(), cx);
+    }
+
+    /// A Video row: every video extension at once, or none of them.
+    pub(super) fn toggle_funnel_video(&mut self, cx: &mut Context<Self>) {
+        let mut exts = self.funnel_chosen();
+        let all = VIDEO_EXTS
+            .iter()
+            .all(|video| exts.iter().any(|chosen| chosen.eq_ignore_ascii_case(video)));
+        if all {
+            exts.retain(|chosen| !VIDEO_EXTS.iter().any(|video| video.eq_ignore_ascii_case(chosen)));
+        } else {
+            for video in VIDEO_EXTS {
+                if !exts.iter().any(|chosen| chosen.eq_ignore_ascii_case(video)) {
+                    exts.push((*video).to_owned());
+                }
+            }
         }
         let term = (!exts.is_empty()).then(|| format!("ext:{}", exts.join(";")));
         self.set_funnel_term(Facet::Type, term.as_deref(), cx);
@@ -290,7 +321,7 @@ impl Explorer {
                         ("funnel-ext", ix).into(),
                         selector,
                         label.into(),
-                        Some(count.to_string()),
+                        (count > 0).then(|| count.to_string()),
                         checked,
                         mark(Choice::FunnelExt(ix)),
                         cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -350,6 +381,26 @@ impl Explorer {
                 }),
             )
         }));
+        let video_on = VIDEO_EXTS
+            .iter()
+            .all(|video| chosen.iter().any(|c| c.eq_ignore_ascii_case(video)));
+        let video_row = check_row(
+            ("funnel-video", 0usize).into(),
+            "funnel-video".to_owned(),
+            t!("filter.video"),
+            None,
+            video_on,
+            mark(Choice::FunnelVideo),
+            cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.toggle_funnel_video(cx);
+            }),
+        );
+        let add_hint = div()
+            .px(theme::s_8())
+            .py(theme::s_2())
+            .text_size(theme::fs_11())
+            .text_color(theme::text_subtle())
+            .child(t!("filter.add_type_hint").to_string());
         let contents = check_row(
             "funnel-contents".into(),
             "funnel-contents".to_owned(),
@@ -379,7 +430,9 @@ impl Explorer {
             .child(super::viewopts::section_label(super::filters::facet_name(
                 Facet::Type,
             )))
+            .child(video_row)
             .children(ext_rows)
+            .child(add_hint)
             .child(divider())
             .child(super::viewopts::section_label(super::filters::facet_name(
                 Facet::Size,

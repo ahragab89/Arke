@@ -227,7 +227,16 @@ impl PreviewPane {
             // The opening the current page belongs to, laid out the way the pane lays it out.
             let [left, right] = super::spread_pages(view.page, view.render.pages);
             let area = self.look_pdf_area();
+            // The two pages are one opening, so they are sized together and meet at the gutter:
+            // the pair takes the stage's height, and of its width the share two pages have, so no
+            // page is wider than half of it. Nothing is left between them.
             let half = gpui::size(area.width / 2., area.height);
+            let sheet = fit_rect(
+                Bounds::new(Point::default(), half),
+                view.render.width,
+                view.render.height,
+            )
+            .size;
             let picture = |page: u32| -> Option<&PdfPage> {
                 if page == view.page {
                     return Some(&view.render);
@@ -237,12 +246,12 @@ impl PreviewPane {
                     .filter(|(shown, _)| *shown == page)
                     .map(|(_, render)| render)
             };
-            let sheet = |page: Option<u32>| -> AnyElement {
+            let leaf = |page: Option<u32>| -> AnyElement {
                 let Some(page) = page else {
                     return div().into_any_element();
                 };
                 match picture(page) {
-                    Some(render) => Self::pdf_page_view(render, half, true, false),
+                    Some(render) => Self::pdf_page_view(render, sheet, true, false),
                     // Still rendering: a blank sheet of the page's shape.
                     None => div()
                         .size_full()
@@ -255,25 +264,24 @@ impl PreviewPane {
             };
             return div()
                 .size_full()
-                .pt(pdf_pad())
-                .px(pdf_pad())
-                .pb(pdf_pad_bottom())
                 .flex()
                 .flex_row()
-                .gap(pdf_pad())
+                .justify_center()
+                .items_center()
+                .gap(gpui::px(0.))
                 .child(
                     div()
-                        .w(half.width)
-                        .h(area.height)
+                        .w(sheet.width)
+                        .h(sheet.height)
                         .flex_none()
-                        .child(sheet(left)),
+                        .child(leaf(left)),
                 )
                 .child(
                     div()
-                        .w(half.width)
-                        .h(area.height)
+                        .w(sheet.width)
+                        .h(sheet.height)
                         .flex_none()
-                        .child(sheet(right)),
+                        .child(leaf(right)),
                 )
                 .children(controls)
                 .into_any_element();
@@ -341,20 +349,89 @@ impl PreviewPane {
     pub(super) fn page_controls(view: &PdfView, cx: &mut Context<Self>) -> AnyElement {
         let page = view.pending.map_or(view.page, |(page, _)| page);
         let pages = view.render.pages;
-        Self::page_pill(
+        // A spread is two pages on screen, so the pill counts the opening rather than one page.
+        let label = if crate::prefs::pdf_spread() && pages > 1 {
+            let start = super::opening_start(page);
+            let last = (start + 2).min(pages);
+            t!(
+                "preview.pages_of",
+                from = arke_core::format::format_count(start as usize + 1),
+                to = arke_core::format::format_count(last as usize),
+                pages = arke_core::format::format_count(pages as usize)
+            )
+            .into_owned()
+        } else {
             t!(
                 "preview.page_of",
                 page = arke_core::format::format_count(page as usize + 1),
                 pages = arke_core::format::format_count(pages as usize)
             )
-            .into_owned(),
-            (page > 0, page + 1 < pages),
-            [
-                ("ql-prev-page", t!("preview.prev_page").into_owned()),
-                ("ql-next-page", t!("preview.next_page").into_owned()),
-            ],
-            cx,
+            .into_owned()
+        };
+        let dir_tip = t!("preview.pdf_direction").to_string();
+        floating(
+            div()
+                .id("ql-pages")
+                .child(super::super::ghost_button(
+                    "ql-prev-page",
+                    crate::assets::Icon::ArrowLeft,
+                    page > 0,
+                    t!("preview.prev_page").into_owned(),
+                    cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.turn_pdf_page(PageTurn::Prev, cx);
+                    }),
+                ))
+                .child(
+                    div()
+                        .min_w(crate::theme::scaled_px(96.))
+                        .px(theme::s_4())
+                        .flex()
+                        .justify_center()
+                        .child(label),
+                )
+                .child(super::super::ghost_button(
+                    "ql-next-page",
+                    crate::assets::Icon::ArrowRight,
+                    page + 1 < pages,
+                    t!("preview.next_page").into_owned(),
+                    cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.turn_pdf_page(PageTurn::Next, cx);
+                    }),
+                ))
+                // Which way the spread reads: right to left, the way an Arabic book does, or left
+                // to right. The pane's PDF surface reads the same way.
+                .child(
+                    div()
+                        .id("ql-pdf-dir")
+                        .debug_selector(|| "ql-pdf-dir".to_owned())
+                        .a11y_button(dir_tip.clone())
+                        .h(crate::theme::h_ctl())
+                        .px(theme::s_8())
+                        .flex()
+                        .items_center()
+                        .rounded(crate::theme::R_FULL)
+                        .cursor_pointer()
+                        .text_size(theme::fs_11())
+                        .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
+                        .tooltip_below(dir_tip)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.toggle_pdf_direction(cx);
+                        }))
+                        .child(if crate::prefs::pdf_rtl() {
+                            "RTL"
+                        } else {
+                            "LTR"
+                        }),
+                ),
+            false,
         )
+    }
+
+    /// The spread's reading direction: right to left (an Arabic book) or left to right. Saved, so
+    /// the pane's PDF surface and the next window open the same way.
+    pub(super) fn toggle_pdf_direction(&mut self, cx: &mut Context<Self>) {
+        super::pane::set_preview_setting(|st| st.pdf_rtl = !st.pdf_rtl, cx);
+        cx.notify();
     }
 
     /// Floating previous / `label` / next pill at the bottom of the stage; the buttons turn pages

@@ -310,6 +310,8 @@ pub(super) enum Choice {
     SortFolder(crate::settings::FolderOrder),
     /// Funnel: the nth extension of the panel's list.
     FunnelExt(usize),
+    /// Funnel: the Video row, which picks every video extension at once.
+    FunnelVideo,
     /// Funnel: a size preset (`None`: any size).
     FunnelSize(Option<arke_core::index_query::SizePreset>),
     /// Funnel: a date preset (`None`: any date).

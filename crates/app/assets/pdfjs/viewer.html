@@ -9,8 +9,12 @@
     <div id="error" hidden></div>
     <div id="bar">
       <button id="sidebar" title="Thumbnails" aria-label="Thumbnails">&#9776;</button>
-      <input id="page" type="text" inputmode="numeric" value="1" aria-label="Page" />
+      <span class="sep"></span>
+      <button id="prev" title="Previous pages" aria-label="Previous pages">&#8592;</button>
+      <span id="pages" title="Pages on screen">1</span>
       <span id="count">/ 0</span>
+      <input id="page" type="text" inputmode="numeric" value="1" aria-label="Page" />
+      <button id="next" title="Next pages" aria-label="Next pages">&#8594;</button>
       <span class="sep"></span>
       <button id="zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
       <select id="zoom" aria-label="Zoom">
@@ -26,7 +30,10 @@
         <option value="4">400%</option>
       </select>
       <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <span class="sep"></span>
       <button id="spread" title="Two pages" aria-label="Two pages">&#9707;</button>
+      <button id="dir" title="Reading direction" aria-label="Reading direction">RTL</button>
+      <button id="fill" title="Full screen" aria-label="Full screen">&#9974;</button>
       <button id="rotate" title="Rotate" aria-label="Rotate">&#8635;</button>
       <span class="sep"></span>
       <input id="find" type="search" placeholder="Find" aria-label="Find" />

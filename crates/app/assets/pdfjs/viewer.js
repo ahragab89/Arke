@@ -3,7 +3,8 @@
 // two pages, rotate, search with previous and next, and a thumbnails sidebar.
 //
 // The spread is ours, not pdf.js's: a row holds the lower page number on the right and the next
-// one on its left, which is the order Arke already draws a spread in.
+// one on its left, which is the order Arke already draws a spread in. The two pages of an opening
+// touch — no gap, no shadow down the gutter — and full screen gives them the whole surface.
 
 import "./compat.mjs";
 import * as pdfjs from "./pdf.min.mjs";
@@ -15,6 +16,26 @@ pdfjs.GlobalWorkerOptions.workerSrc = "./worker-boot.mjs";
 const params = new URLSearchParams(location.search);
 const docUrl = params.get("doc") ?? "";
 let spread = params.get("spread") !== "0";
+
+// Right to left unless the surface says otherwise: the earlier page of an opening on the right,
+// the way an Arabic book reads. The toolbar's direction button is remembered in this browser
+// profile, so a reader who wants left to right keeps it across documents and restarts.
+const DIR_KEY = "arke.pdf.direction";
+function storedDirection() {
+  try {
+    return localStorage.getItem(DIR_KEY);
+  } catch {
+    return null;
+  }
+}
+function storeDirection(value) {
+  try {
+    localStorage.setItem(DIR_KEY, value);
+  } catch {
+    // A profile that refuses storage keeps the choice for this document only.
+  }
+}
+let direction = storedDirection() ?? (params.get("dir") === "ltr" ? "ltr" : "rtl");
 
 const byId = (id) => document.getElementById(id);
 const rowsEl = byId("rows");
@@ -39,6 +60,7 @@ let query = "";
 let hits = [];
 let hitAt = -1;
 let relayoutTimer = 0;
+let fullScreen = false;
 
 // pdf.js builds its exceptions on a prototype made with `new Error`, so their `stack` is the one
 // that prototype was made with, not where the failure was: the message and the code are what says
@@ -100,7 +122,7 @@ function layout() {
   const perRow = spread ? 2 : 1;
   for (let first = 1; first <= count; first += perRow) {
     const rowEl = document.createElement("div");
-    rowEl.className = spread ? "row rtl" : "row";
+    rowEl.className = spread ? (direction === "rtl" ? "row rtl" : "row ltr") : "row";
     const pages = [];
     for (let i = 0; i < perRow; i += 1) {
       const num = first + i;
@@ -116,6 +138,8 @@ function layout() {
     rows.push({ el: rowEl, pages });
   }
   byId("spread").classList.toggle("on", spread);
+  byId("dir").textContent = direction === "rtl" ? "RTL" : "LTR";
+  byId("fill").classList.toggle("on", fullScreen);
   watch();
   scrollToPage(keep, false);
 }
@@ -136,13 +160,11 @@ function watch() {
 }
 
 function targetBox() {
-  const pad = 24;
+  // The pages of an opening meet at the gutter, so the pane's width is shared out between them
+  // with nothing left between: each page gets its half of the surface exactly.
   const columns = spread ? 2 : 1;
-  // The vertical scrollbar takes its width out of the pane and appears once the pages are there, so
-  // a row is measured a scrollbar short of the pane rather than a scrollbar past it.
-  const allowance = 16;
-  const width = Math.max(80, (view.clientWidth - pad - allowance - (columns - 1) * 8) / columns);
-  const height = Math.max(80, view.clientHeight - pad);
+  const width = Math.max(80, view.clientWidth / columns);
+  const height = Math.max(80, view.clientHeight);
   return { width, height };
 }
 
@@ -202,12 +224,26 @@ function rowOf(page) {
   return rows.find((row) => row.pages.some((entry) => entry && entry.num === page));
 }
 
+/// What the toolbar says about where the reader is: one page, or the two of the opening on screen,
+/// and how many the document has.
+function showPosition(page) {
+  const row = rowOf(Math.min(Math.max(1, page), count));
+  const shown = row ? row.pages.filter(Boolean).map((entry) => entry.num) : [page];
+  const first = shown.length ? shown[0] : page;
+  const last = shown.length ? shown[shown.length - 1] : page;
+  pageBox.value = String(first);
+  const range = shown.length > 1 ? `${first}\u2013${last}` : String(first);
+  countBox.textContent = `/ ${count}`;
+  countBox.title = `${range} / ${count}`;
+  byId("pages").textContent = range;
+}
+
 function scrollToPage(page, smooth = true) {
   const row = rowOf(Math.min(Math.max(1, page), count));
   if (!row) return;
   currentPage = page;
-  pageBox.value = String(page);
-  view.scrollTo({ top: row.el.offsetTop - 12, behavior: smooth ? "smooth" : "auto" });
+  showPosition(page);
+  view.scrollTo({ top: row.el.offsetTop, behavior: smooth ? "smooth" : "auto" });
   highlightThumb(page);
 }
 
@@ -248,7 +284,7 @@ function onScroll() {
   const page = pageInView();
   if (page !== currentPage) {
     currentPage = page;
-    pageBox.value = String(page);
+    showPosition(page);
     highlightThumb(page);
   }
 }
@@ -277,6 +313,27 @@ function stepZoom(direction) {
 function toggleSpread() {
   spread = !spread;
   layout();
+}
+
+/// Right to left, or left to right: which half of the opening the earlier page sits on.
+function toggleDirection() {
+  direction = direction === "rtl" ? "ltr" : "rtl";
+  storeDirection(direction);
+  layout();
+}
+
+/// Full screen: the pages take the whole surface and the toolbar shows itself when the pointer
+/// comes to the top edge. Esc, the button, or F leaves it.
+function setFullScreen(on) {
+  fullScreen = on;
+  document.body.classList.toggle("fill", on);
+  byId("fill").classList.toggle("on", on);
+  byId("fill").title = on ? "Leave full screen" : "Full screen";
+  relayout();
+}
+
+function toggleFullScreen() {
+  setFullScreen(!fullScreen);
 }
 
 function rotate() {
@@ -404,7 +461,11 @@ function wire() {
   byId("zoom-out").addEventListener("click", () => stepZoom(-1));
   byId("zoom-in").addEventListener("click", () => stepZoom(1));
   byId("spread").addEventListener("click", toggleSpread);
+  byId("dir").addEventListener("click", toggleDirection);
+  byId("fill").addEventListener("click", toggleFullScreen);
   byId("rotate").addEventListener("click", rotate);
+  byId("prev").addEventListener("click", () => turn(-1));
+  byId("next").addEventListener("click", () => turn(1));
   byId("find-prev").addEventListener("click", () => nextHit(-1));
   byId("find-next").addEventListener("click", () => nextHit(1));
   zoomBox.addEventListener("change", () => setZoom(zoomBox.value));
@@ -432,6 +493,17 @@ function wire() {
       event.preventDefault();
       findBox.focus();
       findBox.select();
+      return;
+    }
+    if (event.key === "Escape" && fullScreen) {
+      event.preventDefault();
+      setFullScreen(false);
+      return;
+    }
+    if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey) {
+      if (event.target === pageBox || event.target === findBox) return;
+      event.preventDefault();
+      toggleFullScreen();
       return;
     }
     if (event.target === pageBox || event.target === findBox) return;

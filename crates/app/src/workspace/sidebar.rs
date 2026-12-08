@@ -270,6 +270,9 @@ pub(super) struct TabsSnapshot {
     pub(super) reorder: Rc<crate::reorder::Reorder<u64>>,
     /// Where the tabs are drawn (`Workspace::tab_layout`).
     pub(super) layout: Rc<std::cell::RefCell<super::tabmove::TabLayoutCache>>,
+    /// The tabs are on the strip on top rather than in this list: a tab dragged over them shows
+    /// where it will land sideways rather than up and down.
+    pub(super) horizontal: bool,
 }
 
 impl PartialEq for TabsSnapshot {
@@ -809,6 +812,7 @@ impl Workspace {
             dragged: self.tab_drag.tab,
             reorder: Rc::clone(&self.tab_drag.tabs),
             layout: Rc::clone(&self.tab_layout),
+            horizontal: Self::horizontal_tabs(cx),
         };
         SidebarProps {
             home_open: self.home_open(),

@@ -6,6 +6,7 @@
   --text: #1b1b1b;
   --subtle: #5f5f5f;
   --accent: #2f6fd0;
+  --stage: #eeeeee;
 }
 
 * { box-sizing: border-box; }
@@ -51,9 +52,11 @@ html, body {
    gives way first, the page box stays narrow, and the count never wraps. */
 #bar #page { width: 34px; }
 #bar #count { white-space: nowrap; }
+#bar #pages { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #bar #zoom { max-width: 88px; }
 #bar #find { flex: 1 1 48px; min-width: 36px; }
 #bar #hits { white-space: nowrap; }
+#bar #dir { min-width: 34px; font-size: 11px; letter-spacing: 0.02em; }
 
 
 #bar button {
@@ -113,19 +116,24 @@ html, body {
 #thumbs .thumb canvas { display: block; width: 100%; height: auto; }
 #thumbs .thumb span { display: block; text-align: center; color: var(--subtle); }
 
-#view { flex: 1; overflow-y: auto; overflow-x: hidden; background: #eeeeee; }
+#view { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--stage); }
 
-#rows { padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+/* The opening is the pair, so the pages touch: no gap between them and nothing between the rows,
+   which leaves the blank stage only outside the pair, never through the middle of a book. */
+#rows { padding: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
 
-.row { display: flex; align-items: flex-start; gap: 8px; }
+.row { display: flex; align-items: flex-start; gap: 0; }
 .row.rtl { flex-direction: row-reverse; }
 
 .page {
   position: relative;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
+
+/* A sheet's edge would draw a seam down the gutter of a spread, where the two pages meet. */
+.row .page { box-shadow: none; }
+.row:not(:has(.page + .page)) .page { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 
 .page canvas { display: block; }
 
@@ -162,3 +170,25 @@ html, body {
   justify-content: center;
   color: var(--subtle);
 }
+
+/* Full screen: the pages have the whole surface. The bar stays as a strip over the top that shows
+   itself when the pointer comes to that edge (or the keyboard is on it), so there is always a way
+   back out without hunting for a key. */
+body.fill #bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+body.fill #bar:hover,
+body.fill #bar:focus-within {
+  opacity: 1;
+}
+
+body.fill #wrap { height: 100%; }
+
+body.fill #view { background: #1b1b1b; }

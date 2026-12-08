@@ -248,6 +248,35 @@ fn crosses(from: usize, over: usize, pos: f32, start: f32, len: f32) -> bool {
     (from < over && pos > mid) || (from > over && pos < mid)
 }
 
+/// The place a dragged tab will land in, drawn while it is held: a grey sheet where it will sit
+/// and a blue line on the side it came from, so the drop is decided by the picture rather than by
+/// letting go and looking.
+fn landing_place(tabs: &super::sidebar::TabsSnapshot, ix: usize) -> AnyElement {
+    let from = tabs.dragged;
+    let moved_on = from.is_some_and(|from| ix > from);
+    let line = div().absolute().bg(theme::signal()).rounded(theme::R_FULL);
+    let line = if tabs.horizontal {
+        line.top(theme::s_4())
+            .bottom(theme::s_4())
+            .w(gpui::px(2.))
+            .when(moved_on, |d| d.right(gpui::px(1.)))
+            .when(!moved_on, |d| d.left(gpui::px(1.)))
+    } else {
+        line.left(theme::s_4())
+            .right(theme::s_4())
+            .h(gpui::px(2.))
+            .when(moved_on, |d| d.bottom(gpui::px(1.)))
+            .when(!moved_on, |d| d.top(gpui::px(1.)))
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(theme::r_8())
+        .bg(theme::wash_strong())
+        .child(line)
+        .into_any_element()
+}
+
 impl Workspace {
     /// A tab reports its bounds during a drag: the dragged tab moves here once its midline is
     /// crossed.
@@ -473,6 +502,9 @@ impl Sidebar {
             .id(("tab-slot", ix))
             .relative()
             .child(super::tabmove::slot_recorder(&tabs.layout, id))
+            // Where the tab will land, said before he lets go: the place itself as a grey sheet,
+            // with a blue line on the side it came from.
+            .when(lifted, |d| d.child(landing_place(tabs, ix)))
             .on_drag_move(self.on_window(
                 move |this, e: &DragMoveEvent<DraggedTab>, _: &mut Window, cx| {
                     this.on_tab_drag_move(id, e, cx);

@@ -1800,7 +1800,7 @@ fn pane_state_button(
 
 /// A change to the preview's own settings, saved the way the settings panel's switches save
 /// theirs.
-fn set_preview_setting(f: impl FnOnce(&mut crate::settings::Settings), cx: &mut gpui::App) {
+pub(super) fn set_preview_setting(f: impl FnOnce(&mut crate::settings::Settings), cx: &mut gpui::App) {
     crate::settings::SettingsStore::global(cx).update(cx, |s, cx| s.update(f, cx));
 }
 

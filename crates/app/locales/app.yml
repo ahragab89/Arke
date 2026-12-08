@@ -9238,6 +9238,14 @@ preview.gzip_size:
   es: Tamaño original
   pt-BR: Tamanho original
   ja: 元のサイズ
+preview.pdf_direction:
+  en: Reading direction
+  zh-TW: 閱讀方向
+  zh-CN: 阅读方向
+  de: Leserichtung
+  es: Dirección de lectura
+  pt-BR: Direção de leitura
+  ja: 読み方向
 preview.page_of:
   en: "Page %{page} of %{pages}"
   zh-TW: "第 %{page} 頁，共 %{pages} 頁"
