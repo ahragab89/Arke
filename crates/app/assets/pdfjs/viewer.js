@@ -58,6 +58,9 @@ let thumbWatcher = null;
 let currentPage = 1;
 let query = "";
 let hits = [];
+// The box one page takes at the current zoom, from page 1: a row has its real height from the
+// first frame, so a turn lands on the page it means to instead of on a gap.
+let boxSize = null;
 let hitAt = -1;
 let relayoutTimer = 0;
 let fullScreen = false;
@@ -140,8 +143,10 @@ function layout() {
   byId("spread").classList.toggle("on", spread);
   byId("dir").textContent = direction === "rtl" ? "RTL" : "LTR";
   byId("fill").classList.toggle("on", fullScreen);
+  for (const row of rows) for (const entry of row.pages) if (entry) applyBox(entry);
   watch();
   scrollToPage(keep, false);
+  updateBox();
 }
 
 function watch() {
@@ -173,6 +178,37 @@ function scaleFor(base) {
   if (zoomMode === "page") return Math.min(box.width / base.width, box.height / base.height);
   if (zoomMode === "width") return box.width / base.width;
   return Number(zoomMode) || 1;
+}
+
+/// Sizes a page that has not painted yet to the last known page box: its white sheet is there
+/// from the first frame, so the column is never short and nothing shows through where it belongs.
+function applyBox(entry) {
+  if (!boxSize || entry.rendered) return;
+  entry.el.style.width = `${boxSize.width}px`;
+  entry.el.style.height = `${boxSize.height}px`;
+  entry.textDiv.style.width = `${boxSize.width}px`;
+  entry.textDiv.style.height = `${boxSize.height}px`;
+  entry.canvas.style.width = `${boxSize.width}px`;
+  entry.canvas.style.height = `${boxSize.height}px`;
+}
+
+/// Reads the box one page takes at the current zoom and hands it to every page that has not
+/// painted, then puts the reader back on the spread they were on: the rows above may have grown.
+async function updateBox() {
+  if (!doc) return;
+  try {
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1, rotation });
+    const viewport = page.getViewport({ scale: scaleFor(base), rotation });
+    const width = Math.round(viewport.width);
+    const height = Math.round(viewport.height);
+    if (boxSize && boxSize.width === width && boxSize.height === height) return;
+    boxSize = { width, height };
+    for (const row of rows) for (const entry of row.pages) if (entry) applyBox(entry);
+    scrollToPage(currentPage, false);
+  } catch (error) {
+    console.warn("page box:", error);
+  }
 }
 
 async function renderPage(entry) {

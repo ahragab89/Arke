@@ -16,8 +16,10 @@ jobs:
       # 5.1.5 keeps that page when the hover card, Quick Look or the pane's Close takes the
       # surface down; 5.1.6 gives the hover card that same surface for a PDF; 5.1.7 makes a spread
       # fill the surface with the two pages touching, adds full screen, paging and direction
-      # controls to the viewer, the funnel's Video row, and the place a dragged tab will land in.
-      ARKE_VERSION: "5.1.7"
+      # controls to the viewer, the funnel's Video row, and the place a dragged tab will land in;
+      # 5.1.8 gives every page its box before it paints, so a turn lands on the spread it means to
+      # and never on a gap where the surface shows through.
+      ARKE_VERSION: "5.1.8"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:

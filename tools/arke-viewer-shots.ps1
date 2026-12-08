@@ -287,42 +287,64 @@ function DragTab($window, [int] $from, [int] $to, [string] $name) {
   Shot $window ($name + '-dropped')
 }
 
-$VK_RIGHT = 0x27; $VK_END = 0x23; $VK_F = 0x46
+# A shot of the window as it is this instant, without waiting for the browser: the state worth
+# seeing after a turn is the one that is gone a second later.
+function FastShot($window, $name) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  $f = [W]::Frame($window); $pad = 24
+  $width = $f.r - $f.l + 2 * $pad; $height = $f.b - $f.t + 2 * $pad
+  $bmp = New-Object Drawing.Bitmap $width, $height; $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($f.l - $pad, $f.t - $pad, 0, 0, $bmp.Size); $bmp.Save("$out\$name.png")
+  $g.Dispose(); $bmp.Dispose()
+  Log "fast shot $name"
+}
 
-# ── The viewer: two pages, right to left, filling the surface with nothing between them ──────────
+# One key, then the shot: Right and Left turn one spread, which is how he reads.
+function Step($window, [byte] $vk, [string] $name) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  [W]::Key($vk)
+  Start-Sleep 2
+  FastShot $window $name
+}
+
+# ── Every spread of a twelve-page document, forward to the end and back ─────────────────────────
 $a = Start-Arke $twelve $false
-Shot $a.window 'v1-pane-spread'
-[W]::SetForegroundWindow($a.window) | Out-Null
-[W]::Key(0x20)
-Start-Sleep 4
-Shot $a.window 'v2-quicklook-spread'
-# The pill: the opening it is on, and the direction control beside the two arrows.
-ClickControl $a.window 'Reading direction' 'v3-quicklook-left-to-right'
-ClickControl $a.window 'Reading direction' 'v4-quicklook-right-to-left'
-[W]::SetForegroundWindow($a.window) | Out-Null
-[W]::Key(0x1B)
-Start-Sleep 2
-# Full screen in the pane's own viewer: f, with the pointer over the pages.
+Shot $a.window 'p1-spread-1-2'
 PanePoint $a.window
-[W]::Key($VK_F)
-Start-Sleep 3
-Shot $a.window 'v5-pane-full-screen'
-[W]::Key($VK_F)
+# The turn itself: the window straight after Right, before the next spread has painted.
+[W]::Key(0x27)
+FastShot $a.window 'p2-flip-in-progress'
 Start-Sleep 2
-# The funnel: the Video row, the folder's own types, and the line for another type.
-ClickControl $a.window 'Filter' 'v6-funnel-video'
+FastShot $a.window 'p3-spread-3-4'
+Step $a.window 0x27 'p4-spread-5-6'
+Step $a.window 0x27 'p5-spread-7-8'
+Step $a.window 0x27 'p6-spread-9-10'
+Step $a.window 0x27 'p7-spread-11-12'
+Step $a.window 0x27 'p8-past-the-end'
+Step $a.window 0x25 'p9-back-9-10'
+Step $a.window 0x25 'p10-back-7-8'
+Step $a.window 0x25 'p11-back-5-6'
+Step $a.window 0x25 'p12-back-3-4'
+Step $a.window 0x25 'p13-back-1-2'
+
+# ── Full screen mid-document, with a turn inside it ─────────────────────────────────────────────
+Step $a.window 0x27 'p14-forward-3-4'
+Step $a.window 0x27 'p15-forward-5-6'
 [W]::SetForegroundWindow($a.window) | Out-Null
+[W]::Key(0x46)
+Start-Sleep 2
+FastShot $a.window 'p16-full-screen-mid'
+[W]::Key(0x27)
+FastShot $a.window 'p17-full-screen-flip'
+Start-Sleep 2
+FastShot $a.window 'p18-full-screen-after'
+[W]::Key(0x46)
+Start-Sleep 2
+
+# ── Quick Look mid-document ─────────────────────────────────────────────────────────────────────
+[W]::Key(0x20)
+Start-Sleep 3
+Shot $a.window 'p19-quicklook-mid'
 [W]::Key(0x1B)
 Start-Sleep 1
 Stop-Process -Id $a.proc.Id -Force
-
-# ── Tabs on top: three tabs, and one dragged along the strip ────────────────────────────────────
-$t = Start-Arke $twelve $false 'horizontal'
-foreach ($i in 1..2) {
-  Combo $t.window 0x11 0x54
-  [W]::Key(0x0D)
-  Start-Sleep 3
-}
-Shot $t.window 'v7-tabs-on-top'
-DragTab $t.window 0 2 'v8-tab-drag-landing-place'
-Stop-Process -Id $t.proc.Id -Force

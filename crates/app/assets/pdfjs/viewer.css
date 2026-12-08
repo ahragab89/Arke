@@ -191,4 +191,6 @@ body.fill #bar:focus-within {
 
 body.fill #wrap { height: 100%; }
 
-body.fill #view { background: #1b1b1b; }
+/* Full screen keeps the same light stage: a page that is still painting shows paper, and the
+   surface never turns into a black hole between one spread and the next. */
+body.fill #view { background: var(--stage); }
