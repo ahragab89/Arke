@@ -1,40 +1,12 @@
 # Unzip the delivered file with Windows Explorer's own extraction, then double-click the program
-# and photograph what a person would see.
+# and photograph what a person would see. The extraction runs in a background job so that a shell
+# dialog cannot hang the check: the desktop is photographed while it runs.
 $ErrorActionPreference = 'Continue'
 $dir = 'D:\check'
 $out = Join-Path $dir 'extracted'
 $log = New-Object System.Collections.Generic.List[string]
 function Say($line) { $log.Add($line); Write-Host $line }
 function Codes($s) { ([int[]][char[]]$s | ForEach-Object { 'U+{0:X4}' -f $_ }) -join ' ' }
-
-New-Item -ItemType Directory -Force $out | Out-Null
-$zip = Get-ChildItem $dir -Filter *.zip | Select-Object -First 1
-if (-not $zip) { Say 'no zip found'; $log | Set-Content (Join-Path $dir 'log-extract.txt'); exit 1 }
-Say ("the downloaded file is: " + $zip.Name)
-Say ("its characters: " + (Codes $zip.Name))
-Say ("its size: " + $zip.Length + " bytes")
-
-# Explorer's own extraction engine, the same one behind right-click > Extract All.
-$shell = New-Object -ComObject Shell.Application
-$src = $shell.NameSpace($zip.FullName)
-$dst = $shell.NameSpace($out)
-$dst.CopyHere($src.Items(), 0x14)
-$before = -1
-for ($i = 0; $i -lt 120; $i++) {
-  Start-Sleep -Milliseconds 500
-  $count = @(Get-ChildItem $out -Recurse -Force -ErrorAction SilentlyContinue).Count
-  if ($count -gt 0 -and $count -eq $before) { break }
-  $before = $count
-}
-Start-Sleep 2
-Say ''
-Say 'what Explorer left in the folder:'
-Get-ChildItem $out -Recurse -Force | ForEach-Object {
-  $rel = $_.FullName.Substring($out.Length).TrimStart('\')
-  if ($_.PSIsContainer) { Say ("  [dir ] " + $rel + "  |  " + (Codes $rel)) }
-  else { Say ("  [file] " + $rel + "  (" + $_.Length + " bytes)  |  " + (Codes $rel)) }
-}
-$log | Set-Content (Join-Path $dir 'log-extract.txt')
 
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @"
@@ -55,10 +27,11 @@ public class Win {
     EnumWindows((h, l) => {
       if (!IsWindowVisible(h)) return true;
       uint pid; GetWindowThreadProcessId(h, out pid);
-      if (!pids.Contains(pid)) return true;
       var t = new StringBuilder(512); GetWindowText(h, t, 512);
       var c = new StringBuilder(256); GetClassName(h, c, 256);
-      found.Add("class=" + c + " title=" + t + " pid=" + pid);
+      string cls = c.ToString();
+      if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Windows.UI.Core.CoreWindow" || cls == "ApplicationFrameWindow") return true;
+      found.Add((pids != null && pids.Contains(pid) ? "OURS " : "") + "class=" + cls + " title=" + t + " pid=" + pid);
       return true;
     }, IntPtr.Zero);
     return found;
@@ -77,8 +50,53 @@ function Shot($name) {
   Say ("shot " + $name)
 }
 
-$exe = Get-ChildItem $out -Recurse -Filter *.exe | Sort-Object Length -Descending | Select-Object -First 1
-if (-not $exe) { Say 'no exe in the folder'; exit 1 }
+New-Item -ItemType Directory -Force $out | Out-Null
+$zip = Get-ChildItem $dir -Filter *.zip | Select-Object -First 1
+if (-not $zip) { Say 'no zip found'; $log | Set-Content (Join-Path $dir 'log-extract.txt'); exit 1 }
+Say ("the downloaded file is: " + $zip.Name)
+Say ("its characters: " + (Codes $zip.Name))
+Say ("its size: " + $zip.Length + " bytes")
+
+# Explorer's own extraction engine, the same one behind right-click > Extract All.
+$job = Start-Job -ScriptBlock {
+  param($zipPath, $outDir)
+  $shell = New-Object -ComObject Shell.Application
+  $shell.NameSpace($outDir).CopyHere($shell.NameSpace($zipPath).Items(), 0x14)
+} -ArgumentList $zip.FullName, $out
+$waited = 0
+foreach ($mark in @(20, 60, 150, 300)) {
+  while ($waited -lt $mark -and $job.State -eq 'Running') { Start-Sleep -Seconds 5; $waited += 5 }
+  $count = @(Get-ChildItem $out -Recurse -Force -ErrorAction SilentlyContinue).Count
+  Say ("Explorer extraction at " + $waited + "s: state=" + $job.State + " items=" + $count + " windows=" + ([Win]::Windows($null) -join ' ; '))
+  Shot ("extract-" + $waited + "s.png")
+  if ($job.State -ne 'Running') { break }
+}
+if ($job.State -eq 'Running') { Say 'Explorer extraction is still running after five minutes; it is left to finish in the background' }
+else { Receive-Job $job | Out-Null }
+Remove-Job $job -Force -ErrorAction SilentlyContinue
+Start-Sleep 2
+
+Say ''
+Say 'what Explorer left in the folder:'
+Get-ChildItem $out -Recurse -Force | ForEach-Object {
+  $rel = $_.FullName.Substring($out.Length).TrimStart('\')
+  if ($_.PSIsContainer) { Say ("  [dir ] " + $rel + "  |  " + (Codes $rel)) }
+  else { Say ("  [file] " + $rel + "  (" + $_.Length + " bytes)  |  " + (Codes $rel)) }
+}
+$log | Set-Content (Join-Path $dir 'log-extract.txt')
+
+$exe = Get-ChildItem $out -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 1
+if (-not $exe) {
+  Say ''
+  Say 'Explorer produced no exe in the time allowed, so the rest of the check uses a fallback extraction to reach the program. This is not Explorer and is recorded as such.'
+  $fallback = Join-Path $dir 'fallback'
+  New-Item -ItemType Directory -Force $fallback | Out-Null
+  Expand-Archive -LiteralPath $zip.FullName -DestinationPath $fallback -Force
+  $exe = Get-ChildItem $fallback -Recurse -Filter *.exe | Sort-Object Length -Descending | Select-Object -First 1
+  Say ("fallback extraction reached: " + $exe.FullName)
+}
+if (-not $exe) { Say 'no exe anywhere in the delivered zip'; $log | Set-Content (Join-Path $dir 'log-run.txt'); exit 1 }
+
 Say ''
 Say ("double-clicking: " + $exe.FullName)
 Say ("its characters: " + (Codes $exe.Name))
@@ -89,8 +107,7 @@ foreach ($step in @(@(300,'t03'), @(1200,'t15'), @(3000,'t45'), @(6000,'t105'), 
   $alive = -not $proc.HasExited
   $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
   [void]$pids.Add([uint32]$proc.Id)
-  $wins = [Win]::Windows($pids)
-  Say ("at " + $step[1] + ": process alive=" + $alive + " windows=" + ($wins -join ' ; '))
+  Say ("at " + $step[1] + ": process alive=" + $alive + " windows=" + ([Win]::Windows($pids) -join ' ; '))
   Shot ("after-" + $step[1] + ".png")
 }
 $proc.Refresh()
