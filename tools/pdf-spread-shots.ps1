@@ -302,6 +302,25 @@ Start-Sleep 3
 Shot $g.window '10-hover-pdf-card'
 Stop-Process -Id $g.proc.Id -Force
 
+# The hover card takes the pane's surface down while it is up, and the pane has to come back to it
+# when the card goes: the same document, still drawn by pdf.js with its toolbar and its spread,
+# not the single raster page the pane falls back to when the browser is not drawing.
+$h = Start-Arke $twelve $false
+[W]::SetForegroundWindow($h.window) | Out-Null
+Start-Sleep 3
+Shot $h.window '11-pane-before-hover'
+$hframe = [W]::Frame($h.window)
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.t + ($hframe.b - $hframe.t) * 0.225))
+Start-Sleep 3
+Shot $h.window '12-hover-card-over-pane'
+[W]::MoveTo([int]($hframe.l + ($hframe.r - $hframe.l) * 0.30), [int]($hframe.b - 4))
+Start-Sleep 4
+Shot $h.window '13-pane-back-after-hover'
+# The pane still answers to its own keys after the card: one turn shows the next spread, which only
+# the browser's page can do.
+Turn $h.window 1 '14-pane-turns-after-hover'
+Stop-Process -Id $h.proc.Id -Force
+
 # What the app said while it drew: a page that failed to render says so here.
 foreach ($f in $script:logs) {
   if (Test-Path $f) {

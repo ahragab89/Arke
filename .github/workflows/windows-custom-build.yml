@@ -12,8 +12,10 @@ jobs:
       ARKE_RELEASES_REPO: ""
       # The version the build reports: the exe's file version, the window title ("Arke v5.1.0")
       # and the About box. Stage 4 was v4; 5.1.0 adds editing a Word document's text in the pane;
-      # 5.1.4 adds the pane's pdf.js surface with its toolbar, over the spread Arke orders.
-      ARKE_VERSION: "5.1.4"
+      # 5.1.4 adds the pane's pdf.js surface with its toolbar, over the spread Arke orders;
+      # 5.1.5 keeps that page when the hover card, Quick Look or the pane's Close takes the
+      # surface down, so the pane comes back to pdf.js instead of its own raster page.
+      ARKE_VERSION: "5.1.5"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:

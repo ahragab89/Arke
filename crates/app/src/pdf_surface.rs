@@ -110,6 +110,12 @@ mod surface {
     /// The browser could not be had after all: the pane keeps drawing its own pages.
     static BROKEN: AtomicBool = AtomicBool::new(false);
 
+    /// Something else is over the pane for now - the hover card, Quick Look, a summary of the
+    /// selection - and the surface's window is down while it is. The page itself stays loaded: a
+    /// hide must not throw it away, because showing the same document again navigates nothing and
+    /// the pane would never hear that it can stop drawing its own pages.
+    static HIDDEN: AtomicBool = AtomicBool::new(false);
+
     /// Whether the pane can hand its PDF surface to the browser at all: the WebView2 runtime is
     /// installed (asked once) and the browser has not failed since.
     pub(crate) fn available() -> bool {
@@ -131,8 +137,10 @@ mod surface {
                 // asks with one, so let it decide instead of keeping the pane on Arke's reader.
                 Err(error) if error.code() == CO_E_NOTINITIALIZED => true,
                 Err(error) => {
-                    log::warn!("the WebView2 runtime check failed: {error}");
-                    false
+                    // The check failing says nothing about the runtime itself: let the surface's
+                    // own thread try, and leave the pane on its own pages only if it cannot.
+                    log::warn!("the WebView2 runtime check failed: {error}; trying anyway");
+                    true
                 }
             }
         });
@@ -141,7 +149,7 @@ mod surface {
 
     /// Whether the browser is showing a page, so the pane draws nothing under it.
     pub(crate) fn live() -> bool {
-        LIVE.load(Ordering::Relaxed)
+        LIVE.load(Ordering::Relaxed) && !HIDDEN.load(Ordering::Relaxed)
     }
 
     /// Puts the surface on `frame` of `owner`'s window, showing `path` in it.
@@ -154,6 +162,9 @@ mod surface {
             log::warn!("pane pdf surface: the window has no handle");
             return;
         }
+        // The pane wants the surface back: the page it left is still in the browser, so this is
+        // all it takes for the pane to stop drawing its own pages again.
+        HIDDEN.store(false, Ordering::Relaxed);
         let Some(ask) = inbox() else {
             return;
         };
@@ -167,7 +178,8 @@ mod surface {
 
     /// Takes the surface down: the pane is showing something that is not a PDF.
     pub(crate) fn hide() {
-        LIVE.store(false, Ordering::Relaxed);
+        // Only the window goes down; the loaded page stays.
+        HIDDEN.store(true, Ordering::Relaxed);
         if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
             let _ = ask.send(Ask::Hide);
         }
@@ -455,6 +467,8 @@ mod surface {
                 let landed = ok && arrived.as_bool();
                 LIVE.store(landed, Ordering::Relaxed);
                 if landed {
+                    // A page that landed settles it, whatever a superseded navigation said.
+                    BROKEN.store(false, Ordering::Relaxed);
                     log::info!("pane pdf surface: the page is in the browser");
                 } else {
                     log::warn!("pane pdf surface: the page did not load in the browser");
@@ -512,6 +526,9 @@ mod surface {
             self.document = Some((path.to_path_buf(), spread));
             if changed {
                 LIVE.store(false, Ordering::Relaxed);
+                // A new document is a fresh attempt: one navigation that did not land must not
+                // keep the pane on its own pages for the rest of the session.
+                BROKEN.store(false, Ordering::Relaxed);
                 let url = wide(&viewer_url(&name, spread));
                 // SAFETY: the URL string outlives the call.
                 unsafe { self.webview.Navigate(PCWSTR(url.as_ptr())) }?;
