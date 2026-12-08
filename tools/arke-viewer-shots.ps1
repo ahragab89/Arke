@@ -1,0 +1,328 @@
+# Screenshots of a real Arke window showing what the viewer and the file list do, so each thing he
+# asked for can be seen instead of argued from the code: a spread that fills the surface with the
+# two pages touching, full screen in the pane's own viewer, the page count and the direction
+# control, the funnel's Video row, and the place a dragged tab will land in. Used by
+# arke-viewer-shots.yml.
+$ErrorActionPreference = 'Stop'
+$out = Join-Path $PWD 'shots'
+New-Item -ItemType Directory -Force $out | Out-Null
+function Log($m) { Write-Host $m; Add-Content "$out\log.txt" $m }
+# The browser puts the page into its window a few seconds after the pane opens a document, and until
+# it does the pane still shows the page Arke draws itself. A shot waits for the browser's page, so
+# what is captured is the browser rather than the reader underneath it.
+function PageCount() {
+  if ($script:logs.Count -eq 0) { return 0 }
+  $log = $script:logs[-1]
+  if (-not (Test-Path $log)) { return 0 }
+  @(Get-Content $log | Select-String -SimpleMatch 'the page is in the browser').Count
+}
+function Wait-Page([int] $was = 0) {
+  for ($i = 0; $i -lt 60; $i++) {
+    if ((PageCount) -gt $was) { return }
+    Start-Sleep -Milliseconds 500
+  }
+  Log 'the page never came into the browser'
+}
+$build = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuild
+$script:logs = @()
+Log "OS build $build"
+
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class W {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int s);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  delegate bool Each(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr l);
+  static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static R Frame(IntPtr h) { R r; DwmGetWindowAttribute(h, 9, out r, 16); return r; }
+  public static int HideConsoles() {
+    int n = 0;
+    EnumWindows((h, l) => { if (IsWindowVisible(h) && Class(h) == "ConsoleWindowClass") { ShowWindow(h, 6); n++; } return true; }, IntPtr.Zero);
+    return n;
+  }
+  public static IntPtr WindowOf(uint pid) {
+    IntPtr best = IntPtr.Zero; long area = 0;
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p == pid && IsWindowVisible(h) && Class(h) != "ConsoleWindowClass") {
+        R r; GetWindowRect(h, out r); long a = (long)(r.r - r.l) * (r.b - r.t);
+        if (a > area) { area = a; best = h; }
+      }
+      return true;
+    }, IntPtr.Zero);
+    return best;
+  }
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
+  // The pointer onto a spot, so the pane under it takes the focus and the wheel.
+  public static void MoveTo(int x, int y) { SetCursorPos(x, y); }
+  public static void Click() {
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(60);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  }
+  // The button held down, for a drag that has to be photographed before it is let go.
+  public static void Down() { mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); }
+  public static void Up() { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
+  public static void Combo(byte mod, byte key) {
+    keybd_event(mod, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(80);
+    keybd_event(key, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(80);
+    keybd_event(key, 0, 2, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(80);
+    keybd_event(mod, 0, 2, UIntPtr.Zero);
+  }
+  // Positive notches scroll down: one row of the page list each.
+  public static void Wheel(int notches) {
+    for (int i = 0; i < Math.Abs(notches); i++) {
+      mouse_event(0x0800, 0, 0, notches > 0 ? -120 : 120, UIntPtr.Zero);
+      System.Threading.Thread.Sleep(60);
+    }
+  }
+  // A key press to whatever holds the focus: Right turns the PDF page, End goes to the last spread.
+  public static void Key(byte vk) {
+    keybd_event(vk, 0, 1, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(40);
+    keybd_event(vk, 0, 3, UIntPtr.Zero);
+  }
+}
+'@
+[W]::SetProcessDPIAware() | Out-Null
+
+$root = Join-Path $env:RUNNER_TEMP 'arke-rtl'
+Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+
+# One folder per document: the folder's first item is the one the pane opens.
+function Fixture([string] $name, [int] $pages) {
+  $dir = Join-Path $root $name
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  python tools/make-test-pdf.py $pages (Join-Path $dir 'numbers.pdf') | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "the test PDF was not written: $name" }
+  return $dir
+}
+$twelve = Fixture 'twelve' 12
+$book = Fixture 'book' 334
+$even = Fixture 'even' 4
+$odd = Fixture 'odd' 5
+$word = Join-Path $root 'word'
+New-Item -ItemType Directory -Force $word | Out-Null
+python tools/make-test-docx.py (Join-Path $word 'word-test.docx')
+if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
+
+function Start-Arke([string] $folder, [bool] $single, [string] $layout = 'vertical') {
+  $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
+  # The window has to clear the taskbar: one that reaches under it hides the pane's bottom row,
+  # which is where the controls the shots are about live.
+  Add-Type -AssemblyName System.Windows.Forms
+  $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $winW = [Math]::Min(1100, $wa.Width - 40)
+  $winH = [Math]::Min(760, $wa.Height - 40)
+  Log "work area $($wa.Width)x$($wa.Height), window ${winW}x${winH}"
+  $settings = @{ whats_new_auto = $false; keep_running = $false; update_auto = $false
+    open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
+    preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
+    sidebar_collapsed = $true; preview_width = 640; tab_layout = $layout; one_tab_per_folder = $false
+    window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
+  [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
+  $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
+  $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
+  $err = Join-Path $env:RUNNER_TEMP ("arke-" + [guid]::NewGuid().ToString('N') + ".err")
+  $outf = "$err.out"
+  $proc = Start-Process (Join-Path $PWD 'target\debug\arke.exe') $folder -PassThru -RedirectStandardError $err -RedirectStandardOutput $outf
+  $script:logs += $err
+  $window = [IntPtr]::Zero
+  for ($i = 0; $i -lt 120 -and $window -eq [IntPtr]::Zero; $i++) {
+    Start-Sleep -Milliseconds 500; $window = [W]::WindowOf([uint32]$proc.Id)
+  }
+  if ($window -eq [IntPtr]::Zero) { throw "no Arke window for $folder" }
+  Start-Sleep 7
+  Log "consoles minimized: $([W]::HideConsoles())"
+  Start-Sleep 1
+  # Nothing is selected when the folder opens, so the pane says "Select an item to preview it".
+  # Down selects the first item and the pane opens it.
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::Key(0x28)
+  Start-Sleep 4
+  return @{ proc = $proc; window = $window }
+}
+
+function Shot($window, $name) {
+  Wait-Page 0
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  $f = [W]::Frame($window); $pad = 24
+  $width = $f.r - $f.l + 2 * $pad; $height = $f.b - $f.t + 2 * $pad
+  $bmp = New-Object Drawing.Bitmap $width, $height; $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($f.l - $pad, $f.t - $pad, 0, 0, $bmp.Size); $bmp.Save("$out\$name.png")
+  $g.Dispose(); $bmp.Dispose()
+  Log "shot $name ($width x $height)"
+}
+
+# The pane's own controls, by the name they give a screen reader: the pointer onto the middle of
+# the control's box, one click, then a shot of what the pane does.
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+function ClickControl($window, [string] $name, [string] $shot) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+  $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($null -eq $el) { Log "no control named $name"; return }
+  # Invoke first: a control at the window's bottom edge can sit outside the screen, where a mouse
+  # click would land on nothing. The pointer click is the fallback for controls that cannot invoke.
+  $r = $el.Current.BoundingRectangle
+  $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  $invoked = $false
+  $was = PageCount
+  try {
+    $pattern = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    $pattern.Invoke()
+    $invoked = $true
+  } catch {
+    [W]::MoveTo($x, $y)
+    Start-Sleep 1
+    [W]::Click()
+  }
+  Start-Sleep 3
+  Log "clicked $name at $x,$y invoked=$invoked"
+  # One page and Two pages load the document again in the browser.
+  if ($name -match 'page') { Wait-Page $was }
+  Shot $window $shot
+}
+
+function Press($window, [byte] $vk, [string] $name) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::Key($vk)
+  Start-Sleep 2
+  Shot $window $name
+}
+
+# The pointer over the preview pane, which is the right-hand part of the window, and one click so
+# the pane takes the focus the wheel and the keys need.
+function PanePoint($window) {
+  $f = [W]::Frame($window)
+  $x = [int]($f.l + ($f.r - $f.l) * 0.80)
+  $y = [int]($f.t + ($f.b - $f.t) * 0.45)
+  [W]::MoveTo($x, $y)
+  Start-Sleep 1
+  [W]::Click()
+  Start-Sleep 1
+  Log "pointer on the pane at $x,$y"
+}
+
+# The pane's Right key turns one spread, which is how the reader moves through the document; the
+# key goes to the browser's window now, so this is also the check that the viewer took the key.
+function Turn($window, [int] $turns, [string] $name) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  PanePoint $window
+  for ($i = 0; $i -lt $turns; $i++) {
+    [W]::Key(0x27)
+    Start-Sleep -Milliseconds 400
+  }
+  Start-Sleep 2
+  Shot $window $name
+}
+
+
+# A key with a modifier held, for Ctrl+T: a new tab.
+function Combo($window, [byte] $mod, [byte] $key) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::Combo($mod, $key)
+  Start-Sleep 2
+}
+
+# The tabs on the strip, by the name they give a screen reader, with the box each one occupies.
+function Tabs($window) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)
+  $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  $out = @()
+  foreach ($el in $found) { $out += @{ name = $el.Current.Name; box = $el.Current.BoundingRectangle } }
+  return $out
+}
+
+# One tab dragged along the strip and held there, so the place it will land in is in the shot
+# before the button comes up.
+function DragTab($window, [int] $from, [int] $to, [string] $name) {
+  $tabs = Tabs $window
+  Log "tabs: $($tabs.Count)"
+  foreach ($t in $tabs) { Log ("  tab " + $t.name + " at " + $t.box.X + "," + $t.box.Y) }
+  if ($tabs.Count -le [Math]::Max($from, $to)) { Log "not enough tabs to drag $from to $to"; return }
+  $a = $tabs[$from].box; $b = $tabs[$to].box
+  $ax = [int]($a.X + $a.Width / 2); $ay = [int]($a.Y + $a.Height / 2)
+  $bx = [int]($b.X + $b.Width / 2); $by = [int]($b.Y + $b.Height / 2)
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::MoveTo($ax, $ay)
+  Start-Sleep 1
+  [W]::Down()
+  Start-Sleep 1
+  # Steps, so the drag starts and the strip sees the pointer move across the tabs.
+  for ($i = 1; $i -le 10; $i++) {
+    $x = [int]($ax + ($bx - $ax) * $i / 10)
+    $y = [int]($ay + ($by - $ay) * $i / 10)
+    [W]::MoveTo($x, $y)
+    Start-Sleep -Milliseconds 120
+  }
+  Start-Sleep 1
+  Shot $window $name
+  [W]::Up()
+  Start-Sleep 2
+  Shot $window ($name + '-dropped')
+}
+
+$VK_RIGHT = 0x27; $VK_END = 0x23; $VK_F = 0x46
+
+# ── The viewer: two pages, right to left, filling the surface with nothing between them ──────────
+$a = Start-Arke $twelve $false
+Shot $a.window 'v1-pane-spread'
+[W]::SetForegroundWindow($a.window) | Out-Null
+[W]::Key(0x20)
+Start-Sleep 4
+Shot $a.window 'v2-quicklook-spread'
+# The pill: the opening it is on, and the direction control beside the two arrows.
+ClickControl $a.window 'Reading direction' 'v3-quicklook-left-to-right'
+ClickControl $a.window 'Reading direction' 'v4-quicklook-right-to-left'
+[W]::SetForegroundWindow($a.window) | Out-Null
+[W]::Key(0x1B)
+Start-Sleep 2
+# Full screen in the pane's own viewer: f, with the pointer over the pages.
+PanePoint $a.window
+[W]::Key($VK_F)
+Start-Sleep 3
+Shot $a.window 'v5-pane-full-screen'
+[W]::Key($VK_F)
+Start-Sleep 2
+# The funnel: the Video row, the folder's own types, and the line for another type.
+ClickControl $a.window 'Filter' 'v6-funnel-video'
+[W]::SetForegroundWindow($a.window) | Out-Null
+[W]::Key(0x1B)
+Start-Sleep 1
+Stop-Process -Id $a.proc.Id -Force
+
+# ── Tabs on top: three tabs, and one dragged along the strip ────────────────────────────────────
+$t = Start-Arke $twelve $false 'horizontal'
+foreach ($i in 1..2) {
+  Combo $t.window 0x11 0x54
+  [W]::Key(0x0D)
+  Start-Sleep 3
+}
+Shot $t.window 'v7-tabs-on-top'
+DragTab $t.window 0 2 'v8-tab-drag-landing-place'
+Stop-Process -Id $t.proc.Id -Force
