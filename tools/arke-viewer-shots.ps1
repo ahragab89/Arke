@@ -338,6 +338,7 @@ PanePoint $a.window
 [W]::Key(0x46)
 Start-Sleep 2
 FastShot $a.window 'p16-full-screen-mid'
+PanePoint $a.window
 [W]::Key(0x27)
 Start-Sleep -Milliseconds 150
 FastShot $a.window 'p17-full-screen-flip'
