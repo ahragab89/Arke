@@ -100,46 +100,33 @@ if (-not $exe) { Say 'no exe anywhere in the delivered zip'; $log | Set-Content 
 Say ''
 Say ("double-clicking: " + $exe.FullName)
 Say ("its characters: " + (Codes $exe.Name))
+
+# What kind of program it is, read from its own headers: subsystem 2 is a window, 3 is a console.
+try {
+  $fs = [System.IO.File]::OpenRead($exe.FullName)
+  $br = New-Object System.IO.BinaryReader($fs)
+  $fs.Position = 0x3C; $peOff = $br.ReadInt32()
+  $fs.Position = $peOff + 4 + 20; $magic = $br.ReadUInt16()
+  $fs.Position = $peOff + 4 + 20 + 68; $subsystem = $br.ReadUInt16()
+  $fs.Dispose()
+  $kind = switch ($subsystem) { 2 { 'a window program (no console)' } 3 { 'a console program (it opens a console window)' } default { 'subsystem ' + $subsystem } }
+  Say ("its header says it is " + $kind + ", PE magic 0x" + $magic.ToString('X'))
+} catch { Say ("could not read its header: " + $_.Exception.Message) }
+
 Shot 'before.png'
 
-# The launch and the sampling run in a job with a hard cap, so that a program which never returns
-# control is recorded as that rather than hanging the whole check.
-$watch = Start-Job -ScriptBlock {
-  param($exePath, $workDir, $shotDir)
-  Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-  function Snap($name) {
-    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
-    $bmp.Save((Join-Path $shotDir $name), [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose(); $bmp.Dispose()
-  }
-  $lines = New-Object System.Collections.Generic.List[string]
-  $lines.Add("before the launch, windows with a title: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '))
-  $lines.Add("calling Start-Process now")
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = $exePath
-  $psi.WorkingDirectory = $workDir
-  $psi.UseShellExecute = $true
-  $started = Get-Date
-  try { $p = [System.Diagnostics.Process]::Start($psi); $lines.Add("Start-Process returned after " + [int]((Get-Date) - $started).TotalMilliseconds + " ms, pid " + $p.Id) }
-  catch { $lines.Add("Start-Process threw: " + $_.Exception.Message); $p = $null }
-  $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  foreach ($mark in @(300, 1500, 4500, 10500, 20500)) {
-    $wait = $mark - $sw.ElapsedMilliseconds
-    if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
-    $alive = 'unknown'; if ($p) { $alive = -not $p.HasExited }
-    $titles = (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '
-    $own = ''; if ($p) { try { $own = $p.MainWindowTitle } catch { $own = '' } }
-    $lines.Add("at " + $mark + " ms: alive=" + $alive + " own title='" + $own + "' all titled windows: " + $titles)
-    Snap ("after-" + $mark + "ms.png")
-  }
-  if ($p) { $p.Refresh(); if ($p.HasExited) { $lines.Add("the process exited with code " + $p.ExitCode) } else { $lines.Add("the process is still running, id " + $p.Id) } }
-  $lines
-} -ArgumentList $exe.FullName, $exe.DirectoryName, $dir
-
-if (Wait-Job $watch -Timeout 180) { Receive-Job $watch | ForEach-Object { Say $_ } }
-else { Say 'the launch did not return within three minutes: the program never gave control back' }
-Remove-Job $watch -Force -ErrorAction SilentlyContinue
+# Explorer opens it, which is exactly what a double-click does, and returns at once. The sampling
+# happens here on the main thread so that a program which never gives control back still gets
+# photographed.
+$null = Start-Process -FilePath explorer.exe -ArgumentList ('"' + $exe.FullName + '"') -PassThru
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+foreach ($mark in @(300, 1500, 4500, 10500, 20500)) {
+  $wait = $mark - $sw.ElapsedMilliseconds
+  if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+  $titled = (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "[" + $_.ProcessName + ":" + $_.Id + "] " + $_.MainWindowTitle }) -join ' ; '
+  $named = (Get-Process | Where-Object { $_.ProcessName -like '*3.3*' } | ForEach-Object { $_.ProcessName + ":" + $_.Id }) -join ' ; '
+  Say ("at " + $mark + " ms: programs of that name: " + $named + " | every window with a title: " + $titled)
+  Shot ("after-" + $mark + "ms.png")
+}
+Say 'done sampling'
 $log | Set-Content (Join-Path $dir 'log-run.txt')
