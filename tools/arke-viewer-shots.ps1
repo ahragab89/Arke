@@ -301,6 +301,9 @@ function FastShot($window, $name) {
 
 # One key, then the shot: Right and Left turn one spread, which is how he reads.
 function Step($window, [byte] $vk, [string] $name) {
+  # The keys belong to the browser page, not to the window: the pointer goes back onto the pane and
+  # clicks it before each key, the way a reader would.
+  PanePoint $window
   [W]::SetForegroundWindow($window) | Out-Null
   [W]::Key($vk)
   Start-Sleep 2
@@ -313,6 +316,7 @@ Shot $a.window 'p1-spread-1-2'
 PanePoint $a.window
 # The turn itself: the window straight after Right, before the next spread has painted.
 [W]::Key(0x27)
+Start-Sleep -Milliseconds 150
 FastShot $a.window 'p2-flip-in-progress'
 Start-Sleep 2
 FastShot $a.window 'p3-spread-3-4'
@@ -330,11 +334,13 @@ Step $a.window 0x25 'p13-back-1-2'
 # ── Full screen mid-document, with a turn inside it ─────────────────────────────────────────────
 Step $a.window 0x27 'p14-forward-3-4'
 Step $a.window 0x27 'p15-forward-5-6'
+PanePoint $a.window
 [W]::SetForegroundWindow($a.window) | Out-Null
 [W]::Key(0x46)
 Start-Sleep 2
 FastShot $a.window 'p16-full-screen-mid'
 [W]::Key(0x27)
+Start-Sleep -Milliseconds 150
 FastShot $a.window 'p17-full-screen-flip'
 Start-Sleep 2
 FastShot $a.window 'p18-full-screen-after'
