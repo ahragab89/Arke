@@ -34,6 +34,8 @@ RUNTIME_OVERRIDE = """  <!-- arke: every project uses the release DLL C runtime,
     </ClCompile>
   </ItemDefinitionGroup>
 </Project>"""
+CL_ENV = '.env("CL", self.cl.join(" "))'
+CL_ENV_FIXED = '.env("CL", self.cl.join(" "))\n            .env("_CL_", "/MD")'
 CONFIG = "let configuration = if target.debug_profile() {"
 CONFIG_OFF = "let configuration = if false && target.debug_profile() {"
 
@@ -85,8 +87,11 @@ def main():
         text = handle.read()
     if CONFIG not in text:
         sys.exit("%s no longer picks the configuration here" % msbuild)
+    if CL_ENV not in text:
+        sys.exit("%s no longer sets CL for the build" % msbuild)
+    text = text.replace(CL_ENV, CL_ENV_FIXED).replace(CONFIG, CONFIG_OFF)
     with open(msbuild, "w", encoding="utf-8") as handle:
-        handle.write(text.replace(CONFIG, CONFIG_OFF))
+        handle.write(text)
     print("mupdf-sys at %s, %d of %d projects patched, release configuration forced" % (
         package, patched, len(projects)))
     if not patched:
