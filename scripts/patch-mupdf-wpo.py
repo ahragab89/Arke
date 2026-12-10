@@ -26,6 +26,14 @@ OFF = "WholeProgramOptimization>false"
 RUNTIME_DEBUG = ">MultiThreadedDebugDLL<"
 RUNTIME_STATIC = ">MultiThreaded<"
 RUNTIME_SHARED = ">MultiThreadedDLL<"
+RUNTIME_OVERRIDE = """  <!-- arke: every project uses the release DLL C runtime, the one the app and mupdf-sys's own
+       wrapper are built against, whatever its own configuration asks for. -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>"""
 CONFIG = "let configuration = if target.debug_profile() {"
 CONFIG_OFF = "let configuration = if false && target.debug_profile() {"
 
@@ -67,6 +75,8 @@ def main():
         text = text.replace(FLAG, OFF)
         text = text.replace(RUNTIME_DEBUG, RUNTIME_SHARED)
         text = text.replace(RUNTIME_STATIC, RUNTIME_SHARED)
+        if text.rstrip().endswith("</Project>"):
+            text = text.rstrip()[: -len("</Project>")] + RUNTIME_OVERRIDE + "\n"
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as handle:
             handle.write(text)
         patched += 1
