@@ -50,7 +50,10 @@ jobs:
           echo "arke.exe bytes=$bytes"
           echo "SHA256=$sha"
           echo "MD5=$md5"
-          gh release create "$TAG" "$exe#$ASSET" \
+          # The asset's name is the file's own name, so give the file the name it is published under.
+          # (gh's file#label sets only the display label, not the name the file downloads as.)
+          cp "$exe" "dist/$ASSET"
+          gh release create "$TAG" "dist/$ASSET" \
             --repo "${{ github.repository }}" \
             --title "Arke for Windows, icon build" \
             --notes "The Windows build with Windows shell icons in place of Arke's own. Portable: keep arke.exe in a folder of its own. Updates are disabled in this build; it is a download, not an update channel." \
