@@ -471,6 +471,9 @@ hover.pin:
 hover.close:
   en: "Close"
   ar: "إغلاق"
+hover.enlarge:
+  en: "Enlarge the preview"
+  ar: "تكبير المعاينة"
 preview.close:
   en: "Close the preview"
   ar: "إغلاق المعاينة"

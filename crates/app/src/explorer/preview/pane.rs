@@ -95,6 +95,13 @@ pub(crate) enum PreviewEvent {
     PinHover,
     /// The hover card's Close.
     CloseHover,
+    /// The pointer rests on a row of the folder the hover card shows: the card shows that item
+    /// at once, so a folder can be looked through without opening it.
+    HoverChild { dir: PathBuf, name: Arc<str> },
+    /// The pointer left that row: the card shows the folder again.
+    HoverChildLeft,
+    /// The hover card's Enlarge: the item it shows fills the Quick Look card.
+    EnlargeHover,
     /// A press on the boundary under the preview's frame, which goes no further: what a press
     /// anywhere in the preview does (it leaves the path and filter boxes, and in split view the
     /// side becomes the active one).
@@ -1100,12 +1107,25 @@ impl PreviewPane {
                     Some(cx) => {
                         let dir = dir.to_path_buf();
                         let name = Arc::clone(&entry.name);
+                        // Resting on a row of the card's folder shows that item there: the
+                        // Explorer ignores it when the card is not the one on screen.
+                        let (hover_dir, hover_name) = (dir.clone(), Arc::clone(&name));
                         row.cursor_pointer()
                             .hover(|s| s.bg(theme::wash()))
                             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 cx.emit(PreviewEvent::EnterSelecting {
                                     dir: dir.clone(),
                                     name: Arc::clone(&name),
+                                });
+                            }))
+                            .on_hover(cx.listener(move |_, hovered: &bool, _, cx| {
+                                cx.emit(if *hovered {
+                                    PreviewEvent::HoverChild {
+                                        dir: hover_dir.clone(),
+                                        name: Arc::clone(&hover_name),
+                                    }
+                                } else {
+                                    PreviewEvent::HoverChildLeft
                                 });
                             }))
                             .into_any_element()

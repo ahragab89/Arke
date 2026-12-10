@@ -24,7 +24,7 @@ use gpui::{
 };
 
 use super::Explorer;
-use super::preview::PreviewPane;
+use super::preview::{PreviewBody, PreviewPane};
 use crate::settings::{Hover as HoverSettings, SettingsStore};
 use crate::theme;
 
@@ -105,6 +105,9 @@ pub(crate) struct Hover {
     /// The item whose card the user closed by hand: the card stays away from it while the
     /// pointer rests there, instead of opening again a moment later.
     dismissed: Option<PathBuf>,
+    /// The folder the card is looking through while the pointer rests on one of its rows: the
+    /// item the card shows was picked from this one, and leaving the row shows it again.
+    parent: Option<(PathBuf, Entry)>,
     /// The preview the card draws in: the pane's own, since only one of them shows at a time.
     pane: Entity<PreviewPane>,
 }
@@ -118,6 +121,7 @@ impl Hover {
             card: (px(380.), px(340.)),
             on_card: false,
             dismissed: None,
+            parent: None,
             timer: None,
             pane,
         }
@@ -331,6 +335,7 @@ impl Explorer {
         self.hover.pending = None;
         self.hover.timer = None;
         self.hover.on_card = false;
+        self.hover.parent = None;
         if self.hover.shown.take().is_some() {
             self.preview.update(cx, PreviewPane::clear);
             // The card is gone: the pane draws at pane size again, not at the card's.
@@ -346,6 +351,85 @@ impl Explorer {
             self.hover.dismissed = Some(path);
         }
         self.hover_close(cx);
+    }
+
+    /// The pointer rests on a row of the folder the card shows: the card shows that item at once,
+    /// so a folder can be looked through without opening it.
+    pub(super) fn hover_child(
+        &mut self,
+        dir: &std::path::Path,
+        name: Arc<str>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.hover.is_visible() || self.quick_look.open {
+            return;
+        }
+        let Some((shown, entry)) = self.hover.shown.clone() else {
+            return;
+        };
+        // Only a folder's card has rows to rest on.
+        if !entry.is_dir_like() {
+            return;
+        }
+        let path = dir.join(&*name);
+        if shown == path {
+            return;
+        }
+        let Some(child) = self
+            .preview
+            .read(cx)
+            .preview
+            .as_ref()
+            .and_then(|preview| match &preview.body {
+                PreviewBody::Folder { entries, .. } => {
+                    entries.iter().find(|e| e.name == name).cloned()
+                }
+                _ => None,
+            })
+        else {
+            return;
+        };
+        let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
+        if !hover.on || !shows(known_kind(&path, &child), &hover) {
+            return;
+        }
+        // The first folder the pointer came from is the one it goes back to.
+        if self.hover.parent.is_none() {
+            self.hover.parent = Some((shown, entry));
+        }
+        self.hover.shown = Some((path.clone(), child.clone()));
+        self.preview.update(cx, |pane, cx| pane.show(path, child, cx));
+        cx.notify();
+    }
+
+    /// The pointer left that row: the card shows the folder it came from again.
+    pub(super) fn hover_child_left(&mut self, cx: &mut Context<Self>) {
+        let Some((path, entry)) = self.hover.parent.take() else {
+            return;
+        };
+        if !self.hover.is_visible() {
+            return;
+        }
+        self.hover.shown = Some((path.clone(), entry.clone()));
+        self.preview.update(cx, |pane, cx| pane.show(path, entry, cx));
+        cx.notify();
+    }
+
+    /// The card's Enlarge: the item it shows fills the Quick Look card instead of the small box.
+    pub(super) fn hover_enlarge(&mut self, cx: &mut Context<Self>) {
+        if self.hover.shown.is_none() {
+            return;
+        }
+        // The card goes without clearing the item: Quick Look draws the same one, larger.
+        self.hover.pending = None;
+        self.hover.timer = None;
+        self.hover.on_card = false;
+        self.hover.parent = None;
+        self.hover.shown = None;
+        self.quick_look.open = true;
+        self.quick_look.closing = None;
+        self.push_preview_props(cx);
+        cx.notify();
     }
 
     /// The card's Pin: the item opens in a window of its own that stays open.

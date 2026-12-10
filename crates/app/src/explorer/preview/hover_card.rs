@@ -54,6 +54,13 @@ impl PreviewPane {
                     ),
             )
             .child(super::super::ghost_button(
+                "hover-enlarge",
+                Icon::Fullscreen,
+                true,
+                t!("hover.enlarge"),
+                cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(PreviewEvent::EnlargeHover)),
+            ))
+            .child(super::super::ghost_button(
                 "hover-pin",
                 Icon::Pin,
                 true,

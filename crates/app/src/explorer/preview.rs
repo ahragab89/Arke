@@ -624,6 +624,11 @@ impl Explorer {
             PreviewEvent::CloseLook => self.close_quick_look(cx),
             PreviewEvent::PinHover => self.hover_pin(cx),
             PreviewEvent::CloseHover => self.hover_dismiss(cx),
+            PreviewEvent::HoverChild { dir, name } => {
+                self.hover_child(dir, Arc::clone(name), cx);
+            }
+            PreviewEvent::HoverChildLeft => self.hover_child_left(cx),
+            PreviewEvent::EnlargeHover => self.hover_enlarge(cx),
             PreviewEvent::Pressed => self.pressed_preview(window, cx),
             PreviewEvent::SplitMoved => Self::save_preview_split(cx),
             PreviewEvent::TextMenu { position } => {
