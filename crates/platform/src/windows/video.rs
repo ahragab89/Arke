@@ -539,7 +539,7 @@ impl Player {
     /// Plays at `rate` times normal speed (0.25 to 4); 1 is normal.
     pub fn set_rate(&self, rate: f64) {
         // SAFETY: plain call on the engine. The default flags keep the pitch where it is.
-        if let Err(err) = unsafe { self.engine.SetPlaybackRate(rate.clamp(0.25, 4.), Default::default()) } {
+        if let Err(err) = unsafe { self.engine.SetPlaybackRate(rate.clamp(0.25, 4.)) } {
             log::info!("video: rate: {err}");
         }
     }

@@ -42,8 +42,13 @@ fn failed(what: &str, err: impl std::fmt::Display) -> PlatformError {
 /// The document at `path`, a reflowable one (EPUB, FB2, HTML) laid out at `max` first: it has no
 /// pages of its own until it is given a size.
 fn open(path: &Path, max: (u32, u32)) -> Result<Document, PlatformError> {
-    let mut document = Document::open(path).map_err(|err| failed("cannot open", err))?;
-    if document.is_reflowable() {
+    // MuPDF takes the path as text; a Windows path always is, one lossy way or another.
+    let name = path.to_string_lossy();
+    let mut document = Document::open(&*name).map_err(|err| failed("cannot open", err))?;
+    if document
+        .is_reflowable()
+        .map_err(|err| failed("cannot tell whether it reflows", err))?
+    {
         document
             .layout(max.0 as f32, max.1 as f32, 11.)
             .map_err(|err| failed("cannot lay out", err))?;
@@ -74,7 +79,7 @@ pub fn render_page(path: &Path, page: u32, max: (u32, u32)) -> Result<PdfRender,
     let (width, height) = fit_page(page_w, page_h, max);
     let ctm = Matrix::new_scale(width as f32 / page_w, height as f32 / page_h);
     let pixmap = pdf_page
-        .to_pixmap(&ctm, &Colorspace::rgb(), false, true)
+        .to_pixmap(&ctm, &Colorspace::device_rgb(), false, true)
         .map_err(|err| failed("cannot draw the page", err))?;
     let (pw, ph) = (pixmap.width() as usize, pixmap.height() as usize);
     let n = pixmap.n() as usize;
