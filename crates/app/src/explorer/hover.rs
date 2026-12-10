@@ -103,6 +103,9 @@ pub(crate) struct Hover {
     card: (Pixels, Pixels),
     /// The pointer is on the card itself: leaving the row doesn't close it.
     on_card: bool,
+    /// Space is held: in the mode that waits for it (`Hover::requires_space`), that is what opens
+    /// the card on the item the pointer rests on.
+    space_held: bool,
     /// The timer waiting out the delay, or closing after the pointer left.
     timer: Option<Task<()>>,
     /// The item whose card the user closed by hand: the card stays away from it while the
@@ -129,6 +132,7 @@ impl Hover {
             at: point(px(0.), px(0.)),
             card: (px(380.), px(340.)),
             on_card: false,
+            space_held: false,
             dismissed: None,
             parent: None,
             looking: None,
@@ -292,6 +296,13 @@ impl Explorer {
         let delay = Duration::from_millis(u64::from(hover.delay_ms));
         self.hover.pending = Some((ix, Arc::clone(&name)));
         self.hover.at = position;
+        // The mode that waits for Space opens nothing on its own: the item is remembered, and
+        // Space opens it (`hover_space_down`).
+        if hover.requires_space && !self.hover.space_held {
+            self.hover.blocked_by(Some("the card waits for Space"));
+            self.hover.timer = None;
+            return;
+        }
         self.hover.timer = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -357,6 +368,45 @@ impl Explorer {
         self.push_preview_props(cx);
         self.preview.update(cx, |p, cx| p.show(path, entry, cx));
         cx.notify();
+    }
+
+    /// Space went down: in the mode that waits for it, the card opens on the item the pointer
+    /// rests on, at once instead of after the delay. Says whether that mode took the key, so
+    /// Space keeps its Quick Look only where the card has nothing to show.
+    pub(super) fn hover_space_down(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let (on, requires_space) = {
+            let settings = SettingsStore::global(cx).read(cx);
+            (
+                settings.settings.hover.on,
+                settings.settings.hover.requires_space,
+            )
+        };
+        if !on || !requires_space || self.quick_look.open {
+            return false;
+        }
+        let Some((ix, name)) = self.hover.pending.clone() else {
+            return false;
+        };
+        self.hover.space_held = true;
+        self.hover.timer = None;
+        self.hover_ready(ix, &name, window, cx);
+        true
+    }
+
+    /// Space came up: the card it opened goes, and the item it showed is remembered, so Space
+    /// opens it again.
+    pub(super) fn hover_space_up(&mut self, cx: &mut Context<Self>) {
+        if !self.hover.space_held {
+            return;
+        }
+        self.hover.space_held = false;
+        let pending = self.hover.pending.take();
+        self.hover_close(cx);
+        self.hover.pending = pending;
     }
 
     /// The pointer left a row: the card closes unless the pointer is on the card or resting on

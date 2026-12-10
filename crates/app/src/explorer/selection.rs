@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use arke_core::{Entry, NavKind, SearchHit, Selection};
-use gpui::{App, Context, KeyDownEvent, MouseDownEvent, Pixels, ScrollStrategy, Window};
+use gpui::{App, Context, KeyDownEvent, KeyUpEvent, MouseDownEvent, Pixels, ScrollStrategy, Window};
 
 use super::menu::archive::is_archive;
 use super::{
@@ -547,6 +547,35 @@ impl Explorer {
         // A key between the clicks and the rename: no rename (#89).
         self.press.rename_wait = None;
         self.space_preview(cx);
+    }
+
+    /// Space down, before the key reaches Quick Look: with the pointer resting on an item in the
+    /// mode that waits for Space, the hover card opens instead.
+    pub(super) fn on_list_space_down(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.keystroke.key != "space" || !self.list_focus.is_focused(window) {
+            return;
+        }
+        if self.hover_space_down(window, cx) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Space up: the card it opened goes with it.
+    pub(super) fn on_list_space_up(
+        &mut self,
+        event: &KeyUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.keystroke.key != "space" || !self.list_focus.is_focused(window) {
+            return;
+        }
+        self.hover_space_up(cx);
     }
 
     /// Esc: clears the filter first, then the selection.

@@ -619,6 +619,9 @@ pub(crate) struct PropertiesPlace {
 pub(crate) struct Hover {
     /// Show the card when the pointer rests on an item.
     pub(crate) on: bool,
+    /// The card opens only while Space is held (`explorer/hover.rs`): a resting pointer on its own
+    /// opens nothing. Off, the pointer alone is enough.
+    pub(crate) requires_space: bool,
     /// How long the pointer rests before the card shows, in milliseconds.
     pub(crate) delay_ms: u32,
     /// How large the card is.
@@ -650,6 +653,9 @@ impl Default for Hover {
             // The feature is what he asked for: it works out of the box, and the card waits long
             // enough that moving the pointer across the list opens nothing.
             on: true,
+            // Resting is enough out of the box: the Space mode is there for the files the card
+            // would get in the way of.
+            requires_space: false,
             delay_ms: 400,
             size: HoverSize::Medium,
             images: true,

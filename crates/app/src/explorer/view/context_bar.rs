@@ -264,8 +264,11 @@ impl Explorer {
         [
             (paste, Item::Paste),
             (new_folder, Item::NewFolder),
-            // The click-mode switch has no selection to depend on: it is always there.
+            // The click mode and the two hover modes have no selection to depend on: they are
+            // always there.
             (true, Item::ClickMode),
+            (true, Item::HoverPreview),
+            (true, Item::HoverSpace),
         ]
         .into_iter()
         .filter_map(|(drawn, item)| drawn.then_some(item))
@@ -301,6 +304,11 @@ impl Explorer {
                 Item::ClickMode => buttons.push(self.bar_item(
                     Item::ClickMode,
                     click_mode_button(cx),
+                    cx,
+                )),
+                Item::HoverPreview | Item::HoverSpace => buttons.push(self.bar_item(
+                    *item,
+                    hover_mode_button(*item == Item::HoverSpace, cx),
                     cx,
                 )),
                 Item::NewFolder if can_new => buttons.push(self.bar_item(
@@ -525,6 +533,12 @@ impl Explorer {
                 }
             } else if *item == Item::ClickMode {
                 row = row.child(self.bar_item(Item::ClickMode, click_mode_button(cx), cx));
+            } else if matches!(*item, Item::HoverPreview | Item::HoverSpace) {
+                row = row.child(self.bar_item(
+                    *item,
+                    hover_mode_button(*item == Item::HoverSpace, cx),
+                    cx,
+                ));
             } else if let Some(button) = Act::of(*item)
                 .filter(|act| shows(*act))
                 .and_then(|act| self.selection_button(act, cx))
@@ -1162,6 +1176,54 @@ fn click_mode_button(cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
         }),
     )
     .tooltip_below(label)
+}
+
+/// The hover card's two modes, beside the click mode: the card opens on a resting pointer alone,
+/// or only while Space is held. The lit one is the mode that is on, and both are grey while the
+/// card is switched off: a click on one switches the card on in that mode, and a click on the lit
+/// one switches it off. Both write the settings Settings › Hover has, so the two never disagree.
+fn hover_mode_button(space: bool, cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
+    use crate::settings::SettingsStore;
+    let (on, requires_space) = {
+        let settings = SettingsStore::global(cx).read(cx);
+        (
+            settings.settings.hover.on,
+            settings.settings.hover.requires_space,
+        )
+    };
+    let active = on && requires_space == space;
+    let (id, icon, label) = if space {
+        (
+            "toggle-hover-space",
+            Icon::HoverSpace,
+            t!("ctx.hover_space"),
+        )
+    } else {
+        (
+            "toggle-hover-preview",
+            Icon::HoverPreview,
+            t!("ctx.hover_preview"),
+        )
+    };
+    crate::components::Toggle::new(id, icon, label.clone(), active)
+        .into_div()
+        .toolbar_button(
+            id,
+            cx.listener(move |_, _: &ClickEvent, _, cx| {
+                SettingsStore::global(cx).update(cx, |s, cx| {
+                    s.update(
+                        |st| {
+                            st.hover.on = !active;
+                            if !active {
+                                st.hover.requires_space = space;
+                            }
+                        },
+                        cx,
+                    );
+                });
+            }),
+        )
+        .tooltip_below(label)
 }
 
 /// Toggle the side preview pane (setting shared by all tabs).

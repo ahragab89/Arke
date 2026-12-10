@@ -160,6 +160,24 @@ settings.folder_previews:
 settings.folder_previews_desc:
   en: "The pictures on a folder's own tile, and the card that shows what is inside it when the pointer rests on the folder. Off: a folder keeps its plain icon, and resting on it opens nothing."
   ar: "صور محتوى المجلد على أيقونته، والكارت اللي بيعرض اللي جواه لما الماوس يستقر على المجلد. لو مقفول: المجلد بيفضل بأيقونته العادية، والكارت مش بيطلع."
+settings.hover_previews:
+  en: Hover previews
+  ar: معاينات الهوفر
+settings.hover_previews_desc:
+  en: "The small card a resting pointer shows for a picture, a document, a folder's contents and the rest. Off: nothing opens on hover, and the two hover buttons beside Cut go grey."
+  ar: "الكارت الصغير اللي بيطلع لما الماوس يستقر على صورة أو مستند أو محتويات مجلد. لو مقفول: مفيش حاجة بتطلع بالهوفر، وزرارين الهوفر اللي جنب المقص بيبقوا رمادي."
+settings.hover_mode:
+  en: When the card opens
+  ar: إمتى الكارت يطلع
+settings.hover_mode_desc:
+  en: "Resting on an item opens the card after the delay, or nothing opens until Space is held, so the card never gets in the way of the list."
+  ar: "الاستقرار على العنصر يفتح الكارت بعد مدة التأخير، أو مفيش حاجة تطلع لحد ما تدوس سبيس، فالكارت مايزحمش القايمة."
+settings.hover_mode_hover:
+  en: On hover
+  ar: بالهوفر
+settings.hover_mode_space:
+  en: On hover with Space
+  ar: بالهوفر مع سبيس
 settings.preview_on_select:
   en: Open the preview by itself
   zh-TW: 自動開啟預覽

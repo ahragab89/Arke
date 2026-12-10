@@ -77,6 +77,8 @@ pub(in crate::workspace) const fn item_icon(item: Item) -> Icon {
         Item::Open => Icon::Open,
         Item::Cut => Icon::Cut,
         Item::ClickMode => Icon::ClickMode,
+        Item::HoverPreview => Icon::HoverPreview,
+        Item::HoverSpace => Icon::HoverSpace,
         Item::Delete => Icon::Trash,
         Item::Sort => Icon::Sort,
         Item::View => Icon::ViewList,

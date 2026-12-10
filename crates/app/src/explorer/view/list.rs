@@ -1596,6 +1596,9 @@ impl Explorer {
             .on_action(cx.listener(Self::open_context_menu_action))
             .on_action(cx.listener(Self::open_extended_context_menu_action))
             .on_key_down(cx.listener(Self::on_list_key_down))
+            // Captured, so the hover card's Space mode takes the key before Quick Look does.
+            .capture_key_down(cx.listener(Self::on_list_space_down))
+            .capture_key_up(cx.listener(Self::on_list_space_up))
             .on_action(cx.listener(Self::select_prev))
             .on_action(cx.listener(Self::select_next))
             .on_action(cx.listener(Self::select_page_up))

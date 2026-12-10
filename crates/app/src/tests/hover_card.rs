@@ -143,3 +143,42 @@ fn the_card_enlarges_into_quick_look_on_its_item(cx: &mut TestAppContext) {
         );
     });
 }
+
+/// The mode that waits for Space: resting alone opens nothing, Space opens the card on the item
+/// the pointer is on, and letting go closes it again.
+#[gpui::test]
+fn the_space_mode_opens_the_card_only_while_space_is_held(cx: &mut TestAppContext) {
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, card_fs(), shell, r"C:\card");
+    wait_until(cx, &view, "load", loaded(r"C:\card"));
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.hover.requires_space = true, cx);
+        });
+    });
+    refresh(cx);
+    let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    let at = point(bounds.left() + px(60.), bounds.top() + row * 0.5);
+    rest(&view, cx, at, "the row");
+    assert_eq!(
+        shown_card(&view, cx),
+        None,
+        "in the Space mode, resting alone opens nothing"
+    );
+    cx.simulate_keystrokes("space");
+    refresh(cx);
+    assert_eq!(
+        shown_card(&view, cx),
+        Some(PathBuf::from(r"C:\card\Photos")),
+        "Space opens the card on the item the pointer rests on"
+    );
+    let keystroke = gpui::Keystroke::parse("space").unwrap();
+    cx.update(|window, cx| {
+        window.dispatch_event(
+            gpui::PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke }),
+            cx,
+        );
+    });
+    refresh(cx);
+    assert_eq!(shown_card(&view, cx), None, "letting go closes it");
+}

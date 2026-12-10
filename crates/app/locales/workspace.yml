@@ -1963,6 +1963,10 @@ cmd.move_to_peer:
 # ─── Arranging the window's regions (layout.rs): the navigation group, the pane bar, the sidebar
 layout.click_mode:
   en: "Open items with one click or two"
+layout.hover_preview:
+  en: "Hover preview: a resting pointer opens the card"
+layout.hover_space:
+  en: "Hover preview: Space opens the card"
 layout.back:
   en: "Back"
   zh-TW: "返回"

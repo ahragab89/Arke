@@ -1358,6 +1358,18 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["folder", "preview", "pictures", "hover", "card"])
     .holds(on_off!(folder_previews)),
+    Row::new(
+        (P::Appearance, G::Fork, 90),
+        "fork-hover-previews",
+        "settings.hover_previews",
+        fork::hover_previews,
+    )
+    .words(&["hover", "card", "preview", "space", "rest"])
+    .holds(Holds::Value(Value {
+        differs: |s, d| s.hover.on != d.hover.on,
+        copy: |to, from| to.hover = from.hover.clone(),
+        words: |s| on_off(s.hover.on),
+    })),
 ];
 
 thread_local! {

@@ -85,6 +85,11 @@ pub(crate) enum Item {
     /// Opening items with one click or two: the pane bar's switch, which also says which mode
     /// is on.
     ClickMode,
+    /// The hover card's two modes, beside the click mode: the card opens on a resting pointer
+    /// alone, or only while Space is held. One is lit at a time, and both are grey when the card
+    /// is switched off.
+    HoverPreview,
+    HoverSpace,
     Copy,
     Rename,
     Delete,
@@ -120,6 +125,8 @@ impl Region {
                 Item::Open,
                 Item::Cut,
                 Item::ClickMode,
+                Item::HoverPreview,
+                Item::HoverSpace,
                 Item::Copy,
                 Item::Rename,
                 Item::Delete,
@@ -195,7 +202,7 @@ impl Area {
 
 impl Item {
     /// Every item.
-    pub(crate) const ALL: [Self; 25] = [
+    pub(crate) const ALL: [Self; 27] = [
         Self::Back,
         Self::Forward,
         Self::Refresh,
@@ -206,6 +213,8 @@ impl Item {
         Self::Open,
         Self::Cut,
         Self::ClickMode,
+        Self::HoverPreview,
+        Self::HoverSpace,
         Self::Copy,
         Self::Rename,
         Self::Delete,
@@ -236,6 +245,8 @@ impl Item {
             Self::Open => "open",
             Self::Cut => "cut",
             Self::ClickMode => "click_mode",
+            Self::HoverPreview => "hover_preview",
+            Self::HoverSpace => "hover_space",
             Self::Copy => "copy",
             Self::Rename => "rename",
             Self::Delete => "delete",
@@ -264,6 +275,8 @@ impl Item {
             | Self::Open
             | Self::Cut
             | Self::ClickMode
+            | Self::HoverPreview
+            | Self::HoverSpace
             | Self::Copy
             | Self::Rename
             | Self::Delete => Region::PaneActions,
@@ -305,6 +318,8 @@ impl Item {
             Self::Open => t!("sel.open"),
             Self::Cut => t!("sel.cut"),
             Self::ClickMode => t!("layout.click_mode"),
+            Self::HoverPreview => t!("layout.hover_preview"),
+            Self::HoverSpace => t!("layout.hover_space"),
             Self::Copy => t!("sel.copy"),
             Self::Rename => t!("sel.rename"),
             Self::Delete => t!("sel.delete"),
@@ -360,6 +375,8 @@ impl Item {
             "sel-open" => Self::Open,
             "sel-cut" => Self::Cut,
             "toggle-click-mode" => Self::ClickMode,
+            "toggle-hover-preview" => Self::HoverPreview,
+            "toggle-hover-space" => Self::HoverSpace,
             "sel-copy" => Self::Copy,
             "sel-rename" => Self::Rename,
             "sel-delete" => Self::Delete,

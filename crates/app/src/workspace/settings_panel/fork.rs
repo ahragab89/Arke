@@ -103,6 +103,17 @@ pub(super) fn folder_previews(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> A
     )
 }
 
+pub(super) fn hover_previews(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::HoverPreview,
+        t!("settings.hover_previews"),
+        Some(t!("settings.hover_previews_desc")),
+        switch("fork-hover-previews", p.s.hover.on, |st| {
+            st.hover.on = !st.hover.on;
+        }),
+    )
+}
+
 pub(super) fn sidebar_classic(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(
         Icon::Sidebar,

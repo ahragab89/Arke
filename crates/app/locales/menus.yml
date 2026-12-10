@@ -1314,6 +1314,10 @@ ctx.click_single:
   en: "Single click: one click opens an item (click to switch to double click)"
 ctx.click_double:
   en: "Double click: two clicks open an item (click to switch to single click)"
+ctx.hover_preview:
+  en: "Hover preview: resting on an item opens the card (click to switch it off)"
+ctx.hover_space:
+  en: "Hover preview with Space: nothing opens until Space is held (click to switch to it)"
 ctx.preview:
   en: "Preview pane (Space for quick look)"
   zh-TW: "預覽窗格（空白鍵快速預覽）"

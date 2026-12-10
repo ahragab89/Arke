@@ -55,6 +55,9 @@ icons![
     Copy => "copy",
     // The pane bar's click-mode switch: a pointer arrow, for opening items with one click or two.
     ClickMode => "click-mode",
+    // The hover card's two modes: a card with an eye for resting alone, a keycap for Space.
+    HoverPreview => "hover-preview",
+    HoverSpace => "hover-space",
     Paste => "paste",
     Rename => "rename",
     Trash => "trash",

@@ -23,6 +23,21 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
             switch("hover-on", s.hover.on, |st| st.hover.on = !st.hover.on),
         ),
         card(
+            Icon::HoverPreview,
+            t!("settings.hover_mode"),
+            Some(t!("settings.hover_mode_desc")),
+            choice(
+                "hover-mode",
+                &[
+                    (false, t!("settings.hover_mode_hover")),
+                    (true, t!("settings.hover_mode_space")),
+                ],
+                s.hover.requires_space,
+                |st, v| st.hover.requires_space = v,
+                ui,
+            ),
+        ),
+        card(
             Icon::Clock,
             t!("settings.hover_delay"),
             Some(t!("settings.hover_delay_desc")),
@@ -74,8 +89,8 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
     regroup(
         rows,
         &[
-            (Some(t!("settings.group_hover")), &[0, 1, 2, 3]),
-            (Some(t!("settings.group_hover_pin")), &[4]),
+            (Some(t!("settings.group_hover")), &[0, 1, 2, 3, 4]),
+            (Some(t!("settings.group_hover_pin")), &[5]),
         ],
     )
 }
