@@ -372,7 +372,7 @@ fn open_workspace_window(
             // and snap layouts.
             titlebar: Some(TitlebarOptions {
                 // The version in the title, so a build on screen can be told from another.
-                title: Some(format!("Arke v{}", crate::build_info::VERSION).into()),
+                title: Some(format!("Arke v{}", crate::build_info::version_with_upstream()).into()),
                 appears_transparent: true,
                 ..Default::default()
             }),

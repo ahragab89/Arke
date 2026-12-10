@@ -23,6 +23,9 @@ jobs:
       # quick-look, icon-grid, archive, remote, rename, delete and eject fixes) on top of all of
       # that, with the bookmarks bar taking a tab, a file or a folder dropped on it.
       ARKE_VERSION: "5.2.0"
+      # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
+      # 0.12.3") and in the release file and tag names. A new sync changes only this.
+      ARKE_UPSTREAM: "0.12.3"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
@@ -55,6 +58,9 @@ jobs:
           New-Item -ItemType Directory -Force dist
           Copy-Item target/x86_64-pc-windows-msvc/release/arke.exe dist/arke.exe
           git rev-parse HEAD | Set-Content dist/SOURCE-COMMIT.txt
+          # What publish-download names the release asset and tag, from this build's own numbers.
+          "arke-v$env:ARKE_VERSION-up$env:ARKE_UPSTREAM.exe" | Set-Content -NoNewline dist/RELEASE-ASSET.txt
+          "windows-v$env:ARKE_VERSION-up$env:ARKE_UPSTREAM" | Set-Content -NoNewline dist/RELEASE-TAG.txt
           $exe = Get-Item dist/arke.exe
           $sha = (Get-FileHash dist/arke.exe -Algorithm SHA256).Hash.ToLower()
           $md5 = (Get-FileHash dist/arke.exe -Algorithm MD5).Hash.ToLower()

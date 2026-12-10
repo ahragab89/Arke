@@ -2,6 +2,19 @@
 
 /// Full version: `0.2.0`, `0.2.0-rc.1`, `0.2.0-nightly.20261110`
 pub(crate) const VERSION: &str = env!("ARKE_VERSION");
+/// The upstream Koimsurai/Arke release this build is synced to (`0.12.3`); empty when none.
+pub(crate) const UPSTREAM: &str = match option_env!("ARKE_UPSTREAM") {
+    Some(v) => v,
+    None => "",
+};
+/// The version with the upstream release it sits on: `5.2.0 — upstream 0.12.3`.
+pub(crate) fn version_with_upstream() -> String {
+    if UPSTREAM.is_empty() {
+        VERSION.to_string()
+    } else {
+        format!("{VERSION} — upstream {UPSTREAM}")
+    }
+}
 /// Short commit hash (empty when built outside git)
 pub(crate) const COMMIT: &str = env!("ARKE_COMMIT");
 /// GitHub repo with releases (`owner/name`); empty disables update checks
@@ -67,7 +80,7 @@ pub(crate) fn built_channel() -> Option<Channel> {
 /// One line for the About page: `0.2.0-rc.1 · RC · 1a2b3c4d` (dev builds say so instead).
 pub(crate) fn describe() -> String {
     let channel = built_channel().map_or_else(|| rust_i18n::t!("channel.dev"), Channel::label);
-    let mut parts = vec![VERSION.to_string(), channel.into_owned()];
+    let mut parts = vec![version_with_upstream(), channel.into_owned()];
     if !COMMIT.is_empty() {
         parts.push(COMMIT.to_string());
     }

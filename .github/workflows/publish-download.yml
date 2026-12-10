@@ -12,12 +12,11 @@ on:
         description: That run's arke-windows-x64 artifact id
         required: true
       tag:
-        description: Release tag to attach the exe to
-        required: true
-      asset_name:
-        description: Name the exe is published under
+        description: Release tag to attach the exe to (blank: the one the build names, windows-vX.Y.Z-upU.V.W)
         required: false
-        default: arke.exe
+      asset_name:
+        description: Name the exe is published under (blank: the one the build names, arke-vX.Y.Z-upU.V.W.exe)
+        required: false
 permissions:
   contents: write
   actions: read
@@ -37,9 +36,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ASSET: ${{ inputs.asset_name }}
+          TAG: ${{ inputs.tag }}
         run: |
           exe=$(find dist -name arke.exe -type f | head -1)
           test -n "$exe"
+          ASSET="${ASSET:-$(cat dist/RELEASE-ASSET.txt)}"
+          TAG="${TAG:-$(cat dist/RELEASE-TAG.txt)}"
+          test -n "$ASSET" && test -n "$TAG"
           bytes=$(stat -c%s "$exe")
           sha=$(sha256sum "$exe" | cut -d' ' -f1)
           md5=$(md5sum "$exe" | cut -d' ' -f1)
@@ -47,7 +50,7 @@ jobs:
           echo "arke.exe bytes=$bytes"
           echo "SHA256=$sha"
           echo "MD5=$md5"
-          gh release create "${{ inputs.tag }}" "$exe#${ASSET:-arke.exe}" \
+          gh release create "$TAG" "$exe#$ASSET" \
             --repo "${{ github.repository }}" \
             --title "Arke for Windows, icon build" \
             --notes "The Windows build with Windows shell icons in place of Arke's own. Portable: keep arke.exe in a folder of its own. Updates are disabled in this build; it is a download, not an update channel." \
