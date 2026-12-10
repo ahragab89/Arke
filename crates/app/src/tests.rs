@@ -52,6 +52,7 @@ mod focus_back_by_size;
 mod folder_merge;
 mod folder_views;
 mod follow_rename;
+mod hover_card;
 mod idle;
 mod integration_api;
 mod keyboard_reach;

@@ -110,6 +110,9 @@ pub(crate) struct Hover {
     parent: Option<(PathBuf, Entry)>,
     /// The preview the card draws in: the pane's own, since only one of them shows at a time.
     pane: Entity<PreviewPane>,
+    /// Why the card last stayed away from the item the pointer is on (`None`: it may open).
+    /// Logged when it changes, so a log says why no card came up without a line per mouse move.
+    blocked: Option<&'static str>,
 }
 
 impl Hover {
@@ -124,12 +127,39 @@ impl Hover {
             parent: None,
             timer: None,
             pane,
+            blocked: None,
         }
     }
 
     /// The card is on screen.
     pub(crate) fn is_visible(&self) -> bool {
         self.shown.is_some()
+    }
+
+    /// The item the card shows (tests).
+    #[cfg(test)]
+    pub(crate) fn shown_for_test(&self) -> Option<PathBuf> {
+        self.shown.as_ref().map(|(path, _)| path.clone())
+    }
+
+    /// The item whose delay is running (tests): `None` when the pointer resting on the item
+    /// never started one.
+    #[cfg(test)]
+    pub(crate) fn pending_for_test(&self) -> Option<usize> {
+        self.pending.as_ref().map(|(ix, _)| *ix)
+    }
+
+    /// Notes why the card stays away from the item under the pointer, for the log: only when the
+    /// reason changes, so resting on an item never fills the log with a line per mouse move.
+    fn blocked_by(&mut self, why: Option<&'static str>) {
+        if self.blocked == why {
+            return;
+        }
+        self.blocked = why;
+        match why {
+            Some(why) => log::info!("hover card: kept away, {why}"),
+            None => log::info!("hover card: resting on an item may open it"),
+        }
     }
 
     /// The card's width: the pane sizes its content from it.
@@ -188,13 +218,23 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) {
         let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
-        if !hover.on
-            || self.quick_look.open
-            || self.renaming.is_some()
-            || self.marquee.is_some()
-            || cx.has_active_drag()
-            || self.press.hover_pick.is_some()
-        {
+        // Resting may also be about to select the item (Windows' single-click mode, #46): the
+        // card waits out its own delay beside that, instead of never opening where it is on.
+        let blocked = if !hover.on {
+            Some("the card is switched off in Settings")
+        } else if self.quick_look.open {
+            Some("Quick Look is open")
+        } else if self.renaming.is_some() {
+            Some("a name is being edited")
+        } else if self.marquee.is_some() {
+            Some("a marquee is being drawn")
+        } else if cx.has_active_drag() {
+            Some("an item is being dragged")
+        } else {
+            None
+        };
+        if blocked.is_some() {
+            self.hover.blocked_by(blocked);
             self.hover_close(cx);
             return;
         }
@@ -203,6 +243,7 @@ impl Explorer {
         };
         // Closed by hand on this item: it stays closed until the pointer rests on another one.
         if self.hover.dismissed.as_deref() == Some(path.as_path()) {
+            self.hover.blocked_by(Some("the user closed it on this item"));
             return;
         }
         self.hover.dismissed = None;
@@ -210,13 +251,16 @@ impl Explorer {
         // items the pane is not showing. It used to stay closed whenever the pane was open at
         // all, so with the pane up nothing ever opened on hover.
         if self.pane_shows(&path, cx) {
+            self.hover.blocked_by(Some("the preview pane is showing this item"));
             self.hover_close(cx);
             return;
         }
         if !shows(known_kind(&path, &entry), &hover) {
+            self.hover.blocked_by(Some("this kind of preview is switched off"));
             self.hover_close(cx);
             return;
         }
+        self.hover.blocked_by(None);
         // Already up for this item: the pointer moving inside the row changes nothing.
         if self
             .hover
@@ -261,21 +305,26 @@ impl Explorer {
             .as_ref()
             .is_some_and(|(p, n)| *p == ix && *n == *name)
         {
+            log::info!("hover card: the delay was cancelled before it ran out");
             return;
         }
         self.hover.pending = None;
         if self.quick_look.open || cx.has_active_drag() {
+            log::info!("hover card: kept away, the list changed while the delay ran");
             return;
         }
         let Some((path, entry)) = self.hover_target(ix) else {
             return;
         };
         if self.pane_shows(&path, cx) {
+            log::info!("hover card: kept away, the preview pane is showing this item");
             return;
         }
         if entry.name != *name {
+            log::info!("hover card: the item under the pointer changed");
             return;
         }
+        self.hover.blocked_by(None);
         let (w, h) = SettingsStore::global(cx)
             .read(cx)
             .settings
@@ -444,6 +493,18 @@ impl Explorer {
         self.hover_close(cx);
     }
 
+    /// The item the card shows, if it is up (tests).
+    #[cfg(test)]
+    pub(crate) fn hover_shown_for_test(&self) -> Option<PathBuf> {
+        self.hover.shown_for_test()
+    }
+
+    /// The item whose delay is running (tests).
+    #[cfg(test)]
+    pub(crate) fn hover_pending_for_test(&self) -> Option<usize> {
+        self.hover.pending_for_test()
+    }
+
     /// The card, over the list at the pointer: drawn while it is up.
     pub(super) fn render_hover_card(
         &mut self,
@@ -469,6 +530,7 @@ impl Explorer {
                 anchored().position(at).child(
                     div()
                         .id("hover-card-layer")
+                        .debug_selector(|| "hover-card-layer".to_owned())
                         .w(w)
                         .h(h)
                         // The list under it takes neither the wheel nor the pointer while the card

@@ -403,7 +403,11 @@ impl Explorer {
                 this.hover_pointer_moved(ix, event.position, window, cx);
             }))
             .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
-                if !*hovered {
+                if *hovered {
+                    // The pointer came onto the item (a scroll or a click elsewhere can put it
+                    // there without a move over it): the card's delay starts here too.
+                    this.hover_pointer_moved(ix, window.mouse_position(), window, cx);
+                } else {
                     this.on_row_pointer_left(ix);
                     this.hover_pointer_left(window, cx);
                 }
