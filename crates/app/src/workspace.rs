@@ -441,6 +441,9 @@ pub(crate) struct Workspace {
     strip: tabstrip::Strip,
     /// The layout editor while it is open (`edit_layout.rs`).
     edit: Option<edit_layout::Editor>,
+    /// A drag over the shortcuts bar: the entry the blue line is drawn before, so the thing let go
+    /// there lands where the line showed (`shortcuts.rs` keeps it).
+    shortcut_drop: Option<shortcuts::BarDrop>,
     /// Redraws when the shared state the window draws from changes (any window may change it):
     /// the shelf, the saved workspaces (the sidebar and Ctrl+T), the preview's width, the update
     /// notice.
@@ -669,6 +672,7 @@ impl Workspace {
             tab_layout: Rc::default(),
             strip: tabstrip::Strip::default(),
             edit: None,
+            shortcut_drop: None,
             _redraw: redraw,
             last_viewport_width: crate::theme::scaled_px(1200.),
             window_title: String::new(),

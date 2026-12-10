@@ -13,12 +13,13 @@
 
 use super::Workspace;
 use super::sidebar::SidebarAction;
+use super::DraggedTab;
 use crate::assets::Icon;
 use crate::settings::SettingsStore;
 use crate::theme;
 use gpui::{
-    AnyElement, ClickEvent, Context, ExternalPaths, MouseButton, Point, SharedString, Window, div,
-    prelude::*,
+    AnyElement, App, ClickEvent, Context, DragMoveEvent, ExternalPaths, MouseButton, Point,
+    SharedString, Window, div, prelude::*,
 };
 use rust_i18n::t;
 use std::path::PathBuf;
@@ -46,6 +47,49 @@ impl gpui::Render for DraggedShortcut {
             .text_color(theme::text())
             .child(self.label.clone())
     }
+}
+
+/// Where a drag over the bar would land: the entry the blue line stands before, or the entries'
+/// count when the thing goes after the last one, and where the cursor was when that was reported
+/// (the line shows only while the cursor is still near it).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct BarDrop {
+    pub(crate) ix: usize,
+    at: Point<gpui::Pixels>,
+}
+
+/// How near the cursor has to stay to the last report for the line to keep showing.
+const BAR_REACH: f32 = 6.;
+
+/// The blue of the line that shows where a drop on the bar lands. Blue, not the app's accent: the
+/// accent is Arke orange, and this line has to read as "it lands here", as the tab strip's does.
+const BAR_LINE: u32 = 0x2563eb;
+
+/// The line itself: two pixels wide and the height of the entry it stands beside, hung in the gap
+/// on that entry's side so the entries do not move while it shows.
+fn bar_line(before: bool) -> AnyElement {
+    div()
+        .id(if before {
+            "shortcut-insertion-line-before"
+        } else {
+            "shortcut-insertion-line-after"
+        })
+        .debug_selector(move || {
+            if before {
+                "shortcut-insertion-line-before".to_owned()
+            } else {
+                "shortcut-insertion-line-after".to_owned()
+            }
+        })
+        .absolute()
+        .top(gpui::px(0.))
+        .bottom(gpui::px(0.))
+        .w(gpui::px(2.))
+        .when(before, |d| d.left(gpui::px(-3.)))
+        .when(!before, |d| d.right(gpui::px(-3.)))
+        .rounded(theme::R_FULL)
+        .bg(gpui::rgb(BAR_LINE))
+        .into_any_element()
 }
 
 /// What an import did: how many folders it added and how many were already there.
@@ -85,7 +129,11 @@ impl Workspace {
 
     /// The strip under the tabs: nothing when Settings › Appearance turns it off. Empty, it still
     /// shows, so there is somewhere to drop the first folder.
-    pub(super) fn render_shortcuts_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_shortcuts_bar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let shortcuts = {
             let store = SettingsStore::global(cx);
             let store = store.read(cx);
@@ -94,6 +142,15 @@ impl Workspace {
             }
             store.settings.shortcut_folders.clone()
         };
+        // Where a drag over the bar would land, while one is over it: the line is drawn before that
+        // entry, or after the last one when it would go at the end. It goes away when the cursor
+        // leaves the bar, so a drag passing over it does not leave a line behind.
+        let drop = self.shortcut_drop.filter(|drop| {
+            let at = window.mouse_position();
+            cx.has_active_drag()
+                && (drop.at.x - at.x).abs() <= gpui::px(BAR_REACH)
+                && (drop.at.y - at.y).abs() <= gpui::px(BAR_REACH)
+        });
         let entries: Vec<(PathBuf, String, Icon)> = shortcuts
             .iter()
             .map(|path| (path.clone(), shortcut_name(path), Icon::Folder))
@@ -111,21 +168,38 @@ impl Workspace {
             .pr(theme::s_8())
             .border_b_1()
             .border_color(theme::line())
-            // A folder dropped from Explorer, or from a list, becomes a shortcut here.
+            // A folder dropped from Explorer, or from a list, becomes a shortcut here, where the
+            // line showed it would land.
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
-                this.add_shortcuts(paths.paths().to_vec(), window, cx);
+                this.add_shortcuts_at(paths.paths().to_vec(), window, cx);
             }))
             .on_drop(cx.listener(
                 |this, dragged: &crate::explorer::DraggedFiles, window, cx| {
                     let paths = crate::explorer::FileDrag::files(dragged, cx)
                         .map(|drag| drag.paths.to_vec())
                         .unwrap_or_default();
-                    this.add_shortcuts(paths, window, cx);
+                    this.add_shortcuts_at(paths, window, cx);
                 },
-            ));
+            ))
+            // A tab dragged by itself: its folder becomes a shortcut, the tab itself stays where it
+            // was. A page tab has no folder and is not taken.
+            .on_drop(cx.listener(|this, _: &DraggedTab, window, cx| {
+                cx.stop_propagation();
+                this.drop_tab_on_shortcuts(window, cx);
+            }))
+            // An entry of the bar itself, moved to where the line stands.
+            .on_drop(cx.listener(|this, dragged: &DraggedShortcut, _, cx| {
+                cx.stop_propagation();
+                let at = this.shortcut_landing(cx);
+                this.move_shortcut(&dragged.path, at, cx);
+            }));
         if shortcuts.is_empty() {
             bar = bar.child(
                 div()
+                    .flex()
+                    .items_center()
+                    .gap(theme::s_4())
+                    .when(drop.is_some(), |d| d.child(bar_line(false)))
                     .text_size(theme::fs_12())
                     .text_color(theme::text_muted())
                     .child(t!("shortcuts.empty").into_owned()),
@@ -143,6 +217,10 @@ impl Workspace {
             let icon = icons.get(ix).and_then(Option::as_ref).cloned();
             let has_icon = icon.is_some();
             let remove = path.clone();
+            // The line stands in the gap on the side the thing will land on, on the entry's own
+            // edge so nothing shifts.
+            let line_before = drop.is_some_and(|drop| drop.ix == ix);
+            let line_after = ix + 1 == shown && drop.is_some_and(|drop| drop.ix >= shown);
             bar = bar.child(
                 div()
                     .id(SharedString::from(format!("shortcut-{}", path.display())))
@@ -155,6 +233,8 @@ impl Workspace {
                     .rounded(theme::r_8())
                     .cursor_pointer()
                     .hover(|d| d.bg(theme::wash_strong()))
+                    .when(line_before, |d| d.child(bar_line(true)))
+                    .when(line_after, |d| d.child(bar_line(false)))
                     .children(icon.map(|image| {
                         gpui::img(image).size(theme::icon()).flex_none()
                     }))
@@ -205,14 +285,61 @@ impl Workspace {
                         this.open_shortcut(target.clone(), window, cx);
                     }))
                     .on_drag(dragged, |dragged, _grab, _, cx| cx.new(|_| dragged.clone()))
-                    .on_drop(cx.listener(
-                        move |this, dragged: &DraggedShortcut, _, cx| {
-                            cx.stop_propagation();
-                            this.drop_shortcut(&dragged.path, ix, cx);
+                    // A drag over the entry reports the side of it the line stands on.
+                    .on_drag_move(cx.listener(
+                        move |this, e: &DragMoveEvent<DraggedTab>, _, cx| {
+                            let ok = this.dragged_tab_folder(cx).is_some();
+                            this.shortcut_hover(ix, ok, e, cx);
+                        },
+                    ))
+                    .on_drag_move(cx.listener(
+                        move |this, e: &DragMoveEvent<DraggedShortcut>, _, cx| {
+                            this.shortcut_hover(ix, true, e, cx);
+                        },
+                    ))
+                    .on_drag_move(cx.listener(
+                        move |this, e: &DragMoveEvent<crate::explorer::DraggedFiles>, _, cx| {
+                            this.shortcut_hover(ix, true, e, cx);
+                        },
+                    ))
+                    .on_drag_move(cx.listener(
+                        move |this, e: &DragMoveEvent<ExternalPaths>, _, cx| {
+                            this.shortcut_hover(ix, true, e, cx);
                         },
                     )),
             );
         }
+        // The empty stretch of the bar takes a drop too, and puts the thing at the end of the
+        // items, as he asked: anywhere on the bar works. It goes after the bar's own button, so
+        // the button keeps its place beside the items.
+        let end = shortcuts.len();
+        let tail = div()
+            .id("shortcuts-tail")
+            .debug_selector(|| "shortcuts-tail".to_owned())
+            .flex_1()
+            .h_full()
+            .min_w(theme::s_8())
+            .on_drag_move(cx.listener(
+                move |this, e: &DragMoveEvent<DraggedTab>, _, cx| {
+                    let ok = this.dragged_tab_folder(cx).is_some();
+                    this.shortcut_hover(end, ok, e, cx);
+                },
+            ))
+            .on_drag_move(cx.listener(
+                move |this, e: &DragMoveEvent<DraggedShortcut>, _, cx| {
+                    this.shortcut_hover(end, true, e, cx);
+                },
+            ))
+            .on_drag_move(cx.listener(
+                move |this, e: &DragMoveEvent<crate::explorer::DraggedFiles>, _, cx| {
+                    this.shortcut_hover(end, true, e, cx);
+                },
+            ))
+            .on_drag_move(cx.listener(
+                move |this, e: &DragMoveEvent<ExternalPaths>, _, cx| {
+                    this.shortcut_hover(end, true, e, cx);
+                },
+            ));
         if shortcuts.len() > shown {
             let rest: Vec<(SharedString, SidebarAction)> = shortcuts
                 .iter()
@@ -254,7 +381,9 @@ impl Workspace {
                     ),
             );
         }
-        bar = bar.child(self.render_shortcuts_menu_button(cx));
+        bar = bar
+            .child(self.render_shortcuts_menu_button(cx))
+            .child(tail);
         Some(bar.into_any_element())
     }
 
@@ -332,6 +461,117 @@ impl Workspace {
         self.open_sidebar_menu(at, vec![(text.into(), SidebarAction::Report)], cx);
     }
 
+    /// The index a drag over the bar would land at: the line's place, or the end when nothing was
+    /// reported (a drop in a gap of the bar itself).
+    fn shortcut_landing(&self, cx: &App) -> usize {
+        self.shortcut_drop
+            .filter(|_| cx.has_active_drag())
+            .map_or(usize::MAX, |drop| drop.ix)
+    }
+
+    /// A drag reports the entry it is over: the line stands on the side the cursor is on, so
+    /// letting go puts the thing before or after that entry. `ok` is false for a drag that cannot
+    /// land here at all, such as a page tab, and then no line shows.
+    fn shortcut_hover<T: 'static>(
+        &mut self,
+        ix: usize,
+        ok: bool,
+        e: &DragMoveEvent<T>,
+        cx: &mut Context<Self>,
+    ) {
+        let (pos, b) = (e.event.position, e.bounds);
+        if !b.contains(&pos) {
+            return;
+        }
+        let (start, len, at): (f32, f32, f32) = (b.left().into(), b.size.width.into(), pos.x.into());
+        let next = (ok && len > 0.).then(|| BarDrop {
+            ix: if (at - start) / len < 0.5 { ix } else { ix + 1 },
+            at: pos,
+        });
+        if self.shortcut_drop != next {
+            self.shortcut_drop = next;
+            cx.notify();
+        }
+    }
+
+    /// Puts what a drag carried on the bar where the line stood, and ends the drag.
+    pub(crate) fn add_shortcuts_at(
+        &mut self,
+        paths: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = self.shortcut_landing(cx);
+        self.insert_shortcuts(paths, at, window, cx);
+    }
+
+    /// Adds folders to the bar at `at`, keeping the order they came in.
+    pub(crate) fn insert_shortcuts(
+        &mut self,
+        paths: Vec<PathBuf>,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if paths.is_empty() {
+            self.shortcut_drop = None;
+            return;
+        }
+        SettingsStore::global(cx).update(cx, |store, cx| {
+            store.update(
+                |settings| {
+                    let mut at = at.min(settings.shortcut_folders.len());
+                    for path in paths {
+                        if path.is_dir() && !settings.shortcut_folders.contains(&path) {
+                            settings.shortcut_folders.insert(at, path);
+                            at += 1;
+                        }
+                    }
+                },
+                cx,
+            );
+        });
+        self.shortcut_drop = None;
+        window.refresh();
+        cx.notify();
+    }
+
+    /// A tab let go on the bar: its folder becomes a shortcut. A page tab has none, so it stays
+    /// where it was.
+    pub(crate) fn drop_tab_on_shortcuts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let at = self.shortcut_landing(cx);
+        let folder = self.dragged_tab_folder(cx);
+        self.tab_drag.tab = None;
+        super::pindrop::clear(cx);
+        let Some(folder) = folder else {
+            self.shortcut_drop = None;
+            cx.notify();
+            return;
+        };
+        self.insert_shortcuts(vec![folder], at, window, cx);
+    }
+
+    /// Moves an entry of the bar to `to`, where the line stood, as dragging one along the bar does.
+    pub(crate) fn move_shortcut(&mut self, from: &std::path::Path, to: usize, cx: &mut Context<Self>) {
+        SettingsStore::global(cx).update(cx, |store, cx| {
+            store.update(
+                |settings| {
+                    let Some(at) = settings.shortcut_folders.iter().position(|p| p == from) else {
+                        return;
+                    };
+                    let path = settings.shortcut_folders.remove(at);
+                    // The landing index counts the entries as they stood before the take-out.
+                    let to = if at < to { to - 1 } else { to };
+                    let to = to.min(settings.shortcut_folders.len());
+                    settings.shortcut_folders.insert(to, path);
+                },
+                cx,
+            );
+        });
+        self.shortcut_drop = None;
+        cx.notify();
+    }
+
     /// Adds folders to the bar, in the order they came: what a drop on it does. Folders already
     /// there stay where they are; anything that is not a folder is left out.
     pub(crate) fn add_shortcuts(
@@ -364,31 +604,6 @@ impl Workspace {
         SettingsStore::global(cx).update(cx, |store, cx| {
             store.update(
                 |settings| settings.shortcut_folders.retain(|p| p != path),
-                cx,
-            );
-        });
-        cx.notify();
-    }
-
-    /// Puts the shortcut at `from` where the one at `to` is, as dragging one onto another does.
-    pub(crate) fn drop_shortcut(
-        &mut self,
-        from: &std::path::Path,
-        to: usize,
-        cx: &mut Context<Self>,
-    ) {
-        SettingsStore::global(cx).update(cx, |store, cx| {
-            store.update(
-                |settings| {
-                    let Some(at) = settings.shortcut_folders.iter().position(|p| p == from) else {
-                        return;
-                    };
-                    if at == to || to >= settings.shortcut_folders.len() {
-                        return;
-                    }
-                    let path = settings.shortcut_folders.remove(at);
-                    settings.shortcut_folders.insert(to, path);
-                },
                 cx,
             );
         });

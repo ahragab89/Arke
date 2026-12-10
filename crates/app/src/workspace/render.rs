@@ -257,7 +257,7 @@ impl Render for Workspace {
                 }
             })
             .children(self.render_bookmarks_bar(cx))
-            .children(self.render_shortcuts_bar(cx))
+            .children(self.render_shortcuts_bar(window, cx))
             .child(body)
             .child(Self::watch_pointer_exit(cx))
             .children(self.render_split_drop_zone(cx))
