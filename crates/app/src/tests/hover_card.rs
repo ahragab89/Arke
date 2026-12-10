@@ -158,6 +158,13 @@ fn the_space_mode_opens_the_card_only_while_space_is_held(cx: &mut TestAppContex
     });
     refresh(cx);
     let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    // The list takes keys only while it has the keyboard: a click on its empty space gives it
+    // that without selecting anything.
+    cx.simulate_click(
+        point(bounds.left() + px(60.), bounds.bottom() - px(30.)),
+        gpui::Modifiers::none(),
+    );
+    refresh(cx);
     let at = point(bounds.left() + px(60.), bounds.top() + row * 0.5);
     rest(&view, cx, at, "the row");
     assert_eq!(
