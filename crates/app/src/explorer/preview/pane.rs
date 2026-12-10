@@ -1416,6 +1416,13 @@ impl PreviewPane {
                 })
                 .into_any_element();
         };
+        // A video in the hover card plays there: the same stage and bar Quick Look gives it,
+        // inside the card.
+        if self.props.card
+            && let Some(player) = self.video_player(preview, cx)
+        {
+            return pane.child(player).into_any_element();
+        }
         // Folders and archives: name and summary, the contents filling the column, and the same
         // details as a file's below. Loading has the same layout, so nothing jumps or disappears
         // when the contents come in (#290).

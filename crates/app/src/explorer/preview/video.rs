@@ -220,7 +220,8 @@ impl PreviewPane {
         let wanted = self
             .preview
             .as_ref()
-            .filter(|_| self.props.look_open)
+            // Quick Look plays it, and so does the hover card: the same stage, in a smaller box.
+            .filter(|_| self.props.look_open || self.props.card)
             .filter(|p| plays(&p.path, &p.entry))
             .map(|p| p.path.as_path());
         let current = self.previewer.video.as_ref().map(|v| v.path.as_path());
@@ -539,7 +540,7 @@ impl PreviewPane {
 
     /// The video Quick Look plays, when it is ready.
     fn playing_video(&mut self) -> Option<(&VideoSession, &mut Playback)> {
-        if !self.props.look_open {
+        if !(self.props.look_open || self.props.card) {
             return None;
         }
         let view = self.previewer.video.as_mut()?;

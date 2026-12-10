@@ -19,12 +19,13 @@ use std::time::Duration;
 use arke_core::Entry;
 use arke_core::filetype::{FileKind, known_kind};
 use gpui::{
-    AnyElement, Context, Entity, Pixels, Point, Task, Window, anchored, deferred, div, point,
-    prelude::*, px,
+    AnyElement, Context, Entity, MouseDownEvent, MouseMoveEvent, Pixels, Point, Task, Window,
+    anchored, deferred, div, point, prelude::*, px,
 };
 
 use super::Explorer;
 use super::preview::{PreviewBody, PreviewPane};
+use crate::splitter::{DragEnd, Splitter};
 use crate::settings::{Hover as HoverSettings, SettingsStore};
 use crate::theme;
 
@@ -101,6 +102,11 @@ pub(crate) struct Hover {
     at: Point<Pixels>,
     /// The card's size, from the settings when it was asked for.
     card: (Pixels, Pixels),
+    /// A size the user dragged the card to: it holds for the rest of the session instead of the
+    /// size in the settings.
+    resized: Option<(Pixels, Pixels)>,
+    /// Where the pointer pressed the card's corner grip, and the card's size at that moment.
+    grip: Option<(Point<Pixels>, (Pixels, Pixels))>,
     /// The pointer is on the card itself: leaving the row doesn't close it.
     on_card: bool,
     /// Space is held: in the mode that waits for it (`Hover::requires_space`), that is what opens
@@ -131,6 +137,8 @@ impl Hover {
             pending: None,
             at: point(px(0.), px(0.)),
             card: (px(380.), px(340.)),
+            resized: None,
+            grip: None,
             on_card: false,
             space_held: false,
             dismissed: None,
@@ -362,11 +370,28 @@ impl Explorer {
                 (view.height * HOVER_MEDIA_TALL).max(card.1),
             );
         }
+        if let Some(resized) = self.hover.resized {
+            card = resized;
+        }
         self.hover.card = card;
         self.hover.shown = Some((path.clone(), entry.clone()));
         // The pane sizes its content from its props: the card's width, before it reads the item.
         self.push_preview_props(cx);
         self.preview.update(cx, |p, cx| p.show(path, entry, cx));
+        cx.notify();
+    }
+
+    /// The card's corner was dragged to `at`: the card takes that size and keeps it for the
+    /// session, and the preview inside is laid out again for it.
+    pub(super) fn hover_resize_card(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some((from, start)) = self.hover.grip else {
+            return;
+        };
+        let width = (f32::from(start.0) + f32::from(at.x - from.x)).clamp(240., 1400.);
+        let height = (f32::from(start.1) + f32::from(at.y - from.y)).clamp(180., 1200.);
+        self.hover.card = (px(width), px(height));
+        self.hover.resized = Some(self.hover.card);
+        self.push_preview_props(cx);
         cx.notify();
     }
 
@@ -676,12 +701,51 @@ impl Explorer {
                             .left_0()
                             .size_full(),
                         )
-                        .child(pane),
+                        .child(pane)
+                        .child(self.hover_grip(cx)),
                 ),
             )
             .with_priority(2)
             .into_any_element(),
         )
+    }
+}
+
+impl Explorer {
+    /// The card's corner grip: dragging it sizes the card, and a press on it doesn't reach the
+    /// list under the card.
+    fn hover_grip(&self, cx: &mut Context<Self>) -> AnyElement {
+        let hit = div()
+            .absolute()
+            .right_0()
+            .bottom_0()
+            .size(px(16.))
+            .occlude()
+            .cursor_pointer();
+        let line = div()
+            .absolute()
+            .right(px(3.))
+            .bottom(px(3.))
+            .size(px(8.))
+            .rounded(px(2.))
+            .border_1()
+            .border_color(theme::line());
+        Splitter::new("hover-card-grip", gpui::CursorStyle::ResizeUpLeftDownRight)
+            .dragging(self.hover.grip.is_some())
+            .on_start(cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                this.hover.grip = Some((e.position, this.hover.card));
+                cx.notify();
+            }))
+            .on_drag(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
+                this.hover_resize_card(e.position, cx);
+            }))
+            .on_end(cx.listener(|this, _: &DragEnd, _, cx| {
+                if this.hover.grip.take().is_some() {
+                    cx.notify();
+                }
+            }))
+            .render(hit, line)
+            .into_any_element()
     }
 }
 
