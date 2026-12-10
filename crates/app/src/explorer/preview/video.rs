@@ -1261,9 +1261,9 @@ fn reopen_button(cx: &mut Context<PreviewPane>) -> AnyElement {
         .cursor_pointer()
         .bg(theme::video_scrim())
         .hover(|s| s.bg(theme::video_wash()))
-        .tooltip(crate::workspace::tooltip(t!(
-            "preview.video_show_controls"
-        )))
+        .tooltip(crate::workspace::tooltip(
+            t!("preview.video_show_controls").to_string(),
+        ))
         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
             if let Some(view) = this.previewer.video.as_mut() {
                 view.controls.pinned = false;

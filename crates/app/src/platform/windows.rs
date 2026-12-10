@@ -48,7 +48,8 @@ pub(crate) use arke_platform::windows::{
 pub(crate) use arke_platform::windows::{
     app_id, cloud, devnotify, dragimage, e_hook, eject, elevation, external_pipe, fast_copy,
     fast_recycle, fileops, folder_visit, hotkey, http, icons, jumplist, long_path, menu,
-    menu_parts, net, open_together, open_with, openinfolder, optical, packaged, pdf, picker,
+    menu_parts, mpv, mupdf, net, open_together, open_with, openinfolder, optical, packaged, pdf,
+    picker,
     process, program_drop, quick_access, recycle, redirection_guard, registry, shell_drop,
     shell_new, shell_notify, takeover, text, to_explorer, tray, viewsite, virtual_drop,
 };
