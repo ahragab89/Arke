@@ -217,7 +217,12 @@ pub fn registered_type_icon(ext: &str, px: u32) -> Option<Thumbnail> {
         format!("file.{ext}")
     };
     let index = icon_index(std::ffi::OsStr::new(&name), FILE_ATTRIBUTE_NORMAL.0)?;
-    sized_index_icon(index, px)
+    let mut icon = sized_index_icon(index, px)?;
+    // A shortcut or junction carries its arrow, as File Explorer's type icons do.
+    if crate::windows::icons::is_link_extension(std::ffi::OsStr::new(ext)) {
+        crate::windows::icons::add_link_arrow(&mut icon, px);
+    }
+    Some(icon)
 }
 
 /// Generic folder icon, safe on network paths and online-only cloud folders.
@@ -232,11 +237,7 @@ fn sized_index_icon(index: i32, px: u32) -> Option<Thumbnail> {
         list_sizes_for(px)
             .into_iter()
             .map(|side| list_icon(list_of_size(side), index)),
-    )?;
-    if crate::windows::icons::is_link_extension(std::ffi::OsStr::new(ext)) {
-        crate::windows::icons::add_link_arrow(&mut icon, px);
-    }
-    Some(icon)
+    )
 }
 
 /// Windows' type name for files with extension `ext` (no dot), as File Explorer's Type column
