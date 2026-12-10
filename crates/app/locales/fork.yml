@@ -1,0 +1,512 @@
+_version: 2
+# UI text this build adds on top of the upstream files (the bookmarks bar, the shortcuts bar, the
+# funnel, the sort menu, the hover card, the PDF viewer and the rest of the Windows-icon build).
+# rust-i18n reads every file in this folder, so the keys live here rather than in the upstream
+# files, which a later upstream change would rewrite.
+
+filter.video:
+  en: Video (mp4 and more)
+  zh-TW: 影片（mp4 等）
+  zh-CN: 视频（mp4 等）
+  ja: ビデオ（mp4 など）
+  de: Video (mp4 und mehr)
+  es: Vídeo (mp4 y más)
+  pt-BR: Vídeo (mp4 e mais)
+filter.add_type_hint:
+  en: Type an extension like .psd to add it here
+  zh-TW: 輸入 .psd 這類副檔名即可加入
+  zh-CN: 输入 .psd 这类扩展名即可加入
+  ja: .psd などの拡張子を入力すると追加できます
+  de: Eine Endung wie .psd eingeben, um sie aufzunehmen
+  es: Escribe una extensión como .psd para añadirla
+  pt-BR: Digite uma extensão como .psd para adicioná-la
+settings.group_by_kind:
+  en: "Group by kind"
+  zh-TW: "依類型分組"
+  zh-CN: "按类型分组"
+  de: "Nach Art gruppieren"
+  es: "Agrupar por tipo"
+  pt-BR: "Agrupar por tipo"
+  ja: "種類でグループ化"
+settings.group_by_kind_desc:
+  en: "Folders, images, documents and the rest, each under its own heading"
+  zh-TW: "資料夾、圖片、文件等，各自一個標題"
+  zh-CN: "文件夹、图片、文档等，各自一个标题"
+  de: "Ordner, Bilder, Dokumente und der Rest, jeweils unter einer Überschrift"
+  es: "Carpetas, imágenes, documentos y el resto, cada uno con su título"
+  pt-BR: "Pastas, imagens, documentos e o resto, cada um com seu título"
+  ja: "フォルダー、画像、ドキュメントなどをそれぞれの見出しに分けます"
+view.collapse_all:
+  en: "Collapse all"
+  zh-TW: "全部收合"
+  zh-CN: "全部折叠"
+  de: "Alle zuklappen"
+  es: "Contraer todo"
+  pt-BR: "Recolher tudo"
+  ja: "すべて折りたたむ"
+view.expand_all:
+  en: "Expand all"
+  zh-TW: "全部展開"
+  zh-CN: "全部展开"
+  de: "Alle aufklappen"
+  es: "Expandir todo"
+  pt-BR: "Expandir tudo"
+  ja: "すべて展開"
+settings.icon_gap:
+  en: "Gap between icons"
+  zh-TW: "圖示間距"
+  zh-CN: "图标间距"
+  de: "Abstand zwischen Symbolen"
+  es: "Espacio entre iconos"
+  pt-BR: "Espaço entre ícones"
+  ja: "アイコンの間隔"
+settings.icon_gap_tight:
+  en: "Tight"
+  zh-TW: "緊密"
+  zh-CN: "紧凑"
+  de: "Eng"
+  es: "Estrecho"
+  pt-BR: "Junto"
+  ja: "狭い"
+settings.icon_gap_normal:
+  en: "Normal"
+  zh-TW: "標準"
+  zh-CN: "标准"
+  de: "Normal"
+  es: "Normal"
+  pt-BR: "Normal"
+  ja: "標準"
+settings.icon_gap_roomy:
+  en: "Roomy"
+  zh-TW: "寬鬆"
+  zh-CN: "宽松"
+  de: "Weit"
+  es: "Amplio"
+  pt-BR: "Amplo"
+  ja: "広い"
+group.kind_folders:
+  en: Folders
+  zh-TW: 資料夾
+  zh-CN: 文件夹
+  de: Ordner
+  es: Carpetas
+  pt-BR: Pastas
+  ja: フォルダー
+group.kind_images:
+  en: Images
+  zh-TW: 圖片
+  zh-CN: 图片
+  de: Bilder
+  es: Imágenes
+  pt-BR: Imagens
+  ja: 画像
+group.kind_video:
+  en: Video
+  zh-TW: 影片
+  zh-CN: 视频
+  de: Videos
+  es: Vídeo
+  pt-BR: Vídeo
+  ja: 動画
+group.kind_audio:
+  en: Audio
+  zh-TW: 音訊
+  zh-CN: 音频
+  de: Audio
+  es: Audio
+  pt-BR: Áudio
+  ja: 音声
+group.kind_documents:
+  en: Documents
+  zh-TW: 文件
+  zh-CN: 文档
+  de: Dokumente
+  es: Documentos
+  pt-BR: Documentos
+  ja: ドキュメント
+group.kind_archives:
+  en: Archives
+  zh-TW: 壓縮檔
+  zh-CN: 压缩包
+  de: Archive
+  es: Archivos comprimidos
+  pt-BR: Arquivos compactados
+  ja: 圧縮ファイル
+group.kind_programs:
+  en: Programs
+  zh-TW: 程式
+  zh-CN: 程序
+  de: Programme
+  es: Programas
+  pt-BR: Programas
+  ja: プログラム
+group.kind_other:
+  en: Other
+  zh-TW: 其他
+  zh-CN: 其他
+  de: Sonstiges
+  es: Otros
+  pt-BR: Outros
+  ja: その他
+settings.sidebar_classic:
+  en: "Classic tree: drives and folders expanded in place"
+  ar: "شجرة كلاسيكية: الأقراص والمجلدات مفتوحة في مكانها"
+settings.bookmarks_bar:
+  en: Show the bookmarks bar under the tabs
+  ar: إظهار شريط الإشارات المرجعية تحت التبويبات
+settings.preview_on_select:
+  en: Open the preview by itself
+  zh-TW: 自動開啟預覽
+  zh-CN: 自动打开预览
+  de: Vorschau von selbst öffnen
+  es: Abrir la vista previa sola
+  pt-BR: Abrir a visualização sozinha
+  ja: プレビューを自動で開く
+settings.preview_on_select_desc:
+  en: "Off: nothing shows until you press Space"
+  zh-TW: "關閉：按空白鍵之前不顯示"
+  zh-CN: "关闭：按空格键之前不显示"
+  de: "Aus: nichts erscheint, bis Sie die Leertaste drücken"
+  es: "Desactivado: no se muestra nada hasta pulsar Espacio"
+  pt-BR: "Desligado: nada aparece até você pressionar Espaço"
+  ja: "オフ：スペース キーを押すまで何も表示しません"
+settings.pdf_single_page:
+  en: "One PDF page at a time"
+  zh-TW: "一次顯示一頁 PDF"
+  zh-CN: "一次显示一页 PDF"
+  de: "Eine PDF-Seite auf einmal"
+  es: "Una página de PDF a la vez"
+  pt-BR: "Uma página de PDF por vez"
+  ja: "PDF を 1 ページずつ表示"
+settings.pdf_single_page_desc:
+  en: "Off: two pages side by side, the earlier one on the right, and the pane twice as wide"
+  zh-TW: "關閉時兩頁並排，較早的一頁在右邊，窗格加寬一倍"
+  zh-CN: "关闭时两页并排，较早的一页在右边，窗格加宽一倍"
+  de: "Aus: zwei Seiten nebeneinander, die frühere rechts, und der Bereich doppelt so breit"
+  es: "Desactivado: dos páginas una al lado de la otra, la anterior a la derecha, y el panel al doble de ancho"
+  pt-BR: "Desativado: duas páginas lado a lado, a anterior à direita, e o painel com o dobro da largura"
+  ja: "オフのときは 2 ページを並べ、前のページを右に、ペインは倍の幅になります"
+settings.pdf_spread:
+  en: Two PDF pages side by side
+  zh-TW: 兩頁 PDF 並排
+  zh-CN: 两页 PDF 并排
+  de: Zwei PDF-Seiten nebeneinander
+  es: Dos páginas de PDF una al lado de la otra
+  pt-BR: Duas páginas de PDF lado a lado
+  ja: PDF を 2 ページ並べて表示
+settings.pdf_spread_desc:
+  en: "The earlier page on the right, and the pane twice as wide"
+  zh-TW: "較早的一頁在右邊，窗格加寬一倍"
+  zh-CN: "较早的一页在右边，窗格加宽一倍"
+  de: "Die frühere Seite rechts, und der Bereich doppelt so breit"
+  es: "La página anterior a la derecha, y el panel el doble de ancho"
+  pt-BR: "A página anterior à direita, e o painel com o dobro da largura"
+  ja: "前のページを右に、ウィンドウは 2 倍の幅に"
+settings.folders_files_first:
+  en: "Files before folders"
+  zh-TW: "排在資料夾前面"
+  zh-CN: "排在文件夹前面"
+  de: Vor Ordnern
+  es: Antes que las carpetas
+  pt-BR: Antes das pastas
+  ja: "フォルダーより前"
+ops.archive_read_only:
+  en: "A folder inside an archive is read-only. Extract it first to change what is in it."
+  ar: "المجلد داخل الأرشيف للقراءة فقط. استخرجه أولًا لتغيير محتواه."
+menu.no_subfolders:
+  en: "No subfolders"
+  ar: "لا توجد مجلدات فرعية"
+clip.archive_copied:
+  en: "Items inside an archive are copied out, not cut."
+  ar: "العناصر داخل الأرشيف تُنسخ للخارج ولا تُقص."
+preview.pdf_direction:
+  en: Reading direction
+  zh-TW: 閱讀方向
+  zh-CN: 阅读方向
+  de: Leserichtung
+  es: Dirección de lectura
+  pt-BR: Direção de leitura
+  ja: 読み方向
+preview.pages_of:
+  en: "Pages %{from}-%{to} of %{pages}"
+  zh-TW: "第 %{from}-%{to} 頁，共 %{pages} 頁"
+  zh-CN: "第 %{from}-%{to} 页，共 %{pages} 页"
+  de: "Seiten %{from}-%{to} von %{pages}"
+  es: "Páginas %{from}-%{to} de %{pages}"
+  pt-BR: "Páginas %{from}-%{to} de %{pages}"
+  ja: "%{from}-%{to} / %{pages} ページ"
+preview.one_page:
+  en: One page
+  ar: صفحة واحدة
+preview.two_pages:
+  en: Two pages
+  ar: صفحتان
+preview.details_toggle:
+  en: Details under the preview
+  ar: التفاصيل تحت المعاينة
+preview.docx_edit:
+  en: Edit text
+  zh-TW: 編輯文字
+  zh-CN: 编辑文字
+  de: Text bearbeiten
+  es: Editar texto
+  pt-BR: Editar texto
+  ja: テキストを編集
+preview.docx_save:
+  en: Save
+  zh-TW: 儲存
+  zh-CN: 保存
+  de: Speichern
+  es: Guardar
+  pt-BR: Salvar
+  ja: 保存
+preview.docx_cancel:
+  en: Cancel
+  zh-TW: 取消
+  zh-CN: 取消
+  de: Abbrechen
+  es: Cancelar
+  pt-BR: Cancelar
+  ja: キャンセル
+preview.docx_saved:
+  en: "Saved. The original is beside it as %{name}."
+  zh-TW: "已儲存。原始檔案保留為 %{name}。"
+  zh-CN: "已保存。原始文件保留为 %{name}。"
+  de: "Gespeichert. Das Original liegt als %{name} daneben."
+  es: "Guardado. El original está al lado como %{name}."
+  pt-BR: "Salvo. O original está ao lado como %{name}."
+  ja: "保存しました。元のファイルは %{name} として隣にあります。"
+preview.docx_unchanged:
+  en: Nothing to save.
+  zh-TW: 沒有需要儲存的變更。
+  zh-CN: 没有需要保存的更改。
+  de: Nichts zu speichern.
+  es: No hay nada que guardar.
+  pt-BR: Nada para salvar.
+  ja: 保存する変更はありません。
+preview.docx_tracked:
+  en: This document has tracked changes, so its text can't be edited here.
+  zh-TW: 這份文件有追蹤修訂，因此無法在此編輯文字。
+  zh-CN: 此文档有修订记录，因此无法在此编辑文字。
+  de: Dieses Dokument enthält Änderungsverfolgung, deshalb lässt sich der Text hier nicht bearbeiten.
+  es: Este documento tiene cambios registrados, así que su texto no se puede editar aquí.
+  pt-BR: Este documento tem alterações controladas, então o texto não pode ser editado aqui.
+  ja: この文書には変更履歴があるため、ここではテキストを編集できません。
+preview.docx_no_run:
+  en: Empty paragraph
+  zh-TW: 空白段落
+  zh-CN: 空白段落
+  de: Leerer Absatz
+  es: Párrafo vacío
+  pt-BR: Parágrafo vazio
+  ja: 空の段落
+preview.docx_unsupported:
+  en: Not editable here
+  zh-TW: 無法在此編輯
+  zh-CN: 无法在此编辑
+  de: Hier nicht bearbeitbar
+  es: No editable aquí
+  pt-BR: Não editável aqui
+  ja: ここでは編集できません
+preview.press_space:
+  en: Press Space to preview
+  zh-TW: 按空白鍵預覽
+  zh-CN: 按空格键预览
+  de: Leertaste zum Anzeigen drücken
+  es: Pulsa Espacio para ver la vista previa
+  pt-BR: Pressione Espaço para visualizar
+  ja: スペース キーでプレビュー
+preview.office_legacy_word:
+  en: "Word 97-2003 (.doc) files can't be previewed. Save it as .docx to read or edit it here"
+  zh-TW: 無法預覽 Word 97-2003 (.doc) 檔案。請另存為 .docx 後再在這裡閱讀或編輯
+  zh-CN: 无法预览 Word 97-2003 (.doc) 文件。请另存为 .docx 后再在这里阅读或编辑
+  de: Word 97-2003 (.doc) lässt sich nicht anzeigen. Als .docx speichern, um es hier zu lesen oder zu bearbeiten
+  es: Los archivos de Word 97-2003 (.doc) no se pueden previsualizar. Guárdalo como .docx para leerlo o editarlo aquí
+  pt-BR: Arquivos do Word 97-2003 (.doc) não podem ser visualizados. Salve como .docx para ler ou editar aqui
+  ja: Word 97-2003 (.doc) ファイルはプレビューできません。.docx で保存すると、ここで読んだり編集したりできます
+
+sort.folders_first:
+  en: "Folders first"
+  zh-TW: "資料夾排前面"
+  zh-CN: "文件夹排前面"
+  de: Ordner zuerst
+  es: Carpetas primero
+  pt-BR: Pastas primeiro
+  ja: "フォルダーを先頭"
+sort.files_first:
+  en: "Files first"
+  zh-TW: "檔案排前面"
+  zh-CN: "文件排前面"
+  de: Dateien zuerst
+  es: Archivos primero
+  pt-BR: Arquivos primeiro
+  ja: "ファイルを先頭"
+sort.folders_together:
+  en: "Files and folders together"
+  zh-TW: "檔案和資料夾一起排"
+  zh-CN: "文件和文件夹一起排"
+  de: Dateien und Ordner gemischt
+  es: Archivos y carpetas juntos
+  pt-BR: Arquivos e pastas juntos
+  ja: "ファイルとフォルダーを混在"
+sort.then_by:
+  en: "Then by"
+  zh-TW: "其次依"
+  zh-CN: "其次按"
+  de: "Dann nach"
+  es: "Luego por"
+  pt-BR: "Depois por"
+  ja: "次に"
+sort.then_add:
+  en: "Add as a further key"
+  zh-TW: "加為下一個排序依據"
+  zh-CN: "加为下一个排序依据"
+  de: "Als weiteren Schlüssel hinzufügen"
+  es: "Añadir como clave siguiente"
+  pt-BR: "Adicionar como chave seguinte"
+  ja: "次の並べ替え条件に追加"
+sort.then_remove:
+  en: "Remove from the sort"
+  zh-TW: "從排序中移除"
+  zh-CN: "从排序中移除"
+  de: "Aus der Sortierung entfernen"
+  es: "Quitar de la ordenación"
+  pt-BR: "Remover da ordenação"
+  ja: "並べ替えから外す"
+sort.then_flip:
+  en: "Turn this key"
+  zh-TW: "切換這個依據的方向"
+  zh-CN: "切换这个依据的方向"
+  de: "Richtung dieses Schlüssels umkehren"
+  es: "Cambiar la dirección de esta clave"
+  pt-BR: "Inverter esta chave"
+  ja: "この条件の向きを変える"
+sort.then_hint:
+  en: "Add a second key with +"
+  zh-TW: "用 + 加入第二個排序依據"
+  zh-CN: "用 + 添加第二个排序依据"
+  de: "Zweiten Schlüssel mit + hinzufügen"
+  es: "Añade una segunda clave con +"
+  pt-BR: "Adicione uma segunda chave com +"
+  ja: "+ で次の条件を追加"
+
+filter.funnel:
+  en: "Filter"
+  zh-TW: "篩選"
+  zh-CN: "筛选"
+  de: "Filtern"
+  es: "Filtrar"
+  pt-BR: "Filtrar"
+  ja: "絞り込み"
+filter.no_values:
+  en: "No file types in this folder"
+  zh-TW: "這個資料夾沒有檔案類型"
+  zh-CN: "这个文件夹没有文件类型"
+  de: "Keine Dateitypen in diesem Ordner"
+  es: "No hay tipos de archivo en esta carpeta"
+  pt-BR: "Nenhum tipo de arquivo nesta pasta"
+  ja: "このフォルダーにファイルの種類はありません"
+
+# ─── Hover preview: the card a resting pointer shows, and the window Pin opens
+settings.hover:
+  en: "Hover preview"
+  ar: "معاينة المرور"
+settings.hover_desc:
+  en: "A small preview of the item under the pointer, without clicking it. It waits out the delay below and closes when the pointer leaves. The side preview pane shows the same content, so the card is used while that pane is off."
+  ar: "معاينة صغيرة للعنصر الذي يتوقف عليه المؤشر دون النقر عليه. تنتظر المدة أدناه وتُغلق عندما يترك المؤشر العنصر. لوحة المعاينة الجانبية تعرض المحتوى نفسه، لذا تُستخدم البطاقة عندما تكون تلك اللوحة مغلقة."
+settings.hover_delay:
+  en: "Before it shows"
+  ar: "قبل أن تظهر"
+settings.hover_delay_desc:
+  en: "How long the pointer rests on an item first."
+  ar: "كم يبقى المؤشر على العنصر قبل أن تظهر البطاقة."
+settings.hover_size:
+  en: "Card size"
+  ar: "حجم البطاقة"
+settings.hover_size_small:
+  en: "Small"
+  ar: "صغير"
+settings.hover_size_medium:
+  en: "Medium"
+  ar: "متوسط"
+settings.hover_size_large:
+  en: "Large"
+  ar: "كبير"
+settings.hover_kinds:
+  en: "What the card previews"
+  ar: "ما تعاينه البطاقة"
+settings.hover_kinds_desc:
+  en: "A kind switched off opens no card; it shows its icon and details in the list as usual."
+  ar: "النوع المُوقف لا يفتح بطاقة؛ يظهر بأيقونته وتفاصيله في القائمة كالمعتاد."
+settings.hover_kinds_images:
+  en: "Images"
+  ar: "الصور"
+settings.hover_kinds_documents:
+  en: "PDF and Office"
+  ar: "PDF وOffice"
+settings.hover_kinds_text:
+  en: "Text and code"
+  ar: "النص والكود"
+settings.hover_kinds_media:
+  en: "Video and audio"
+  ar: "الفيديو والصوت"
+settings.hover_kinds_folders:
+  en: "Folders and archives"
+  ar: "المجلدات والأرشيفات"
+settings.hover_pin:
+  en: "Pinned preview window"
+  ar: "نافذة المعاينة المثبتة"
+settings.hover_pin_desc:
+  en: "Pin on the card opens the item in a window of its own; it stays open until it is closed, and reopens where it was left."
+  ar: "زر التثبيت على البطاقة يفتح العنصر في نافذة مستقلة تبقى مفتوحة حتى تُغلق، وتُفتح في المرة التالية حيث تُركت."
+settings.group_hover:
+  en: "The card"
+  ar: "البطاقة"
+settings.group_hover_pin:
+  en: "Pinned window"
+  ar: "النافذة المثبتة"
+hover.pin:
+  en: "Pin to a window"
+  ar: "تثبيت في نافذة"
+hover.close:
+  en: "Close"
+  ar: "إغلاق"
+preview.close:
+  en: "Close the preview"
+  ar: "إغلاق المعاينة"
+settings.shortcuts_bar:
+  en: Show the shortcuts bar under the tabs
+  ar: إظهار شريط الاختصارات تحت التبويبات
+shortcuts.empty:
+  en: Drag a folder here for a shortcut
+  ar: اسحب مجلداً هنا ليكون اختصاراً
+shortcuts.export:
+  en: Export shortcuts…
+  ar: تصدير الاختصارات…
+shortcuts.import:
+  en: Import shortcuts…
+  ar: استيراد الاختصارات…
+shortcuts.hide:
+  en: Hide the shortcuts bar
+  ar: إخفاء شريط الاختصارات
+shortcuts.exported:
+  en: "Shortcuts saved to %{name} in Downloads"
+  ar: "تم حفظ الاختصارات في %{name} داخل التنزيلات"
+shortcuts.export_failed:
+  en: "Couldn't export the shortcuts: %{error}"
+  ar: "تعذر تصدير الاختصارات: %{error}"
+shortcuts.imported:
+  en: "Added %{added} shortcuts, %{already} already there"
+  ar: "تمت إضافة %{added} اختصاراً، و%{already} موجودة بالفعل"
+shortcuts.import_failed:
+  en: "Couldn't import the shortcuts: %{error}"
+  ar: "تعذر استيراد الاختصارات: %{error}"
+shortcuts.import_title:
+  en: Import Arke shortcuts
+  ar: استيراد اختصارات Arke
+shortcuts.import_filter:
+  en: Arke shortcuts
+  ar: اختصارات Arke
+shortcuts.no_folder:
+  en: No Downloads or profile folder to save into
+  ar: لا يوجد مجلد تنزيلات أو مجلد مستخدم للحفظ فيه

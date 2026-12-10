@@ -34,7 +34,7 @@ fn panel_w() -> gpui::Pixels {
 
 /// The columns offered, in the order of the sort menu: the four people sort by most, then the
 /// columns of their own. Link target has nothing to sort by (see `Col::sort_column`).
-pub(super) const SORT_COLUMNS: [SortColumn; 7] = [
+pub(super) const SORT_COLUMNS: [SortColumn; 8] = [
     SortColumn::Name,
     SortColumn::Modified,
     SortColumn::Created,
@@ -42,6 +42,7 @@ pub(super) const SORT_COLUMNS: [SortColumn; 7] = [
     SortColumn::Size,
     SortColumn::Extension,
     SortColumn::Attributes,
+    SortColumn::Dimensions,
 ];
 
 /// Where folders go, in the order the flyout and the menu list them.
@@ -62,6 +63,7 @@ pub(super) fn column_label(column: SortColumn) -> Cow<'static, str> {
         SortColumn::Created => t!("col.created"),
         SortColumn::Extension => t!("col.extension"),
         SortColumn::Attributes => t!("col.attributes"),
+        SortColumn::Dimensions => t!("col.dimensions"),
     }
 }
 
@@ -86,6 +88,7 @@ const fn column_key(column: SortColumn) -> &'static str {
         SortColumn::Created => "created",
         SortColumn::Extension => "extension",
         SortColumn::Attributes => "attributes",
+        SortColumn::Dimensions => "dimensions",
     }
 }
 

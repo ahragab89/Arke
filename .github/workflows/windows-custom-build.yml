@@ -19,8 +19,10 @@ jobs:
       # controls to the viewer, the funnel's Video row, and the place a dragged tab will land in;
       # 5.1.8 gives every page its box before it paints, so a turn lands on the spread it means to
       # and never on a gap where the surface shows through; 5.1.9 gives the pages the whole window
-      # in full screen, not just the pane's surface.
-      ARKE_VERSION: "5.1.9"
+      # in full screen, not just the pane's surface. 5.2.0 is Koimsurai/Arke 0.12.3 (the size,
+      # quick-look, icon-grid, archive, remote, rename, delete and eject fixes) on top of all of
+      # that, with the bookmarks bar taking a tab, a file or a folder dropped on it.
+      ARKE_VERSION: "5.2.0"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:

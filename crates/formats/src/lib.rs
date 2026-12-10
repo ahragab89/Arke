@@ -18,9 +18,12 @@
 
 pub mod design;
 pub mod docx_edit;
+pub mod epub;
 pub mod exif;
 pub mod highlight;
 pub mod markdown;
 pub mod office;
+pub mod photo_header;
+pub mod raw;
 pub mod text;
 pub mod text_lines;
