@@ -465,19 +465,19 @@ mod tests {
         )));
     }
 
-    /// Types the theme has no icon for may have a thumbnail provider, and so may fonts (#777);
-    /// other types with their own icon, empty files, cloud placeholders and folders never ask.
+    /// Any ordinary file may have a thumbnail provider, fonts included (the fork asks Windows for
+    /// every type's icon); empty files, cloud placeholders and folders never ask.
     #[test]
-    fn unknown_types_may_have_a_thumbnail_handler() {
+    fn ordinary_files_may_have_a_thumbnail_handler() {
         assert!(can_handler_thumbnail(&file("macro.docm", 1000)));
         assert!(can_handler_thumbnail(&file("plan.VSDX", 1000)));
         assert!(can_handler_thumbnail(&file("arial.ttf", 1000)));
         assert!(can_handler_thumbnail(&file("Inter.OTF", 1000)));
         assert!(!can_handler_thumbnail(&file("empty.ttf", 0)));
         assert!(!can_handler_thumbnail(&file("empty.docm", 0)));
-        assert!(!can_handler_thumbnail(&file("report.docx", 1000)));
+        assert!(can_handler_thumbnail(&file("report.docx", 1000)));
         assert!(!can_handler_thumbnail(&file("app.exe", 1000)));
-        assert!(!can_handler_thumbnail(&file("README", 1000)));
+        assert!(can_handler_thumbnail(&file("README", 1000)));
         assert!(!can_handler_thumbnail(&Entry::new(
             "a.docm",
             EntryKind::File,
