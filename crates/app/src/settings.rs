@@ -1242,6 +1242,11 @@ pub(crate) struct Settings {
     /// The shortcuts bar's folders, in the order they were dropped onto it.
     #[serde(default)]
     pub(crate) shortcut_folders: Vec<PathBuf>,
+    /// Folder previews: the pictures drawn on a folder's own tile, and the card that shows a
+    /// folder's contents when the pointer rests on it. Off, a folder shows its plain icon and
+    /// resting on it opens nothing.
+    #[serde(default)]
+    pub(crate) folder_previews: bool,
     /// Arke context menu entries turned off (keys from `workspace/menuprefs.rs`).
     pub(crate) menu_hidden: Vec<String>,
     /// Arke context menu entries in the order dragged to in Settings › Context menu (keys from
@@ -1459,6 +1464,7 @@ impl Default for Settings {
             tray_icon: true,
             bookmarks_bar: true,
             shortcuts_bar: true,
+            folder_previews: true,
             shortcut_folders: Vec::new(),
             menu_hidden: Vec::new(),
             menu_order: Vec::new(),

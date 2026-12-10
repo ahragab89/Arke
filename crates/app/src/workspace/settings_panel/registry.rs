@@ -1350,6 +1350,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["sidebar", "classic"])
     .holds(on_off!(sidebar_classic)),
+    Row::new(
+        (P::Appearance, G::Fork, 80),
+        "fork-folder-previews",
+        "settings.folder_previews",
+        fork::folder_previews,
+    )
+    .words(&["folder", "preview", "pictures", "hover", "card"])
+    .holds(on_off!(folder_previews)),
 ];
 
 thread_local! {

@@ -76,6 +76,7 @@ pub(in crate::workspace) const fn item_icon(item: Item) -> Icon {
         Item::Peer | Item::Copy => Icon::Copy,
         Item::Open => Icon::Open,
         Item::Cut => Icon::Cut,
+        Item::ClickMode => Icon::ClickMode,
         Item::Delete => Icon::Trash,
         Item::Sort => Icon::Sort,
         Item::View => Icon::ViewList,

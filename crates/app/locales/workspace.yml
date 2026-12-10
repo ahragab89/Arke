@@ -1961,6 +1961,8 @@ cmd.move_to_peer:
   fr: "Déplacer vers l'autre volet"
   ko: "다른 창으로 이동"
 # ─── Arranging the window's regions (layout.rs): the navigation group, the pane bar, the sidebar
+layout.click_mode:
+  en: "Open items with one click or two"
 layout.back:
   en: "Back"
   zh-TW: "返回"

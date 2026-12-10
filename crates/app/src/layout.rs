@@ -82,6 +82,9 @@ pub(crate) enum Item {
     Peer,
     Open,
     Cut,
+    /// Opening items with one click or two: the pane bar's switch, which also says which mode
+    /// is on.
+    ClickMode,
     Copy,
     Rename,
     Delete,
@@ -116,6 +119,7 @@ impl Region {
                 Item::Peer,
                 Item::Open,
                 Item::Cut,
+                Item::ClickMode,
                 Item::Copy,
                 Item::Rename,
                 Item::Delete,
@@ -191,7 +195,7 @@ impl Area {
 
 impl Item {
     /// Every item.
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::Back,
         Self::Forward,
         Self::Refresh,
@@ -201,6 +205,7 @@ impl Item {
         Self::Peer,
         Self::Open,
         Self::Cut,
+        Self::ClickMode,
         Self::Copy,
         Self::Rename,
         Self::Delete,
@@ -230,6 +235,7 @@ impl Item {
             Self::Peer => "peer",
             Self::Open => "open",
             Self::Cut => "cut",
+            Self::ClickMode => "click_mode",
             Self::Copy => "copy",
             Self::Rename => "rename",
             Self::Delete => "delete",
@@ -257,6 +263,7 @@ impl Item {
             | Self::Peer
             | Self::Open
             | Self::Cut
+            | Self::ClickMode
             | Self::Copy
             | Self::Rename
             | Self::Delete => Region::PaneActions,
@@ -297,6 +304,7 @@ impl Item {
             Self::Peer => t!("layout.peer"),
             Self::Open => t!("sel.open"),
             Self::Cut => t!("sel.cut"),
+            Self::ClickMode => t!("layout.click_mode"),
             Self::Copy => t!("sel.copy"),
             Self::Rename => t!("sel.rename"),
             Self::Delete => t!("sel.delete"),
@@ -351,6 +359,7 @@ impl Item {
             "sel-copy-peer" | "sel-move-peer" => Self::Peer,
             "sel-open" => Self::Open,
             "sel-cut" => Self::Cut,
+            "toggle-click-mode" => Self::ClickMode,
             "sel-copy" => Self::Copy,
             "sel-rename" => Self::Rename,
             "sel-delete" => Self::Delete,

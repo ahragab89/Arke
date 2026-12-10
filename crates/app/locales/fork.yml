@@ -154,6 +154,12 @@ settings.sidebar_classic:
 settings.bookmarks_bar:
   en: Show the bookmarks bar under the tabs
   ar: إظهار شريط الإشارات المرجعية تحت التبويبات
+settings.folder_previews:
+  en: Folder previews
+  ar: معاينات المجلدات
+settings.folder_previews_desc:
+  en: "The pictures on a folder's own tile, and the card that shows what is inside it when the pointer rests on the folder. Off: a folder keeps its plain icon, and resting on it opens nothing."
+  ar: "صور محتوى المجلد على أيقونته، والكارت اللي بيعرض اللي جواه لما الماوس يستقر على المجلد. لو مقفول: المجلد بيفضل بأيقونته العادية، والكارت مش بيطلع."
 settings.preview_on_select:
   en: Open the preview by itself
   zh-TW: 自動開啟預覽

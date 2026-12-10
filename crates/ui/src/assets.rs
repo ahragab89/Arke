@@ -53,6 +53,8 @@ icons![
     FolderPlus => "folder-plus",
     Cut => "cut",
     Copy => "copy",
+    // The pane bar's click-mode switch: a pointer arrow, for opening items with one click or two.
+    ClickMode => "click-mode",
     Paste => "paste",
     Rename => "rename",
     Trash => "trash",

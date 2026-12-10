@@ -115,11 +115,13 @@ settings! {
         shortcuts recent_commands update_auto update_checked update_dismissed update_route
         redirection_guard_by_policy taskbar_pins_id whats_new_auto whats_new_seen
         whats_new_previewed open_with_extra autostart start_menu start_menu_offered
-        onboarding_done onboarding_offered session session_windows window properties_window;
+        onboarding_done onboarding_offered session session_windows window properties_window
+        bookmarks_bar shortcuts_bar shortcut_folders folder_previews preview_on_select
+        pdf_single_page pdf_rtl preview_details sidebar_classic group_by_kind hover;
     lenient:
         tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade accent
         tint material start_location sort_by folders default_view nav_scope language drag_default
-        update_channel_choice;
+        update_channel_choice icon_gap;
     sections:
         collapsed_sections hidden_sections;
     keys:

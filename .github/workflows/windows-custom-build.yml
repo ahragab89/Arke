@@ -26,7 +26,7 @@ jobs:
       # it, in the grid as well as the list. 5.2.0 is Koimsurai/Arke 0.12.3 (the size,
       # quick-look, icon-grid, archive, remote, rename, delete and eject fixes) on top of all of
       # that, with the bookmarks bar taking a tab, a file or a folder dropped on it.
-      ARKE_VERSION: "5.2.2"
+      ARKE_VERSION: "5.2.3"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"

@@ -261,10 +261,15 @@ impl Explorer {
             return items;
         }
         let (paste, new_folder) = self.folder_buttons();
-        [(paste, Item::Paste), (new_folder, Item::NewFolder)]
-            .into_iter()
-            .filter_map(|(drawn, item)| drawn.then_some(item))
-            .collect()
+        [
+            (paste, Item::Paste),
+            (new_folder, Item::NewFolder),
+            // The click-mode switch has no selection to depend on: it is always there.
+            (true, Item::ClickMode),
+        ]
+        .into_iter()
+        .filter_map(|(drawn, item)| drawn.then_some(item))
+        .collect()
     }
 
     /// The folder's info that never folds: the comparison's chip, paste and new folder (in the
@@ -293,6 +298,11 @@ impl Explorer {
                 )),
                 // Regular button, not accent: new folder isn't common enough to be the loudest
                 // thing on screen.
+                Item::ClickMode => buttons.push(self.bar_item(
+                    Item::ClickMode,
+                    click_mode_button(cx),
+                    cx,
+                )),
                 Item::NewFolder if can_new => buttons.push(self.bar_item(
                     Item::NewFolder,
                     action_button(
@@ -513,6 +523,8 @@ impl Explorer {
                 ) {
                     row = row.child(self.bar_item(Item::Peer, peer, cx));
                 }
+            } else if *item == Item::ClickMode {
+                row = row.child(self.bar_item(Item::ClickMode, click_mode_button(cx), cx));
             } else if let Some(button) = Act::of(*item)
                 .filter(|act| shows(*act))
                 .and_then(|act| self.selection_button(act, cx))
@@ -1122,6 +1134,34 @@ fn action_button(
             .into_div()
     };
     button.toolbar_button(id, on_click)
+}
+
+/// Opening items with one click or two: the pane bar's switch, on beside Cut. It draws the mode
+/// that is on (the tooltip names it), and the click flips the same setting Settings has, so the
+/// two never disagree.
+fn click_mode_button(cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
+    use crate::settings::SettingsStore;
+    let single = crate::prefs::single_click();
+    let label = if single {
+        t!("ctx.click_single")
+    } else {
+        t!("ctx.click_double")
+    };
+    crate::components::Toggle::new(
+        "toggle-click-mode",
+        Icon::ClickMode,
+        label.clone(),
+        single,
+    )
+    .into_div()
+    .toolbar_button(
+        "toggle-click-mode",
+        cx.listener(move |_, _: &ClickEvent, _, cx| {
+            SettingsStore::global(cx)
+                .update(cx, |s, cx| s.update(|st| st.single_click = !single, cx));
+        }),
+    )
+    .tooltip_below(label)
 }
 
 /// Toggle the side preview pane (setting shared by all tabs).

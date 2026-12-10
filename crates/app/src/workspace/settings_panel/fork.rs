@@ -92,6 +92,17 @@ pub(super) fn pdf_single_page(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> A
     )
 }
 
+pub(super) fn folder_previews(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Folder,
+        t!("settings.folder_previews"),
+        Some(t!("settings.folder_previews_desc")),
+        switch("fork-folder-previews", p.s.folder_previews, |st| {
+            st.folder_previews = !st.folder_previews;
+        }),
+    )
+}
+
 pub(super) fn sidebar_classic(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(
         Icon::Sidebar,

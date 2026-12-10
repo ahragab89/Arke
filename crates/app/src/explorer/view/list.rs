@@ -588,6 +588,15 @@ impl Explorer {
     /// show, on every drive they show it on: an external drive whose type the shell reports oddly
     /// still shows its pictures, because its files do.
     fn folder_pictures_px(&mut self, dir: &Path, cx: &mut Context<Self>) -> Option<u32> {
+        // His folder-preview switch covers both halves: the pictures on a folder's tile here, and
+        // the card that shows its contents (`hover.rs`).
+        if !crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .folder_previews
+        {
+            return None;
+        }
         if self.icons.size < crate::explorer::IconSize::MEDIUM || !self.display.show_thumbnails {
             return None;
         }

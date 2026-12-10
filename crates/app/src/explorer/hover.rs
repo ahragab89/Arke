@@ -69,7 +69,7 @@ fn hover_media(path: &std::path::Path) -> bool {
 }
 
 /// Whether the settings let the card show this kind of item.
-pub(crate) fn shows(kind: FileKind, hover: &HoverSettings) -> bool {
+pub(crate) fn shows(kind: FileKind, hover: &HoverSettings, folder_previews: bool) -> bool {
     match kind {
         FileKind::Image => hover.images,
         FileKind::Pdf | FileKind::Document | FileKind::Spreadsheet | FileKind::Presentation => {
@@ -77,7 +77,10 @@ pub(crate) fn shows(kind: FileKind, hover: &HoverSettings) -> bool {
         }
         FileKind::Text | FileKind::Code => hover.text,
         FileKind::Video | FileKind::Audio => hover.media,
-        FileKind::Folder | FileKind::Archive => hover.folders,
+        // A folder has its own switch, over both halves of its preview (the pictures on its tile
+        // and the card that shows its contents).
+        FileKind::Folder => hover.folders && folder_previews,
+        FileKind::Archive => hover.folders,
         // Nothing to preview: the card would only repeat the icon and the details.
         FileKind::Executable
         | FileKind::Shortcut
@@ -221,7 +224,10 @@ impl Explorer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
+        let (hover, folder_previews) = {
+            let settings = SettingsStore::global(cx).read(cx);
+            (settings.settings.hover.clone(), settings.settings.folder_previews)
+        };
         // Resting may also be about to select the item (Windows' single-click mode, #46): the
         // card waits out its own delay beside that, instead of never opening where it is on.
         let blocked = if !hover.on {
@@ -259,7 +265,7 @@ impl Explorer {
             self.hover_close(cx);
             return;
         }
-        if !shows(known_kind(&path, &entry), &hover) {
+        if !shows(known_kind(&path, &entry), &hover, folder_previews) {
             self.hover.blocked_by(Some("this kind of preview is switched off"));
             self.hover_close(cx);
             return;
@@ -451,8 +457,11 @@ impl Explorer {
         let Some(child) = entries.iter().find(|e| e.name == name).cloned() else {
             return;
         };
-        let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
-        if !hover.on || !shows(known_kind(&path, &child), &hover) {
+        let (hover, folder_previews) = {
+            let settings = SettingsStore::global(cx).read(cx);
+            (settings.settings.hover.clone(), settings.settings.folder_previews)
+        };
+        if !hover.on || !shows(known_kind(&path, &child), &hover, folder_previews) {
             return;
         }
         // The first folder the pointer came from is the one it goes back to.
@@ -627,25 +636,33 @@ mod tests {
     #[test]
     fn each_kind_follows_its_own_switch() {
         let all = HoverSettings::default();
-        assert!(shows(FileKind::Image, &all));
-        assert!(shows(FileKind::Pdf, &all));
-        assert!(shows(FileKind::Document, &all));
-        assert!(shows(FileKind::Code, &all));
-        assert!(shows(FileKind::Video, &all));
-        assert!(shows(FileKind::Audio, &all));
-        assert!(shows(FileKind::Folder, &all));
-        assert!(shows(FileKind::Archive, &all));
-        assert!(!shows(FileKind::Font, &all));
-        assert!(!shows(FileKind::Executable, &all));
-        assert!(!shows(FileKind::Other, &all));
+        assert!(shows(FileKind::Image, &all, true));
+        assert!(shows(FileKind::Pdf, &all, true));
+        assert!(shows(FileKind::Document, &all, true));
+        assert!(shows(FileKind::Code, &all, true));
+        assert!(shows(FileKind::Video, &all, true));
+        assert!(shows(FileKind::Audio, &all, true));
+        assert!(shows(FileKind::Folder, &all, true));
+        assert!(shows(FileKind::Archive, &all, true));
+        assert!(
+            !shows(FileKind::Folder, &all, false),
+            "his folder switch turns a folder's card off"
+        );
+        assert!(
+            shows(FileKind::Image, &all, false),
+            "and leaves a picture's card on"
+        );
+        assert!(!shows(FileKind::Font, &all, true));
+        assert!(!shows(FileKind::Executable, &all, true));
+        assert!(!shows(FileKind::Other, &all, true));
 
         let images_off = HoverSettings {
             images: false,
             ..HoverSettings::default()
         };
-        assert!(!shows(FileKind::Image, &images_off));
+        assert!(!shows(FileKind::Image, &images_off, true));
         assert!(
-            shows(FileKind::Pdf, &images_off),
+            shows(FileKind::Pdf, &images_off, true),
             "the other switches stay on"
         );
 
@@ -653,8 +670,8 @@ mod tests {
             text: false,
             ..HoverSettings::default()
         };
-        assert!(!shows(FileKind::Text, &text_off));
-        assert!(!shows(FileKind::Code, &text_off));
-        assert!(shows(FileKind::Image, &text_off));
+        assert!(!shows(FileKind::Text, &text_off, true));
+        assert!(!shows(FileKind::Code, &text_off, true));
+        assert!(shows(FileKind::Image, &text_off, true));
     }
 }
