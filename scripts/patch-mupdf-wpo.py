@@ -62,8 +62,8 @@ def main():
     for path in projects:
         with open(path, encoding="utf-8", errors="surrogateescape") as handle:
             text = handle.read()
-        if FLAG not in text:
-            continue
+        # Every project, not only the ones carrying /GL: the two that ask for the static runtime
+        # (libresources and libluratech) carry no /GL at all, and one of them is built into libmupdf.
         text = text.replace(FLAG, OFF)
         text = text.replace(RUNTIME_DEBUG, RUNTIME_SHARED)
         text = text.replace(RUNTIME_STATIC, RUNTIME_SHARED)
