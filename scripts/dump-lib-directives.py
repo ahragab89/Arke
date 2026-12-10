@@ -17,8 +17,6 @@ def main():
     seen = 0
     for root in roots:
         for path in sorted(glob.glob(root + "/**/*.lib", recursive=True)):
-            if "mupdf" not in path:
-                continue
             with open(path, "rb") as handle:
                 names = sorted({name.decode() for name in PATTERN.findall(handle.read())})
             if not names:
@@ -26,7 +24,7 @@ def main():
             seen += 1
             print("%s: %s" % (path, ", ".join(names)))
     if not seen:
-        print("no MuPDF libraries found under %s" % ", ".join(roots))
+        print("no libraries carrying /DEFAULTLIB found under %s" % ", ".join(roots))
 
 
 main()
