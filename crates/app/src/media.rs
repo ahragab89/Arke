@@ -360,38 +360,38 @@ impl MediaKey {
                 px: 0,
             });
         }
-        let (kind, px) = if wants_system_icon(entry) {
-            (MediaKind::SystemIcon, 0)
-        } else if can_video_thumbnail(entry)
-            || can_audio_thumbnail(entry)
-            || maybe_transport_stream(entry)
-            || can_office_thumbnail(entry)
-            || can_oversized_thumbnail(entry)
-            || ((can_thumbnail(entry) || can_pdf_thumbnail(entry)) && asks_windows(&path, entry))
-        {
-            // Made by Windows in the thumbnail host. A `.ts` file is a video only if its first
-            // bytes say so, which the loader reads (D703): TypeScript keeps its icon. An Office
-            // document without a thumbnail from Windows keeps its icon too.
-            (MediaKind::Video, thumbnail_px?)
-        } else if can_pdf_thumbnail(entry) {
-            (MediaKind::Pdf, thumbnail_px?)
-        } else {
-            (
-                MediaKind::Thumbnail,
-                thumbnail_px.filter(|_| can_thumbnail(entry))?,
-            )
-        };
-        // Nothing to preview: the icon Windows has for the type (this build's look).
-        if let Some(key) = Self::type_icon(entry) {
-            return Some(key);
-        }
-        Some(Self {
-            path,
-            modified: entry.modified,
-            size: entry.size,
-            kind,
-            px,
-        })
+        let picture = (|| {
+            let (kind, px) = if wants_system_icon(entry) {
+                (MediaKind::SystemIcon, 0)
+            } else if can_video_thumbnail(entry)
+                || can_audio_thumbnail(entry)
+                || maybe_transport_stream(entry)
+                || can_office_thumbnail(entry)
+                || can_oversized_thumbnail(entry)
+                || ((can_thumbnail(entry) || can_pdf_thumbnail(entry)) && asks_windows(&path, entry))
+            {
+                // Made by Windows in the thumbnail host. A `.ts` file is a video only if its first
+                // bytes say so, which the loader reads (D703): TypeScript keeps its icon. An Office
+                // document without a thumbnail from Windows keeps its icon too.
+                (MediaKind::Video, thumbnail_px?)
+            } else if can_pdf_thumbnail(entry) {
+                (MediaKind::Pdf, thumbnail_px?)
+            } else {
+                (
+                    MediaKind::Thumbnail,
+                    thumbnail_px.filter(|_| can_thumbnail(entry))?,
+                )
+            };
+            Some(Self {
+                path: path.clone(),
+                modified: entry.modified,
+                size: entry.size,
+                kind,
+                px,
+            })
+        })();
+        // Nothing to show of the content: the icon Windows has for the type (this build's look).
+        picture.or_else(|| Self::type_icon(entry))
     }
 
     /// Key for an item whose file isn't read for a thumbnail ([`crate::explorer::Explorer`]'s
@@ -606,6 +606,9 @@ pub(crate) fn icon_source_px(logical: f32, scale: f32) -> u32 {
 }
 
 /// What a folder's `desktop.ini` makes its icon.
+/// Kept from upstream, which used it to read a folder's `desktop.ini` and Windows' own folder
+/// icons; this build asks the shell for every folder's icon instead ([`MediaStore`]'s loader).
+#[allow(dead_code)]
 enum FolderLook {
     /// The icon it names (#274).
     Icon(Thumbnail),
@@ -618,6 +621,7 @@ enum FolderLook {
 /// `None` when it says nothing the list shows, the folder isn't one Windows reads a
 /// `desktop.ini` for, or it names an icon Windows gives a folder of its own that Arke has no icon
 /// for (those keep the plain folder). Reads the disk: background thread. Nothing is ever written.
+#[allow(dead_code)]
 fn folder_look(
     fs: &dyn arke_core::Fs,
     shell: &dyn crate::shell::Shell,
@@ -930,28 +934,15 @@ impl MediaStore {
         };
         let icons = {
             let shell = Arc::clone(&services.shell);
-            let fs = Arc::clone(&services.fs);
             let tx = tx.clone();
             Loader::new("system-icon", 1, move |key: &MediaKey| {
                 // Asked at the size it is drawn at (Windows then returns its hand-made small
                 // frame), and brought down to exactly that: drawn from a bigger bitmap the GPU
                 // samples every few source pixels and drops one-pixel lines.
                 let icon = if key.kind == MediaKind::FolderIcon {
-                    let px = if key.px == 0 {
-                        SYSTEM_ICON_SIZE
-                    } else {
-                        key.px
-                    };
-                    match folder_look(fs.as_ref(), shell.as_ref(), &key.path, px) {
-                        Some(FolderLook::Known(kind)) => {
-                            let _ = tx.send(MediaEvent::Known(key.clone(), kind));
-                            return;
-                        }
-                        Some(FolderLook::Icon(icon)) => Some(icon),
-                        // No `desktop.ini` icon: the shell's own folder icon, as Explorer draws
-                        // it, rather than one of Arke's.
-                        None => shell.folder_type_icon(px),
-                    }
+                    // The shell resolves a `desktop.ini` icon and its own folders itself, so every
+                    // folder's icon is asked for by path: this build shows Windows' icons.
+                    shell.file_icon(&key.path, icon_request_px(key.px))
                 } else {
                     match key.type_icon_extension() {
                         Some(ext) => shell.type_icon(ext, key.px),
