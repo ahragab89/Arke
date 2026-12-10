@@ -1,5 +1,7 @@
 //! GPUI tests: the hover preview card (`explorer/hover.rs`) in both views.
 
+use gpui::{Modifiers, Pixels, Point, point, px};
+
 use super::*;
 
 fn refresh(cx: &mut VisualTestContext) {
@@ -40,7 +42,7 @@ fn card_fs() -> Arc<FakeFs> {
     fs.insert_dir(r"C:\card\Photos", vec![file("p1.png", 100)]);
     fs.set_content(r"C:\card\a.png", png_bytes(30, 30));
     fs.set_content(r"C:\card\Photos\p1.png", png_bytes(30, 30));
-    Arc::new(fs)
+    fs
 }
 
 /// Resting on a folder's row in the details list opens the card on that folder.
