@@ -64,6 +64,7 @@ pub(super) fn open_with_submenu(apps: &[OpenWithApp]) -> MenuEntry {
         children,
         shell: false,
         lazy: None,
+        dir: None,
         key: Some(OPEN_WITH),
         pin: None,
     }
