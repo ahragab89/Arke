@@ -288,6 +288,8 @@ pub(crate) use super::unported::sys::{
     VideoEvent, VideoOpenRequest, VideoOpened, close_shared_handle, precise_video_timer,
 };
 #[cfg(all(windows, not(test)))]
+pub(crate) use arke_platform::windows::mpv::MpvPlayer;
+#[cfg(all(windows, not(test)))]
 pub(crate) use arke_platform::windows::video::Player as VideoPlayer;
 #[cfg(windows)]
 pub(crate) use arke_platform::windows::video::{

@@ -502,6 +502,9 @@ pub(crate) struct VideoOpenRequest<'a> {
     pub(crate) max_width: u32,
     /// See `max_width`.
     pub(crate) max_height: u32,
+    /// The second engine's DLL, as on Windows; nothing here plays video, so it goes unread.
+    #[expect(dead_code, reason = "no video plays on this platform")]
+    pub(crate) mpv_dll: Option<&'a Path>,
 }
 
 /// A video opened and ready to play, as on Windows.

@@ -71,6 +71,9 @@ pub struct OpenRequest<'a> {
     pub max_width: u32,
     /// See `max_width`.
     pub max_height: u32,
+    /// `mpv-2.dll`, for a file the media engine refuses: the second engine
+    /// ([`super::mpv::MpvPlayer`]) plays it. `None` when Arke has none.
+    pub mpv_dll: Option<&'a Path>,
 }
 
 /// A video opened and ready to play.
@@ -672,7 +675,7 @@ impl Player {
 
 /// Takes a keyed mutex (key 0) unless it is held past `wait_ms`. `AcquireSync` reports a timeout
 /// as a success code, so the code itself is compared.
-fn acquire(mutex: &IDXGIKeyedMutex, wait_ms: u32) -> bool {
+pub(super) fn acquire(mutex: &IDXGIKeyedMutex, wait_ms: u32) -> bool {
     // SAFETY: the mutex is valid. Called through the vtable to see the exact code.
     let hr =
         unsafe { (Interface::vtable(mutex).AcquireSync)(Interface::as_raw(mutex), 0, wait_ms) };
@@ -728,7 +731,7 @@ impl Drop for OwnedHandle {
 /// A Direct3D 11 device on the adapter with this LUID, for video (decoding through the media
 /// engine) and BGRA textures, safe to use from the engine's threads; and the LUID of the adapter
 /// the device is on, read back from it.
-fn device_on(luid: u64) -> Result<(ID3D11Device, u64), VideoError> {
+pub(super) fn device_on(luid: u64) -> Result<(ID3D11Device, u64), VideoError> {
     if luid == 0 {
         return Err(VideoError::Adapter("Arke's adapter isn't known".into()));
     }

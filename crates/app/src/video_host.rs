@@ -258,13 +258,113 @@ impl HostPlayer for crate::platform::sys::VideoPlayer {
     }
 }
 
+/// The two engines, as one: Media Foundation for what it plays, libmpv for the files it refuses
+/// (its own decoders cover far more than the system's, and a file neither plays says so).
+#[cfg(all(windows, not(test)))]
+pub(crate) enum AnyPlayer {
+    /// Windows' own media engine.
+    Media(crate::platform::sys::VideoPlayer),
+    /// libmpv, from the DLL Arke carries.
+    Mpv(crate::platform::sys::MpvPlayer),
+}
+
+#[cfg(all(windows, not(test)))]
+impl HostPlayer for AnyPlayer {
+    fn open(request: &VideoOpenRequest<'_>) -> Result<(Self, VideoOpened), String> {
+        match crate::platform::sys::VideoPlayer::open(request) {
+            Ok((player, opened)) => Ok((Self::Media(player), opened)),
+            Err(refused) => {
+                log::info!("video: the media engine refused the file ({refused}); asking mpv");
+                match crate::platform::sys::MpvPlayer::open(request) {
+                    Ok((player, opened)) => Ok((Self::Mpv(player), opened)),
+                    Err(second) => Err(format!("{refused}; and mpv: {second}")),
+                }
+            }
+        }
+    }
+    fn play(&self) {
+        match self {
+            Self::Media(player) => player.play(),
+            Self::Mpv(player) => player.play(),
+        }
+    }
+    fn pause(&self) {
+        match self {
+            Self::Media(player) => player.pause(),
+            Self::Mpv(player) => player.pause(),
+        }
+    }
+    fn seek(&self, seconds: f64) {
+        match self {
+            Self::Media(player) => player.seek(seconds),
+            Self::Mpv(player) => player.seek(seconds),
+        }
+    }
+    fn set_volume(&self, level: f64) {
+        match self {
+            Self::Media(player) => player.set_volume(level),
+            Self::Mpv(player) => player.set_volume(level),
+        }
+    }
+    fn set_muted(&self, muted: bool) {
+        match self {
+            Self::Media(player) => player.set_muted(muted),
+            Self::Mpv(player) => player.set_muted(muted),
+        }
+    }
+    fn set_rate(&self, rate: f64) {
+        match self {
+            Self::Media(player) => player.set_rate(rate),
+            Self::Mpv(player) => player.set_rate(rate),
+        }
+    }
+    fn playing(&self) -> bool {
+        match self {
+            Self::Media(player) => player.playing(),
+            Self::Mpv(player) => player.playing(),
+        }
+    }
+    fn position(&self) -> f64 {
+        match self {
+            Self::Media(player) => player.position(),
+            Self::Mpv(player) => player.position(),
+        }
+    }
+    fn events(&mut self) -> Vec<VideoEvent> {
+        match self {
+            Self::Media(player) => player.events(),
+            Self::Mpv(player) => player.events(),
+        }
+    }
+    fn tick(&mut self) -> Option<(usize, f64)> {
+        match self {
+            Self::Media(player) => player.tick(),
+            Self::Mpv(player) => player.tick(),
+        }
+    }
+}
+
 /// Entry point of `arke.exe --video-host`: plays what Arke asks until Arke closes its input, or
 /// for [`IDLE`] nothing is open.
 pub(crate) fn run() {
-    #[cfg(not(test))]
-    serve_all::<crate::platform::sys::VideoPlayer>();
     #[cfg(test)]
     serve_all::<tests::FakePlayer>();
+    #[cfg(all(windows, not(test)))]
+    serve_all::<AnyPlayer>();
+    #[cfg(all(not(windows), not(test)))]
+    serve_all::<crate::platform::sys::VideoPlayer>();
+}
+
+/// The second engine's DLL, written out of the exe the first time a file needs it.
+#[cfg(all(windows, not(test)))]
+fn mpv_dll() -> Option<std::path::PathBuf> {
+    crate::mpv_asset::dll_path()
+}
+
+/// Nowhere else is there a second engine.
+#[cfg(not(all(windows, not(test))))]
+fn mpv_dll() -> Option<std::path::PathBuf> {
+    None
 }
 
 fn serve_all<P: HostPlayer>() {
@@ -380,12 +480,14 @@ fn serve<P: HostPlayer>(
         } => {
             // Whatever played stops first: one video per host.
             *open = None;
+            let mpv = mpv_dll();
             let request = VideoOpenRequest {
                 path: &path,
                 adapter_luid: adapter,
                 arke_pid: pid,
                 max_width,
                 max_height,
+                mpv_dll: mpv.as_deref(),
             };
             match P::open(&request) {
                 Ok((player, opened)) => {

@@ -84,6 +84,8 @@ mod key_reorder;
 mod layout;
 #[cfg(windows)]
 mod legacy_tools;
+#[cfg(all(windows, not(test)))]
+mod mpv_asset;
 mod localized;
 mod media;
 mod media_budget;
