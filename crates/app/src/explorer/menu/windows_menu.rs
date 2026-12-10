@@ -1349,6 +1349,7 @@ mod duplicate_tests {
             lazy: None,
             key: Some("new"),
             pin: None,
+            dir: None,
         }
     }
 
