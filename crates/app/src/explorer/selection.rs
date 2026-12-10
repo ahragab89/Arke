@@ -546,23 +546,13 @@ impl Explorer {
         }
         // A key between the clicks and the rename: no rename (#89).
         self.press.rename_wait = None;
-        self.space_preview(cx);
-    }
-
-    /// Space down, before the key reaches Quick Look: with the pointer resting on an item in the
-    /// mode that waits for Space, the hover card opens instead.
-    pub(super) fn on_list_space_down(
-        &mut self,
-        event: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if event.keystroke.key != "space" || !self.list_focus.is_focused(window) {
-            return;
-        }
+        // The mode that waits for Space: with the pointer resting on an item, Space opens the hover
+        // card there instead of Quick Look, and holding it opens nothing more.
         if self.hover_space_down(window, cx) {
             cx.stop_propagation();
+            return;
         }
+        self.space_preview(cx);
     }
 
     /// Space up: the card it opened goes with it.

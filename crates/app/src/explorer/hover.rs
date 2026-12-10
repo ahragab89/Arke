@@ -385,7 +385,14 @@ impl Explorer {
                 settings.settings.hover.requires_space,
             )
         };
-        if !on || !requires_space || self.quick_look.open {
+        if !on || !requires_space {
+            return false;
+        }
+        // The key being held: its repeats keep the card, and never fall through to Quick Look.
+        if self.hover.space_held {
+            return true;
+        }
+        if self.quick_look.open {
             return false;
         }
         let Some((ix, name)) = self.hover.pending.clone() else {

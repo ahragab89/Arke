@@ -158,13 +158,6 @@ fn the_space_mode_opens_the_card_only_while_space_is_held(cx: &mut TestAppContex
     });
     refresh(cx);
     let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
-    // The list takes keys only while it has the keyboard: a click on its empty space gives it
-    // that without selecting anything.
-    cx.simulate_click(
-        point(bounds.left() + px(60.), bounds.bottom() - px(30.)),
-        gpui::Modifiers::none(),
-    );
-    refresh(cx);
     let at = point(bounds.left() + px(60.), bounds.top() + row * 0.5);
     rest(&view, cx, at, "the row");
     assert_eq!(
@@ -178,6 +171,10 @@ fn the_space_mode_opens_the_card_only_while_space_is_held(cx: &mut TestAppContex
         shown_card(&view, cx),
         Some(PathBuf::from(r"C:\card\Photos")),
         "Space opens the card on the item the pointer rests on"
+    );
+    assert!(
+        !view.update(cx, |v, _| v.quick_look_open_for_test()),
+        "and Space does not open Quick Look in that mode"
     );
     let keystroke = gpui::Keystroke::parse("space").unwrap();
     cx.update(|window, cx| {
