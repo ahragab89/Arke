@@ -16,9 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{
-    CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE, HMODULE,
-};
+use windows::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX,
     D3D11_RESOURCE_MISC_SHARED_NTHANDLE, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, ID3D11Device,
@@ -28,9 +26,8 @@ use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SA
 use windows::Win32::Graphics::Dxgi::{
     DXGI_SHARED_RESOURCE_READ, DXGI_SHARED_RESOURCE_WRITE, IDXGIKeyedMutex, IDXGIResource1,
 };
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_DUP_HANDLE};
-use windows::core::{PCSTR, PCWSTR, Interface};
+use windows::core::{PCWSTR, Interface};
 
 use super::video::{OpenRequest, Opened, PlayerEvent, RING, VideoError, acquire, device_on};
 
@@ -115,61 +112,47 @@ type UpdateFn = unsafe extern "C" fn(*mut c_void);
 
 /// The DLL, held for as long as the player lives.
 struct Lib {
-    module: HMODULE,
+    module: libloading::Library,
     fns: Fns,
 }
 
 impl Lib {
     /// Loads `path` and takes the functions this module calls.
     fn load(path: &Path) -> Result<Self, VideoError> {
-        use std::os::windows::ffi::OsStrExt as _;
-        let wide: Vec<u16> = path
-            .as_os_str()
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-        // SAFETY: the string is a NUL-terminated path that outlives the call.
-        let module = unsafe { LoadLibraryW(PCWSTR(wide.as_ptr())) }
+        // SAFETY: loading a DLL runs its initializers in this process, which is why the file is
+        // Arke's own, written out of the exe.
+        let module = unsafe { libloading::Library::new(path) }
             .map_err(|e| VideoError::Media(format!("mpv-2.dll: {e}")))?;
-        // SAFETY: every name below is a NUL-terminated literal, and the module is loaded.
-        unsafe {
-            Ok(Self {
-                module,
-                fns: Fns {
-                    create: symbol(module, c"mpv_create")?,
-                    set_option_string: symbol(module, c"mpv_set_option_string")?,
-                    initialize: symbol(module, c"mpv_initialize")?,
-                    command: symbol(module, c"mpv_command")?,
-                    get_property: symbol(module, c"mpv_get_property")?,
-                    wait_event: symbol(module, c"mpv_wait_event")?,
-                    terminate_destroy: symbol(module, c"mpv_terminate_destroy")?,
-                    error_string: symbol(module, c"mpv_error_string")?,
-                    render_create: symbol(module, c"mpv_render_context_create")?,
-                    render_set_update: symbol(module, c"mpv_render_context_set_update_callback")?,
-                    render_update: symbol(module, c"mpv_render_context_update")?,
-                    render: symbol(module, c"mpv_render_context_render")?,
-                    render_report_swap: symbol(module, c"mpv_render_context_report_swap")?,
-                    render_free: symbol(module, c"mpv_render_context_free")?,
-                },
-            })
-        }
-    }
-}
-
-impl Drop for Lib {
-    fn drop(&mut self) {
-        // SAFETY: the module was loaded here and nothing of its is called after this point.
-        let _ = unsafe { windows::Win32::System::LibraryLoader::FreeLibrary(self.module) };
+        Ok(Self {
+            fns: Fns {
+                create: symbol(&module, b"mpv_create\0")?,
+                set_option_string: symbol(&module, b"mpv_set_option_string\0")?,
+                initialize: symbol(&module, b"mpv_initialize\0")?,
+                command: symbol(&module, b"mpv_command\0")?,
+                get_property: symbol(&module, b"mpv_get_property\0")?,
+                wait_event: symbol(&module, b"mpv_wait_event\0")?,
+                terminate_destroy: symbol(&module, b"mpv_terminate_destroy\0")?,
+                error_string: symbol(&module, b"mpv_error_string\0")?,
+                render_create: symbol(&module, b"mpv_render_context_create\0")?,
+                render_set_update: symbol(&module, b"mpv_render_context_set_update_callback\0")?,
+                render_update: symbol(&module, b"mpv_render_context_update\0")?,
+                render: symbol(&module, b"mpv_render_context_render\0")?,
+                render_report_swap: symbol(&module, b"mpv_render_context_report_swap\0")?,
+                render_free: symbol(&module, b"mpv_render_context_free\0")?,
+            },
+            module,
+        })
     }
 }
 
 /// One function of the DLL, by name.
-unsafe fn symbol<T: Copy>(module: HMODULE, name: &CStr) -> Result<T, VideoError> {
-    // SAFETY: the module is loaded and the name a NUL-terminated literal.
-    let found = unsafe { GetProcAddress(module, PCSTR(name.as_ptr().cast())) }
-        .ok_or_else(|| VideoError::Media(format!("mpv-2.dll has no {}", name.to_string_lossy())))?;
-    // SAFETY: a function pointer of the signature the DLL exports under that name.
-    Ok(unsafe { std::mem::transmute_copy(&found) })
+fn symbol<T: Copy>(lib: &libloading::Library, name: &[u8]) -> Result<T, VideoError> {
+    // SAFETY: the caller names a function the DLL exports, with the signature it has.
+    let found = unsafe { lib.get::<T>(name) }.map_err(|e| {
+        let name = String::from_utf8_lossy(name).trim_end_matches('\0').to_owned();
+        VideoError::Media(format!("mpv-2.dll has no {name}: {e}"))
+    })?;
+    Ok(*found)
 }
 
 /// One texture of the ring, as the host shares it with Arke.

@@ -26,6 +26,7 @@ tempfile = { workspace = true, optional = true }
 
 # Only the Windows layer exists so far (`windows.rs`); Linux and macOS will add theirs beside it.
 [target.'cfg(windows)'.dependencies]
+libloading.workspace = true
 # PDF and EPUB pages (windows/mupdf.rs)
 mupdf.workspace = true
 windows-core.workspace = true

@@ -46,6 +46,9 @@ gpui_windows = { package = "gpui-pre-windows", version = "=0.3.14" }
 # XPS or CBZ in the build.
 mupdf = { version = "0.8", default-features = false, features = ["epub", "system-fonts", "base14-fonts"] }
 windows = "0.62"
+# libmpv is loaded from the DLL Arke carries, at runtime, so a missing one is an error and not a
+# start-up failure.
+libloading = "0.8"
 # `#[implement]` expands to ::windows_core; keep in step with `windows`
 windows-core = "0.62"
 notify = "8"
