@@ -2225,7 +2225,18 @@ impl Shell for WinShell {
         page: u32,
         max: (u32, u32),
     ) -> Result<crate::shell::PdfRender, ShellError> {
-        crate::platform::windows::pdf::render_page(path, page, max).map_err(ShellError::from)
+        // MuPDF first: faster on a long scan, and it reads EPUB and the rest of what Windows
+        // cannot open. A file it refuses still gets Windows' own renderer.
+        crate::platform::windows::mupdf::render_page(path, page, max)
+            .or_else(|err| {
+                log::info!(
+                    "mupdf could not render {} page {}: {err}",
+                    path.display(),
+                    page + 1
+                );
+                crate::platform::windows::pdf::render_page(path, page, max)
+            })
+            .map_err(ShellError::from)
     }
 
     fn pdf_thumbnail(

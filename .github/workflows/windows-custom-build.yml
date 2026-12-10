@@ -33,6 +33,8 @@ jobs:
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # mupdf-sys runs bindgen, which needs libclang: the LLVM the runner already has.
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -40,13 +42,13 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Check
-        run: cargo check --locked -p arke-app --target x86_64-pc-windows-msvc
+        run: cargo check -p arke-app --target x86_64-pc-windows-msvc
       - name: Core icon classification tests
-        run: cargo test --locked -p arke-core filetype::tests --lib
+        run: cargo test -p arke-core filetype::tests --lib
       - name: Windows shell icon tests
-        run: cargo test --locked -p arke-platform windows::icons --lib
+        run: cargo test -p arke-platform windows::icons --lib
       - name: Windows type icon tests
-        run: cargo test --locked -p arke-platform windows::dragimage --lib
+        run: cargo test -p arke-platform windows::dragimage --lib
       # The app's tests share one process under `cargo test`, and some of them assert on a
       # process-global (the thumbnail loader's counter, the media store's bytes), which only means
       # anything when a test runs alone. nextest gives each test its own process, which is how ci
@@ -55,12 +57,12 @@ jobs:
         with:
           tool: cargo-nextest
       - name: App icon integration tests
-        run: cargo nextest run --locked --profile ci -p arke-app --lib thumbnails
+        run: cargo nextest run --profile ci -p arke-app --lib thumbnails
       # The hover preview card, in the details list and the icons grid.
       - name: Hover card tests
-        run: cargo nextest run --locked --profile ci -p arke-app --lib hover_card
+        run: cargo nextest run --profile ci -p arke-app --lib hover_card
       - name: Build unsigned custom application
-        run: cargo build --locked --release -p arke-app --bin arke --target x86_64-pc-windows-msvc
+        run: cargo build --release -p arke-app --bin arke --target x86_64-pc-windows-msvc
       - name: Prepare artifact
         shell: pwsh
         run: |
@@ -91,7 +93,7 @@ jobs:
       # numbers rather than guessed at. They never gate the build.
       - name: "Measure: PDF page render"
         if: always()
-        run: cargo test --locked -p arke-platform windows::pdf::tests::render_speed --lib -- --ignored --nocapture
+        run: cargo test -p arke-platform windows::pdf::tests::render_speed --lib -- --ignored --nocapture
         continue-on-error: true
       - name: "Measure: folder listing, 100,000 items"
         if: always()

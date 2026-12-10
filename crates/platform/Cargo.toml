@@ -26,6 +26,8 @@ tempfile = { workspace = true, optional = true }
 
 # Only the Windows layer exists so far (`windows.rs`); Linux and macOS will add theirs beside it.
 [target.'cfg(windows)'.dependencies]
+# PDF and EPUB pages (windows/mupdf.rs)
+mupdf.workspace = true
 windows-core.workspace = true
 # Packaged apps' manifests, for which items their context menu commands are for (#278)
 quick-xml.workspace = true
