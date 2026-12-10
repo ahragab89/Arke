@@ -104,6 +104,10 @@ pub(crate) enum Command {
     Mute {
         muted: bool,
     },
+    /// Plays at this many times normal speed (0.25 to 4).
+    Rate {
+        rate: f64,
+    },
     /// Stops and closes the video.
     Close,
 }
@@ -210,6 +214,7 @@ trait HostPlayer: Sized {
     fn seek(&self, seconds: f64);
     fn set_volume(&self, level: f64);
     fn set_muted(&self, muted: bool);
+    fn set_rate(&self, rate: f64);
     fn playing(&self) -> bool;
     fn position(&self) -> f64;
     fn events(&mut self) -> Vec<VideoEvent>;
@@ -235,6 +240,9 @@ impl HostPlayer for crate::platform::sys::VideoPlayer {
     }
     fn set_muted(&self, muted: bool) {
         self.set_muted(muted);
+    }
+    fn set_rate(&self, rate: f64) {
+        self.set_rate(rate);
     }
     fn playing(&self) -> bool {
         self.playing()
@@ -410,6 +418,7 @@ fn serve<P: HostPlayer>(
                     Command::Seek { seconds } => player.seek(seconds),
                     Command::Volume { level } => player.set_volume(level),
                     Command::Mute { muted } => player.set_muted(muted),
+                    Command::Rate { rate } => player.set_rate(rate),
                     Command::Open { .. } | Command::Close => {}
                 }
             }
@@ -921,6 +930,7 @@ pub(crate) mod tests {
         }
         fn set_volume(&self, _level: f64) {}
         fn set_muted(&self, _muted: bool) {}
+        fn set_rate(&self, _rate: f64) {}
         fn playing(&self) -> bool {
             self.playing.get()
         }
@@ -994,6 +1004,7 @@ pub(crate) mod tests {
             Command::Seek { seconds: 12.5 },
             Command::Volume { level: 0.25 },
             Command::Mute { muted: true },
+            Command::Rate { rate: 1.5 },
             Command::Close,
         ];
         for command in commands {

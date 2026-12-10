@@ -546,6 +546,12 @@ impl Explorer {
         }
         // A key between the clicks and the rename: no rename (#89).
         self.press.rename_wait = None;
+        // A video on screen: Space plays and pauses it, the way a player's own Space does, and the
+        // preview stays open (Esc closes it).
+        if self.video_toggle_play(cx) {
+            cx.stop_propagation();
+            return;
+        }
         // The mode that waits for Space: with the pointer resting on an item, Space opens the hover
         // card there instead of Quick Look, and holding it opens nothing more.
         if self.hover_space_down(window, cx) {

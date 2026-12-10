@@ -3813,6 +3813,61 @@ preview.video_exit_fullscreen:
   ru: "Выйти из полноэкранного режима"
   fr: "Quitter le plein écran"
   ko: "전체 화면 종료"
+preview.video_back:
+  en: Back 5 seconds
+  zh-TW: 後退 5 秒
+  zh-CN: 后退 5 秒
+  de: 5 Sekunden zurück
+  es: Retroceder 5 segundos
+  pt-BR: Voltar 5 segundos
+  ja: 5秒戻る
+  ru: Назад на 5 секунд
+  fr: Reculer de 5 secondes
+  ko: 5초 뒤로
+preview.video_forward:
+  en: Forward 5 seconds
+  zh-TW: 前進 5 秒
+  zh-CN: 前进 5 秒
+  de: 5 Sekunden vor
+  es: Avanzar 5 segundos
+  pt-BR: Avançar 5 segundos
+  ja: 5秒進む
+  ru: Вперёд на 5 секунд
+  fr: Avancer de 5 secondes
+  ko: 5초 앞으로
+preview.video_speed:
+  en: Speed
+  zh-TW: 速度
+  zh-CN: 速度
+  de: Geschwindigkeit
+  es: Velocidad
+  pt-BR: Velocidade
+  ja: 速度
+  ru: Скорость
+  fr: Vitesse
+  ko: 속도
+preview.video_hide_controls:
+  en: Hide controls
+  zh-TW: 隱藏控制項
+  zh-CN: 隐藏控件
+  de: Bedienelemente ausblenden
+  es: Ocultar controles
+  pt-BR: Ocultar controles
+  ja: コントロールを隠す
+  ru: Скрыть элементы управления
+  fr: Masquer les commandes
+  ko: 컨트롤 숨기기
+preview.video_show_controls:
+  en: Show controls
+  zh-TW: 顯示控制項
+  zh-CN: 显示控件
+  de: Bedienelemente einblenden
+  es: Mostrar controles
+  pt-BR: Mostrar controles
+  ja: コントロールを表示
+  ru: Показать элементы управления
+  fr: Afficher les commandes
+  ko: 컨트롤 표시
 preview.video_play:
   en: Play
   zh-TW: 播放

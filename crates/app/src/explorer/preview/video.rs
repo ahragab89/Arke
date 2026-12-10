@@ -52,6 +52,8 @@ use crate::video_host::{Command, PlayState, Report, VideoSession};
 pub(crate) const SEEK_STEP: f64 = 5.;
 /// The controls hide after this long without activity while the video plays.
 const HIDE_AFTER: Duration = Duration::from_secs(2);
+/// The speeds the speed button steps through, slowest first.
+const RATES: [f64; 6] = [0.5, 0.75, 1., 1.25, 1.5, 2.];
 /// A playing video that makes no progress for this long (no frame, no position) is given up: its
 /// host is ended and the poster frame comes back. Longer than any seek or buffering on local files.
 const STALL: Duration = Duration::from_secs(5);
@@ -98,6 +100,9 @@ struct Controls {
     /// runs.
     hide: Option<gpui::Task<()>>,
     hide_pending: bool,
+    /// Folded away by the bar's chevron: the bar stays down and only the chevron that brings it
+    /// back shows, so the picture is never covered.
+    pinned: bool,
 }
 
 /// A thin bar the pointer drags: where it was drawn, whether it is held, and where the pointer
@@ -136,6 +141,8 @@ struct Playback {
     state: PlayState,
     /// The last frame or move of the position (executor time).
     progress_at: Instant,
+    /// How fast it plays: 1 is normal.
+    rate: f64,
 }
 
 /// Fullscreen for the video Quick Look plays: asked for, carried out, and whether the window was
@@ -278,6 +285,7 @@ impl PreviewPane {
                 hovered: false,
                 hide: None,
                 hide_pending: false,
+                pinned: false,
             },
             seek: Rc::default(),
             volume: Rc::default(),
@@ -380,6 +388,7 @@ impl PreviewPane {
                         // Asked to play as it opened.
                         state: PlayState::Playing,
                         progress_at: now,
+                        rate: 1.,
                     });
                     notify = true;
                 }
@@ -548,6 +557,9 @@ impl PreviewPane {
             return;
         };
         view.controls.active_at = now;
+        if view.controls.pinned {
+            return;
+        }
         if !view.controls.shown || view.controls.fading {
             view.controls.shown = true;
             view.controls.fading = false;
@@ -580,6 +592,11 @@ impl PreviewPane {
             || view.volume.dragging.get()
             || view.sound_hover;
         let quiet = now.saturating_duration_since(view.controls.active_at);
+        // Folded away by its chevron: it stays away until the chevron brings it back.
+        if view.controls.pinned {
+            view.controls.hide_pending = false;
+            return None;
+        }
         // The bar of an audio file is all there is to see: it stays.
         if matches!(&view.status, Status::Ready(p) if p.audio_only) {
             view.controls.hide_pending = false;
@@ -730,6 +747,30 @@ impl PreviewPane {
         cx.notify();
     }
 
+    /// Plays at `rate` times normal speed.
+    fn video_set_rate(&mut self, rate: f64, cx: &mut Context<Self>) {
+        let Some((session, play)) = self.playing_video() else {
+            return;
+        };
+        play.rate = rate;
+        session.send(Command::Rate { rate });
+        self.video_activity(cx);
+        cx.notify();
+    }
+
+    /// The speed button: the next of [`RATES`], round again after the fastest.
+    fn video_next_rate(&mut self, cx: &mut Context<Self>) {
+        let Some((_, play)) = self.playing_video() else {
+            return;
+        };
+        let at = RATES
+            .iter()
+            .position(|rate| (rate - play.rate).abs() < 0.001)
+            .unwrap_or(2);
+        let rate = RATES[(at + 1) % RATES.len()];
+        self.video_set_rate(rate, cx);
+    }
+
     fn video_toggle_mute(&mut self, cx: &mut Context<Self>) {
         let muted = !self.previewer.sound.muted;
         let Some((session, _)) = self.playing_video() else {
@@ -805,7 +846,7 @@ impl PreviewPane {
                 .size_full()
                 .into_any_element()
         };
-        let controls = (view.controls.shown || view.controls.fading)
+        let controls = (!view.controls.pinned && (view.controls.shown || view.controls.fading))
             .then(|| self.video_controls(view, play, cx))
             .map(|bar| {
                 if view.controls.shown {
@@ -835,6 +876,7 @@ impl PreviewPane {
                     }
                 }))
                 .children(controls)
+                .children(view.controls.pinned.then(|| reopen_button(cx)))
                 .into_any_element(),
         )
     }
@@ -878,6 +920,22 @@ impl PreviewPane {
                     this.video_toggle_play(cx);
                 }),
             ))
+            .child(player_button(
+                "ql-video-back",
+                Icon::ArrowLeft,
+                t!("preview.video_back").to_string(),
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.video_seek_by(-SEEK_STEP, cx);
+                }),
+            ))
+            .child(player_button(
+                "ql-video-forward",
+                Icon::ArrowRight,
+                t!("preview.video_forward").to_string(),
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.video_seek_by(SEEK_STEP, cx);
+                }),
+            ))
             .child(
                 div()
                     .debug_selector(|| "ql-video-time".into())
@@ -886,6 +944,14 @@ impl PreviewPane {
                     .child(time),
             )
             .child(div().flex_1())
+            .child(player_text_button(
+                "ql-video-rate",
+                format!("{}x", play.rate),
+                t!("preview.video_speed").to_string(),
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.video_next_rate(cx);
+                }),
+            ))
             .children(play.has_audio.then(|| self.video_sound(view, this, cx)))
             .children((!play.audio_only).then(|| {
                 player_button(
@@ -896,7 +962,20 @@ impl PreviewPane {
                         this.video_toggle_fullscreen(cx);
                     }),
                 )
-            }));
+            }))
+            .child(player_button(
+                "ql-video-fold",
+                Icon::ChevronDown,
+                t!("preview.video_hide_controls").to_string(),
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    if let Some(view) = this.previewer.video.as_mut() {
+                        view.controls.pinned = true;
+                        view.controls.shown = false;
+                        view.controls.fading = false;
+                    }
+                    cx.notify();
+                }),
+            ));
         div()
             .id("ql-video-controls")
             .debug_selector(|| "ql-video-controls".into())
@@ -1127,6 +1206,78 @@ fn player_button(
                 .size(theme::icon())
                 .text_color(theme::video_ink()),
         )
+}
+
+/// A button of the player with a word on it rather than an icon: the speed, as `1x`.
+fn player_text_button(
+    id: &'static str,
+    label: String,
+    tip: String,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let tip = SharedString::from(tip);
+    div()
+        .id(id)
+        .debug_selector(|| id.to_owned())
+        .a11y_button(tip.clone())
+        .h(theme::h_ctl())
+        .min_w(theme::h_ctl())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .px(theme::s_4())
+        .rounded(theme::r_8())
+        .cursor_pointer()
+        .hover(|s| s.bg(theme::video_wash()))
+        .tooltip(crate::workspace::tooltip(tip))
+        .on_click(move |e, window, cx| {
+            on_click(e, window, cx);
+            cx.stop_propagation();
+        })
+        .child(
+            div()
+                .text_size(theme::fs_11())
+                .text_color(theme::video_ink())
+                .child(label),
+        )
+}
+
+/// The chevron a folded bar leaves in the corner of the picture: it brings the bar back.
+fn reopen_button(cx: &mut Context<PreviewPane>) -> AnyElement {
+    div()
+        .id("ql-video-reopen")
+        .debug_selector(|| "ql-video-reopen".into())
+        .absolute()
+        .right(theme::s_8())
+        .bottom(theme::s_8())
+        .occlude()
+        .size(theme::h_ctl())
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(theme::r_8())
+        .cursor_pointer()
+        .bg(theme::video_scrim())
+        .hover(|s| s.bg(theme::video_wash()))
+        .tooltip(crate::workspace::tooltip(t!(
+            "preview.video_show_controls"
+        )))
+        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+            if let Some(view) = this.previewer.video.as_mut() {
+                view.controls.pinned = false;
+            }
+            this.video_activity(cx);
+            cx.notify();
+            cx.stop_propagation();
+        }))
+        .child(
+            svg()
+                .path(Icon::ArrowUp.path())
+                .size(theme::icon())
+                .text_color(theme::video_ink()),
+        )
+        .into_any_element()
 }
 
 /// What dragging a [`track`] does with the position under the pointer (0 to 1).
