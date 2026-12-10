@@ -82,6 +82,10 @@ jobs:
           tool: cargo-nextest
       - name: App icon integration tests
         run: cargo nextest run --profile ci -p arke-app --lib thumbnails
+      - name: Report the C runtime MuPDF's libraries ask for
+        if: failure()
+        shell: pwsh
+        run: python scripts/dump-lib-directives.py target
       # The hover preview card, in the details list and the icons grid.
       - name: Hover card tests
         run: cargo nextest run --profile ci -p arke-app --lib hover_card
