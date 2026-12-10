@@ -939,15 +939,42 @@ impl MediaStore {
                 // Asked at the size it is drawn at (Windows then returns its hand-made small
                 // frame), and brought down to exactly that: drawn from a bigger bitmap the GPU
                 // samples every few source pixels and drops one-pixel lines.
+                let px = icon_request_px(key.px);
                 let icon = if key.kind == MediaKind::FolderIcon {
                     // The shell resolves a `desktop.ini` icon and its own folders itself, so every
                     // folder's icon is asked for by path: this build shows Windows' icons.
-                    shell.file_icon(&key.path, icon_request_px(key.px))
+                    shell.file_icon(&key.path, px)
+                } else if key.path == Path::new(FOLDER_TYPE_ICON) {
+                    // The generic folder icon, for a folder that can't be asked by path.
+                    shell.folder_type_icon(px)
+                } else if let Some(ext) = key.type_icon_extension() {
+                    shell.type_icon(ext, px)
                 } else {
-                    match key.type_icon_extension() {
-                        Some(ext) => shell.type_icon(ext, key.px),
-                        None => shell.file_icon(&key.path, icon_request_px(key.px)),
-                    }
+                    // Resource containers often have only a generic association icon.
+                    // Read their first embedded icon as data, never load/run the code.
+                    let resource = key
+                        .path
+                        .extension()
+                        .and_then(|ext| ext.to_str())
+                        .is_some_and(|ext| {
+                            matches!(
+                                ext.to_ascii_lowercase().as_str(),
+                                "dll"
+                                    | "icl"
+                                    | "cpl"
+                                    | "scr"
+                                    | "ocx"
+                                    | "mui"
+                                    | "drv"
+                                    | "sys"
+                                    | "acm"
+                                    | "ax"
+                            )
+                        });
+                    resource
+                        .then(|| shell.icon_resource(&key.path, 0, px))
+                        .flatten()
+                        .or_else(|| shell.file_icon(&key.path, px))
                 }
                 .and_then(|icon| fit_icon(icon, key.px));
                 let _ = tx.send(MediaEvent::Loaded(key.clone(), icon));

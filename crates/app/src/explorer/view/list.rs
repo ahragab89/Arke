@@ -579,6 +579,29 @@ impl Explorer {
 
     /// Thumbnails or system icons for visible items (once loaded), and hand the visible range plus
     /// a page ahead and a page back to the media cache.
+    /// The pictures on a plain folder's icon (#324) for the items in `range`, when that is what
+    /// their media is. A folder's own shell icon is not one, and neither is a custom icon's or a
+    /// known folder's.
+    fn folder_pictures_for(
+        &mut self,
+        entries: &[Entry],
+        range: Range<usize>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Option<Arc<RenderImage>>> {
+        let Some(dir) = self.current_path().map(Path::to_path_buf) else {
+            return Vec::new();
+        };
+        let px = self.thumbnail_px();
+        let media = self.media.read(cx);
+        range
+            .map(|ix| {
+                let entry = entries.get(ix)?;
+                let key = MediaKey::folder_pictures(&dir, entry, px)?;
+                media.get_or_nearby(&key)
+            })
+            .collect()
+    }
+
     pub(crate) fn media_for(
         &mut self,
         entries: &[Entry],
@@ -812,6 +835,7 @@ impl Explorer {
         let cut = self.cut_flags(&names, cx);
         let flash = self.copy_flash_flags(&names, cx);
         let images = self.media_for(&entries, start..end, true, cx);
+        let pictures = self.folder_pictures_for(&entries, start..end, cx);
         let known_folders = self.known_folders(self.current_path(), &entries, start..end, cx);
         let cursor = self.cursor;
         let shares = lists_shares(self.current_path());
@@ -835,6 +859,7 @@ impl Explorer {
                             .filter(|(name, _)| *name == entry.name)
                             .map(|(_, rename)| rename.clone());
                         let image = images.get(k).cloned().flatten();
+                        let pictures = pictures.get(k).cloned().flatten();
                         let known = known_folders.get(k).copied().flatten();
                         let play = self.play_mark(entry, image.as_deref(), shares, tile);
                         let label = self.tile_label(ix, entry, rename_input, cx);
@@ -881,18 +906,14 @@ impl Explorer {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(match image {
-                                        // A plain folder only gets an image for its pictures
-                                        // (a custom icon makes it another kind of folder, and a
-                                        // known folder shows its own icon, #915).
-                                        Some(pictures)
-                                            if !shares
-                                                && known.is_none()
-                                                && MediaKey::shows_pictures(entry) =>
-                                        {
+                                    .child(match pictures {
+                                        // Only the pictures a folder holds (#324) take the place
+                                        // of its icon; the shell icon this build asks for every
+                                        // folder is drawn as it is.
+                                        Some(pictures) => {
                                             folder_with_pictures(pictures, tile.icon)
                                         }
-                                        image => listed_visual(
+                                        None => listed_visual(
                                             shares,
                                             entry,
                                             known,

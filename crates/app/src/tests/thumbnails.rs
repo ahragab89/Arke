@@ -1016,9 +1016,14 @@ fn folders_show_the_pictures_they_hold(cx: &mut TestAppContext) {
             MediaKind::FolderPictures,
         ),
     ];
-    draw_until(cx, "the folders' pictures", |cx| {
-        view.update(cx, |v, cx| v.media.read(cx).loaded()) == expected
-    });
+    // The folders' shell icons load too (this build asks for every folder's), so what the
+    // pictures add is the entries of the folder-pictures kind.
+    let shown_pictures = |cx: &mut VisualTestContext| {
+        let mut shown = view.update(cx, |v, cx| v.media.read(cx).loaded());
+        shown.retain(|(_, kind)| *kind == MediaKind::FolderPictures);
+        shown
+    };
+    draw_until(cx, "the folders' pictures", |cx| shown_pictures(cx) == expected);
     draw_frames(cx, 20);
     assert_eq!(
         picture_reads("C:\\album324"),
@@ -1185,7 +1190,8 @@ fn a_changed_folder_gets_its_picture(cx: &mut TestAppContext) {
     draw_frames(cx, 20);
     assert!(
         view.update(cx, |v, cx| v.media.read(cx).loaded())
-            .is_empty(),
+            .iter()
+            .all(|(_, kind)| *kind != MediaKind::FolderPictures),
         "no picture yet"
     );
 
@@ -1198,7 +1204,9 @@ fn a_changed_folder_gets_its_picture(cx: &mut TestAppContext) {
         MediaKind::FolderPictures,
     )];
     draw_until(cx, "the picture", |cx| {
-        view.update(cx, |v, cx| v.media.read(cx).loaded()) == expected
+        let mut shown = view.update(cx, |v, cx| v.media.read(cx).loaded());
+        shown.retain(|(_, kind)| *kind == MediaKind::FolderPictures);
+        shown == expected
     });
     assert_eq!(picture_reads("C:\\change324").len(), 2, "read again once");
 }
