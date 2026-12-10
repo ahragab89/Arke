@@ -241,8 +241,6 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         A::HistoryJump { .. } | A::TimelineStep { .. } => 11,
         A::SetSidebarPeek(_) => 12,
         A::ToggleFollow(_) => 14,
-        // A heading's own Hide, kept apart from the sections list under it (#465).
-        A::HideSection(_) => 15,
         // The "All tabs" list: the tabs, then what the title row had no room for.
         A::SwitchToTab(_) => 16,
         A::NewTab | A::OpenWorkspaces => 17,
@@ -1173,7 +1171,7 @@ impl Workspace {
         } else {
             (t!("window.maximize"), SidebarAction::WindowMaximize)
         };
-        let mut items = vec![
+        vec![
             // As in a browser's menu on the tab bar's empty space (#668).
             (
                 t!("sidebar.reopen_closed_tab").to_string().into(),
@@ -1192,9 +1190,41 @@ impl Workspace {
                 t!("settings.menu").to_string().into(),
                 SidebarAction::OpenSettings,
             ),
-        ];
-        items.extend(self.closed_rows());
-        self.open_sidebar_menu(position, items, cx);
+        ]
+    }
+
+    /// The Tabs heading's menu in the sidebar: saving the tabs as a workspace and the saved ones
+    /// to open, then where the heading goes and the sidebar's own rows.
+    pub(super) fn tabs_heading_menu(cx: &App) -> Vec<SidebarRow> {
+        let mut items = Self::workspace_menu_rows(cx);
+        items.extend(super::sections::item_menu(crate::layout::Item::Tabs, cx));
+        items
+    }
+
+    /// "Save tabs as workspace...", then the saved workspaces by name, each opened with one click
+    /// (#829): the first [`MENU_WORKSPACES`] of them, and "More workspaces..." for the rest.
+    fn workspace_menu_rows(cx: &App) -> Vec<SidebarRow> {
+        let mut items = vec![row(
+            t!("workspaces.save_tabs"),
+            SidebarAction::SaveWorkspace,
+        )];
+        let Some(store) = crate::saved_workspaces::WorkspaceStore::try_global(cx) else {
+            return items;
+        };
+        let list = store.read(cx).workspaces().list();
+        items.extend(list.iter().take(MENU_WORKSPACES).map(|saved| {
+            (
+                SharedString::from(saved.name.clone()),
+                SidebarAction::OpenWorkspace {
+                    name: saved.name.clone(),
+                    tabs: saved.tabs.len(),
+                },
+            )
+        }));
+        if list.len() > MENU_WORKSPACES {
+            items.push(row(t!("workspaces.more"), SidebarAction::MoreWorkspaces));
+        }
+        items
     }
 
     // --- Tabs ---
