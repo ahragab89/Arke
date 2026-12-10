@@ -59,6 +59,12 @@ jobs:
           New-Item -ItemType Directory -Force crates/app/assets/mpv | Out-Null
           Compress-Archive -Path $dll -DestinationPath crates/app/assets/mpv/libmpv-2.zip -CompressionLevel Optimal
           Get-Item crates/app/assets/mpv/libmpv-2.zip | Select-Object Name, Length
+      - name: Patch MuPDF to build without whole-program optimization
+        shell: pwsh
+        run: |
+          cargo fetch
+          python scripts/patch-mupdf-wpo.py
+          cargo clean -p mupdf-sys
       - name: Check
         run: cargo check -p arke-app --target x86_64-pc-windows-msvc
       - name: Core icon classification tests
