@@ -14,7 +14,7 @@ use rust_i18n::t;
 
 use super::rows::{group_with, needs};
 use super::{
-    Page, SettingsPanel, about, appearance, arrangement, context_menu, files, general, reset,
+    Page, SettingsPanel, about, appearance, arrangement, context_menu, files, fork, general, reset,
     search, search_page, shortcuts, sorting, startup, tabs_sidebar,
 };
 use crate::assets::Icon;
@@ -145,6 +145,8 @@ pub(super) enum GroupId {
     AboutHead,
     AboutRows,
     AboutAdvanced,
+    /// His own switches, kept from his build (see `fork.rs`).
+    Fork,
 }
 
 /// How a group is drawn.
@@ -228,6 +230,8 @@ pub(super) static GROUPS: &[GroupDef] = &[
         PageId::Appearance,
         Some("settings.group_type"),
     ),
+    // His own switches, drawn as one card at the end of Appearance, under his own names.
+    GroupDef::boxed(GroupId::Fork, PageId::Appearance, None),
     GroupDef::boxed(
         GroupId::Shown,
         PageId::Browsing,
@@ -1286,6 +1290,66 @@ pub(super) static ROWS: &[Row] = &[
     )
     // A portable copy has nothing to uninstall: deleting its folder removes it (#345).
     .when(|_| cfg!(windows) && !crate::paths::is_portable()),
+    // His own switches, which upstream's window did not have: kept as rows of their own.
+    Row::new(
+        (P::Appearance, G::Fork, 10),
+        "fork-bookmarks-bar",
+        "settings.bookmarks_bar",
+        fork::bookmarks_bar,
+    )
+    .words(&["favourites bar", "toolbar"])
+    .holds(on_off!(bookmarks_bar)),
+    Row::new(
+        (P::Appearance, G::Fork, 20),
+        "fork-shortcuts-bar",
+        "settings.shortcuts_bar",
+        fork::shortcuts_bar,
+    )
+    .words(&["toolbar", "quick access"])
+    .holds(on_off!(shortcuts_bar)),
+    Row::new(
+        (P::Appearance, G::Fork, 30),
+        "fork-icon-gap",
+        "settings.icon_gap",
+        fork::icon_gap,
+    )
+    .words(&["spacing", "density", "icons view"])
+    .holds(plain!(icon_gap, |s| label_of(
+        &fork::gap_options(),
+        &s.icon_gap
+    ))),
+    Row::new(
+        (P::Appearance, G::Fork, 40),
+        "fork-group-by-kind",
+        "settings.group_by_kind",
+        fork::group_by_kind,
+    )
+    .words(&["group", "kind", "folders first"])
+    .holds(on_off!(group_by_kind)),
+    Row::new(
+        (P::Appearance, G::Fork, 50),
+        "fork-preview-on-select",
+        "settings.preview_on_select",
+        fork::preview_on_select,
+    )
+    .words(&["preview pane", "single click"])
+    .holds(on_off!(preview_on_select)),
+    Row::new(
+        (P::Appearance, G::Fork, 60),
+        "fork-pdf-single-page",
+        "settings.pdf_single_page",
+        fork::pdf_single_page,
+    )
+    .words(&["pdf", "page", "spread"])
+    .holds(on_off!(pdf_single_page)),
+    Row::new(
+        (P::Appearance, G::Fork, 70),
+        "fork-sidebar-classic",
+        "settings.sidebar_classic",
+        fork::sidebar_classic,
+    )
+    .words(&["sidebar", "classic"])
+    .holds(on_off!(sidebar_classic)),
 ];
 
 thread_local! {
