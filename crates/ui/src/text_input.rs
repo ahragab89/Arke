@@ -1343,6 +1343,26 @@ fn fit_min_w() -> Pixels {
     crate::theme::scaled_px(48.)
 }
 
+/// Every glyph of `line`: its left edge and the text offset it draws.
+fn glyph_edges(line: &ShapedLine) -> impl Iterator<Item = (Pixels, usize)> + Clone {
+    line.runs
+        .iter()
+        .flat_map(|run| &run.glyphs)
+        .map(|glyph| (glyph.position.x, glyph.index))
+}
+
+/// Which character a caret between two is drawn against. Where right-to-left text meets other
+/// text the two are apart (after "abc" and before a Hebrew word that follows it: right of the
+/// "c", or at the far right of the Hebrew word, where it starts), so the caret has two places.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CaretSide {
+    /// Against the character before it, where typing leaves it. Also where nothing before it.
+    #[default]
+    AfterPrevious,
+    /// Against the character after it: a click on the half of that character nearer its start.
+    BeforeNext,
+}
+
 pub fn caret_x(line: &ShapedLine, offset: usize, side: CaretSide) -> Pixels {
     if in_text_order(glyph_edges(line)) {
         return line.x_for_index(offset);
