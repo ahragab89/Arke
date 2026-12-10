@@ -19,10 +19,12 @@ jobs:
       # controls to the viewer, the funnel's Video row, and the place a dragged tab will land in;
       # 5.1.8 gives every page its box before it paints, so a turn lands on the spread it means to
       # and never on a gap where the surface shows through; 5.1.9 gives the pages the whole window
-      # in full screen, not just the pane's surface. 5.2.0 is Koimsurai/Arke 0.12.3 (the size,
+      # in full screen, not just the pane's surface. 5.2.1 looks through a folder in the hover
+      # card: resting on a row there shows that item's own preview, and the card enlarges it to
+      # Quick Look. 5.2.0 is Koimsurai/Arke 0.12.3 (the size,
       # quick-look, icon-grid, archive, remote, rename, delete and eject fixes) on top of all of
       # that, with the bookmarks bar taking a tab, a file or a folder dropped on it.
-      ARKE_VERSION: "5.2.0"
+      ARKE_VERSION: "5.2.1"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
