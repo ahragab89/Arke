@@ -437,6 +437,10 @@ pub(crate) struct QuickLook {
     pub(crate) open: bool,
     /// Quick Look was just dismissed and is fading out (see `motion::Leaving`).
     pub(crate) closing: Option<crate::motion::Leaving<()>>,
+    /// The item the hover card's Enlarge opened it on, with the cursor at that moment: the card
+    /// opens by resting, which moves no cursor, so Quick Look has to show this item until the
+    /// cursor moves to another one.
+    pub(crate) pinned: Option<(Option<usize>, PathBuf, Entry)>,
 }
 
 /// How long the selection rests before the external preview program is told about it, so that
@@ -485,7 +489,15 @@ impl Explorer {
     /// nothing to preview, even though the keyboard cursor still rests on an item; showing it
     /// would contradict the status line. Quick Look follows the cursor regardless, since Space on
     /// the cursor item asks for it explicitly.
-    fn preview_target(&self) -> Option<(PathBuf, Entry)> {
+    pub(super) fn preview_target(&self) -> Option<(PathBuf, Entry)> {
+        // Enlarged from the hover card: Quick Look shows the card's item, not whatever the cursor
+        // is on, until the cursor moves to another one.
+        if self.quick_look.open
+            && let Some((cursor, path, entry)) = &self.quick_look.pinned
+            && self.current_cursor() == *cursor
+        {
+            return Some((path.clone(), entry.clone()));
+        }
         self.item_target(self.quick_look.open)
     }
 
@@ -877,6 +889,7 @@ impl Explorer {
         if self.quick_look.open {
             self.quick_look.closing = None;
         } else {
+            self.quick_look.pinned = None;
             crate::motion::Leaving::start(self, (), |this| &mut this.quick_look.closing, cx);
             if self.quick_look.closing.is_some() {
                 cx.spawn(async move |this, cx| {

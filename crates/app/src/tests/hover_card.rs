@@ -81,3 +81,63 @@ fn resting_on_a_tile_opens_the_hover_card(cx: &mut TestAppContext) {
     );
     assert!(drawn(cx, "hover-card-layer"), "the card is drawn");
 }
+
+/// The folder's rows in the card, once the folder has been read: the card draws them a frame or
+/// two after it appears.
+fn card_row(cx: &mut VisualTestContext, ix: usize) -> gpui::Bounds<gpui::Pixels> {
+    let selector: &'static str = Box::leak(format!("preview-row-{ix}").into_boxed_str());
+    for _ in 0..30 {
+        refresh(cx);
+        if let Some(bounds) = cx.debug_bounds(selector) {
+            return bounds;
+        }
+    }
+    panic!("the card draws row {ix} of the folder");
+}
+
+/// Resting on a picture's row inside the card shows that picture in the card, so a folder can be
+/// looked through without opening it.
+#[gpui::test]
+fn resting_on_a_picture_inside_the_card_shows_it(cx: &mut TestAppContext) {
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, card_fs(), shell, r"C:\card");
+    wait_until(cx, &view, "load", loaded(r"C:\card"));
+    refresh(cx);
+    let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    let at = point(bounds.left() + px(60.), bounds.top() + row * 0.5);
+    rest(&view, cx, at, "the row");
+    assert_eq!(shown_card(&view, cx), Some(PathBuf::from(r"C:\card\Photos")));
+    let row = card_row(cx, 0);
+    cx.simulate_mouse_move(row.center(), None, Modifiers::none());
+    refresh(cx);
+    assert_eq!(
+        shown_card(&view, cx),
+        Some(PathBuf::from(r"C:\card\Photos\p1.png")),
+        "the card shows the picture the row lists"
+    );
+}
+
+/// The card's Enlarge: Quick Look opens on the item the card showed, though the card was opened
+/// by resting and the cursor may be on another item or on none.
+#[gpui::test]
+fn the_card_enlarges_into_quick_look_on_its_item(cx: &mut TestAppContext) {
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, card_fs(), shell, r"C:\card");
+    wait_until(cx, &view, "load", loaded(r"C:\card"));
+    refresh(cx);
+    let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    let at = point(bounds.left() + px(60.), bounds.top() + row * 0.5);
+    rest(&view, cx, at, "the row");
+    assert_eq!(shown_card(&view, cx), Some(PathBuf::from(r"C:\card\Photos")));
+    view.update(cx, |v, cx| v.hover_enlarge_for_test(cx));
+    refresh(cx);
+    assert_eq!(shown_card(&view, cx), None, "the card gives way to Quick Look");
+    view.update(cx, |v, _| {
+        assert!(v.quick_look_open_for_test(), "Quick Look is open");
+        assert_eq!(
+            v.preview_target_for_test(),
+            Some(PathBuf::from(r"C:\card\Photos")),
+            "Quick Look shows the item the card showed"
+        );
+    });
+}

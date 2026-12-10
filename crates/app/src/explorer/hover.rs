@@ -108,6 +108,9 @@ pub(crate) struct Hover {
     /// The folder the card is looking through while the pointer rests on one of its rows: the
     /// item the card shows was picked from this one, and leaving the row shows it again.
     parent: Option<(PathBuf, Entry)>,
+    /// The folder the card looked through, and the entries it listed: resting on a row finds that
+    /// item here, even once the card has moved on to show it.
+    looking: Option<(PathBuf, Arc<Vec<Entry>>)>,
     /// The preview the card draws in: the pane's own, since only one of them shows at a time.
     pane: Entity<PreviewPane>,
     /// Why the card last stayed away from the item the pointer is on (`None`: it may open).
@@ -125,6 +128,7 @@ impl Hover {
             on_card: false,
             dismissed: None,
             parent: None,
+            looking: None,
             timer: None,
             pane,
             blocked: None,
@@ -385,6 +389,7 @@ impl Explorer {
         self.hover.timer = None;
         self.hover.on_card = false;
         self.hover.parent = None;
+        self.hover.looking = None;
         if self.hover.shown.take().is_some() {
             self.preview.update(cx, PreviewPane::clear);
             // The card is gone: the pane draws at pane size again, not at the card's.
@@ -424,18 +429,26 @@ impl Explorer {
         if shown == path {
             return;
         }
-        let Some(child) = self
-            .preview
-            .read(cx)
-            .preview
-            .as_ref()
-            .and_then(|preview| match &preview.body {
-                PreviewBody::Folder { entries, .. } => {
-                    entries.iter().find(|e| e.name == name).cloned()
-                }
-                _ => None,
-            })
-        else {
+        // The folder's own list, kept from the first row the pointer rested on: once the card
+        // shows one of the folder's items its body is that item, so the next row would have
+        // nothing to look in.
+        let entries = match self.hover.looking.clone() {
+            Some((folder, entries)) if folder == dir => entries,
+            _ => {
+                let entries = self.preview.read(cx).preview.as_ref().and_then(|preview| {
+                    match &preview.body {
+                        PreviewBody::Folder { entries, .. } => Some(Arc::clone(entries)),
+                        _ => None,
+                    }
+                });
+                let Some(entries) = entries else {
+                    return;
+                };
+                self.hover.looking = Some((dir.to_path_buf(), Arc::clone(&entries)));
+                entries
+            }
+        };
+        let Some(child) = entries.iter().find(|e| e.name == name).cloned() else {
             return;
         };
         let hover = SettingsStore::global(cx).read(cx).settings.hover.clone();
@@ -466,9 +479,13 @@ impl Explorer {
 
     /// The card's Enlarge: the item it shows fills the Quick Look card instead of the small box.
     pub(super) fn hover_enlarge(&mut self, cx: &mut Context<Self>) {
-        if self.hover.shown.is_none() {
+        let Some((path, entry)) = self.hover.shown.clone() else {
             return;
-        }
+        };
+        // Quick Look takes its item from the cursor, and the card was opened by resting, which
+        // moves no cursor: it is told which item to show, and keeps showing it until the cursor
+        // moves to another one.
+        self.quick_look.pinned = Some((self.current_cursor(), path, entry));
         // The card goes without clearing the item: Quick Look draws the same one, larger.
         self.hover.pending = None;
         self.hover.timer = None;
@@ -503,6 +520,24 @@ impl Explorer {
     #[cfg(test)]
     pub(crate) fn hover_pending_for_test(&self) -> Option<usize> {
         self.hover.pending_for_test()
+    }
+
+    /// The card's Enlarge, as its button sends it (tests).
+    #[cfg(test)]
+    pub(crate) fn hover_enlarge_for_test(&mut self, cx: &mut Context<Self>) {
+        self.hover_enlarge(cx);
+    }
+
+    /// Quick Look is open (tests).
+    #[cfg(test)]
+    pub(crate) fn quick_look_open_for_test(&self) -> bool {
+        self.quick_look.open
+    }
+
+    /// The item the preview draws, Quick Look's when it is open (tests).
+    #[cfg(test)]
+    pub(crate) fn preview_target_for_test(&self) -> Option<PathBuf> {
+        self.preview_target().map(|(path, _)| path)
     }
 
     /// The card, over the list at the pointer: drawn while it is up.
