@@ -5,9 +5,7 @@
 //! with the read-only or system attribute, and so does Arke. Icons are only read: Arke never
 //! writes a `desktop.ini` for one.
 
-use std::path::Path;
-#[cfg(test)]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::shell::KnownFolder;
 
@@ -150,7 +148,6 @@ pub(crate) fn is_windows_default(file: &Path, index: i32, windows: &Path) -> boo
 
 /// The icon named in the `[.ShellClassInfo]` section: `IconResource=file,index`, else the older
 /// `IconFile=file` with `IconIndex=index`. The file may be quoted.
-#[cfg(test)]
 fn icon_in(ini: &str) -> Option<IconSpec> {
     let mut in_section = false;
     let (mut resource, mut file, mut index) = (None, None, None);

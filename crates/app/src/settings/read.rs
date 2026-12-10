@@ -74,6 +74,7 @@ macro_rules! settings {
                 version,
                 other,
                 $($plain,)* $($lenient,)* $($sections,)* $($list,)*
+                ..
             } = &mut settings;
             // New settings are of this version; a file without one is from before versions.
             *version = 0;

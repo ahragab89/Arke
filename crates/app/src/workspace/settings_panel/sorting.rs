@@ -149,7 +149,7 @@ pub(super) fn sort_direction(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> An
 }
 
 /// The "Folders" dropdown's options (#499): before files (File Explorer), always first, mixed.
-pub(super) fn folder_order_options() -> [(FolderOrder, Cow<'static, str>); 3] {
+pub(super) fn folder_order_options() -> [(FolderOrder, Cow<'static, str>); 4] {
     [
         (FolderOrder::First, t!("settings.folders_first")),
         (
