@@ -27,8 +27,10 @@ jobs:
       # quick-look, icon-grid, archive, remote, rename, delete and eject fixes) on top of all of
       # that, with the bookmarks bar taking a tab, a file or a folder dropped on it. 5.2.3 adds a
       # folder-previews switch and a click-mode button beside Cut. 5.2.4 adds a hover-previews switch,
-      # a mode where the card waits for Space, and the two hover buttons beside Cut.
-      ARKE_VERSION: "5.2.4"
+      # a mode where the card waits for Space, and the two hover buttons beside Cut. 5.3.0 turns
+      # the page with MuPDF (PDF and EPUB, contents, in-document links, night mode, the page a book
+      # was left on) and gives the video bar a step either way, a speed and a fold-away chevron.
+      ARKE_VERSION: "5.3.0"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
