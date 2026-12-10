@@ -334,6 +334,8 @@ pub(crate) fn pdf_rtl() -> bool {
 /// The details under the preview (type, size, dates, location) are shown.
 pub(crate) fn preview_details() -> bool {
     PREVIEW_DETAILS.load(Ordering::Relaxed)
+}
+
 /// Whether the preview pane's details are folded away (#180).
 pub(crate) fn preview_info_hidden() -> bool {
     PREVIEW_INFO_HIDDEN.load(Ordering::Relaxed)
