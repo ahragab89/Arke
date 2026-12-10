@@ -4,9 +4,11 @@ Two things in the crate break the link and neither is reachable from its public 
 
 * The win32 solution's Release configuration asks MSVC for /GL, which leaves LLVM bitcode in
   libmupdf.lib; rust-lld refuses those objects ("is not a native COFF file").
-* A debug cargo profile sends the crate to the solution's Debug configuration, which is built
-  against the debug C runtime (/MDd), while the app is built against the release one (/MD), so
-  every C runtime symbol MuPDF imports comes up undefined.
+* The win32 solution's configurations build MuPDF against a C runtime of their own choosing: the
+  Debug ones against the debug DLL runtime (/MDd) and the Release one against the static one
+  (/MT), while the app and the crate's own C wrapper are built against the release DLL runtime
+  (/MD). Mixing them leaves the app's link with either missing or doubly defined C runtime
+  symbols, so every project is set to the release DLL runtime.
 
 Dropping the flag keeps the objects native, and building the release configuration whatever the
 cargo profile makes both sides use the same C runtime. mupdf-sys copies the mupdf tree into its
@@ -21,6 +23,9 @@ import tarfile
 NAME = "mupdf-sys-0.8"
 FLAG = "WholeProgramOptimization>true"
 OFF = "WholeProgramOptimization>false"
+RUNTIME_DEBUG = ">MultiThreadedDebugDLL<"
+RUNTIME_STATIC = ">MultiThreaded<"
+RUNTIME_SHARED = ">MultiThreadedDLL<"
 CONFIG = "let configuration = if target.debug_profile() {"
 CONFIG_OFF = "let configuration = if false && target.debug_profile() {"
 
@@ -59,8 +64,11 @@ def main():
             text = handle.read()
         if FLAG not in text:
             continue
+        text = text.replace(FLAG, OFF)
+        text = text.replace(RUNTIME_DEBUG, RUNTIME_SHARED)
+        text = text.replace(RUNTIME_STATIC, RUNTIME_SHARED)
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as handle:
-            handle.write(text.replace(FLAG, OFF))
+            handle.write(text)
         patched += 1
     msbuild = os.path.join(package, "msbuild.rs")
     with open(msbuild, encoding="utf-8") as handle:
