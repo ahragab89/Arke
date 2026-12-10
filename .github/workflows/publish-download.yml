@@ -12,10 +12,10 @@ on:
         description: That run's arke-windows-x64 artifact id
         required: true
       tag:
-        description: Release tag to attach the exe to (blank: the one the build names, windows-vX.Y.Z-upU.V.W)
+        description: Release tag to attach the exe to (blank means the tag the build names, windows-vX.Y.Z-upU.V.W)
         required: false
       asset_name:
-        description: Name the exe is published under (blank: the one the build names, arke-vX.Y.Z-upU.V.W.exe)
+        description: Name the exe is published under (blank means the name the build gives it, arke-vX.Y.Z-upU.V.W.exe)
         required: false
 permissions:
   contents: write
