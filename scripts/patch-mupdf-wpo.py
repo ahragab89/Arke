@@ -1,9 +1,16 @@
-"""Turn off whole-program optimization in the vendored MuPDF projects.
+"""Make mupdf-sys hand the app a MuPDF the Windows linker can take.
 
-mupdf-sys builds MuPDF through its win32 solution, and the Release configuration there asks MSVC
-for /GL, which leaves LLVM bitcode in libmupdf.lib. rust-lld refuses those objects ("is not a
-native COFF file"), so the Windows link fails before the app exists. Dropping the flag keeps the
-library native and links with the rest of the build.
+Two things in the crate break the link and neither is reachable from its public settings:
+
+* The win32 solution's Release configuration asks MSVC for /GL, which leaves LLVM bitcode in
+  libmupdf.lib; rust-lld refuses those objects ("is not a native COFF file").
+* A debug cargo profile sends the crate to the solution's Debug configuration, which is built
+  against the debug C runtime (/MDd), while the app is built against the release one (/MD), so
+  every C runtime symbol MuPDF imports comes up undefined.
+
+Dropping the flag keeps the objects native, and building the release configuration whatever the
+cargo profile makes both sides use the same C runtime. mupdf-sys copies the mupdf tree into its
+output directory on every build, so patching the source before the build is enough.
 """
 
 import glob
@@ -14,6 +21,8 @@ import tarfile
 NAME = "mupdf-sys-0.8"
 FLAG = "WholeProgramOptimization>true"
 OFF = "WholeProgramOptimization>false"
+CONFIG = "let configuration = if target.debug_profile() {"
+CONFIG_OFF = "let configuration = if false && target.debug_profile() {"
 
 
 def cargo_home():
@@ -53,7 +62,15 @@ def main():
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as handle:
             handle.write(text.replace(FLAG, OFF))
         patched += 1
-    print("mupdf-sys at %s, %d of %d projects patched" % (package, patched, len(projects)))
+    msbuild = os.path.join(package, "msbuild.rs")
+    with open(msbuild, encoding="utf-8") as handle:
+        text = handle.read()
+    if CONFIG not in text:
+        sys.exit("%s no longer picks the configuration here" % msbuild)
+    with open(msbuild, "w", encoding="utf-8") as handle:
+        handle.write(text.replace(CONFIG, CONFIG_OFF))
+    print("mupdf-sys at %s, %d of %d projects patched, release configuration forced" % (
+        package, patched, len(projects)))
     if not patched:
         sys.exit("nothing patched: the projects no longer carry %s" % FLAG)
 
