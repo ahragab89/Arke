@@ -577,8 +577,19 @@ impl Explorer {
         rows
     }
 
-    /// Thumbnails or system icons for visible items (once loaded), and hand the visible range plus
-    /// a page ahead and a page back to the media cache.
+    /// The size a folder's own pictures are made at (#324), or `None` when the icons view shows
+    /// none: from medium icons up, with thumbnails on, and wherever items in `dir` may be read for
+    /// thumbnails ([`Self::media_ok`]: a local disk, and a network location only with that setting
+    /// on). A folder follows the same rule as the pictures inside it, so it shows what its files
+    /// show, on every drive they show it on: an external drive whose type the shell reports oddly
+    /// still shows its pictures, because its files do.
+    fn folder_pictures_px(&mut self, dir: &Path, cx: &mut Context<Self>) -> Option<u32> {
+        if self.icons.size < crate::explorer::IconSize::MEDIUM || !self.display.show_thumbnails {
+            return None;
+        }
+        self.media_ok(dir, cx).then(|| self.thumbnail_px())
+    }
+
     /// The pictures on a plain folder's icon (#324) for the items in `range`, when that is what
     /// their media is. A folder's own shell icon is not one, and neither is a custom icon's or a
     /// known folder's.
@@ -591,7 +602,9 @@ impl Explorer {
         let Some(dir) = self.current_path().map(Path::to_path_buf) else {
             return Vec::new();
         };
-        let px = self.thumbnail_px();
+        let Some(px) = self.folder_pictures_px(&dir, cx) else {
+            return Vec::new();
+        };
         let media = self.media.read(cx);
         range
             .map(|ix| {
@@ -602,6 +615,8 @@ impl Explorer {
             .collect()
     }
 
+    /// Thumbnails or system icons for visible items (once loaded), and hand the visible range plus
+    /// a page ahead and a page back to the media cache.
     pub(crate) fn media_for(
         &mut self,
         entries: &[Entry],
@@ -617,12 +632,7 @@ impl Explorer {
         // Elsewhere (network shares) only type icons: they read no file.
         let allowed = self.media_ok(&dir, cx);
         let thumb_px = (thumbnails && self.display.show_thumbnails).then(|| self.thumbnail_px());
-        // A folder shows the pictures it holds (#324) in the icons view from medium icons up, with
-        // thumbnails on, and only on local disks: it reads the folder, which a network share or a
-        // cloud folder must not be made to do for every subfolder shown.
-        let folder_px = thumb_px
-            .filter(|_| self.icons.size >= crate::explorer::IconSize::MEDIUM)
-            .filter(|_| self.media_is_local(&dir, cx));
+        let folder_px = if thumbnails { self.folder_pictures_px(&dir, cx) } else { None };
         // Known folders (Desktop, Downloads...) show their own icon instead (#915). Those found by
         // their desktop.ini are marked folders, which show none anyway.
         let known = folder_px.map(|_| KnownHere::new(&dir, &self.places));

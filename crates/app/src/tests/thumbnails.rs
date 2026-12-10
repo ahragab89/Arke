@@ -1094,10 +1094,11 @@ fn folder_pictures_follow_the_thumbnail_setting_and_the_icon_size(cx: &mut TestA
     });
 }
 
-/// A network drive keeps its plain folder icons even with thumbnails on network locations
-/// turned on: listing every subfolder there is not what that setting asks for.
+/// A network drive follows the same rule as the files on it: with thumbnails on network
+/// locations off, nothing there is read and a folder keeps its plain icon; with it on, the folder
+/// shows the pictures its own files show (#324).
 #[gpui::test]
-fn network_folders_are_not_read_for_pictures(cx: &mut TestAppContext) {
+fn network_folders_are_read_for_pictures_only_with_network_thumbnails(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(
         r"D:\net324",
@@ -1109,23 +1110,26 @@ fn network_folders_are_not_read_for_pictures(cx: &mut TestAppContext) {
     let shell = Arc::new(FakeShell::default());
     let (view, cx) = setup(cx, fs, shell, r"D:\net324");
     wait_until(cx, &view, "load", loaded(r"D:\net324"));
-    cx.update(|_, cx| {
-        crate::settings::SettingsStore::global(cx)
-            .update(cx, |s, cx| s.update(|st| st.network_thumbnails = true, cx));
-    });
     cx.simulate_keystrokes("ctrl-shift-2");
-    // The picture next to the folder is thumbnailed (so the setting works here) ...
-    draw_until(cx, "the network thumbnail", |cx| {
-        view.update(cx, |v, cx| v.media.read(cx).loaded())
-            .contains(&(PathBuf::from(r"D:\net324\p.png"), MediaKind::Thumbnail))
-    });
     draw_frames(cx, 30);
-    // ... and the folder is never read.
+    // The setting is off: neither the picture nor the folder is read.
     assert!(picture_reads("D:\\net324").is_empty());
     assert!(
         cx.debug_bounds("folder-pictures").is_none(),
         "the plain folder icon"
     );
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.network_thumbnails = true, cx));
+    });
+    // On: the picture is thumbnailed, and the folder shows its picture too.
+    draw_until(cx, "the network thumbnail", |cx| {
+        view.update(cx, |v, cx| v.media.read(cx).loaded())
+            .contains(&(PathBuf::from(r"D:\net324\p.png"), MediaKind::Thumbnail))
+    });
+    draw_until(cx, "the folder read", |_| {
+        !picture_reads("D:\\net324").is_empty()
+    });
 }
 
 /// Only the folders on screen (and a page around) are read, a few at a time: a folder of hundreds

@@ -313,6 +313,13 @@ pub fn can_pdf_thumbnail(entry: &Entry) -> bool {
         && entry.extension() == "pdf"
 }
 
+/// A file a folder's icon may show a picture of (#324): a picture Arke decodes itself, or a PDF,
+/// whose first page is rendered the way its own tile is. Not cloud placeholders, for the same
+/// reason: making the picture reads the file.
+pub fn can_folder_picture(entry: &Entry) -> bool {
+    can_thumbnail(entry) || can_pdf_thumbnail(entry)
+}
+
 /// Largest image or PDF Windows is asked to make a thumbnail of when it is over
 /// [`MAX_THUMBNAIL_SOURCE`] (#824) or [`MAX_PDF_THUMBNAIL_SOURCE`] (#751); beyond this the file
 /// keeps its icon.

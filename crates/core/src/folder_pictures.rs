@@ -15,7 +15,7 @@
 use std::io;
 
 use crate::entry::Entry;
-use crate::filetype::can_thumbnail;
+use crate::filetype::can_folder_picture;
 use crate::thumbs::Thumbnail;
 
 /// Pictures on a folder icon.
@@ -37,21 +37,27 @@ fn is_cover(entry: &Entry) -> bool {
         .is_some_and(|dot| COVER_STEMS.contains(&&name[..dot]))
 }
 
-/// The files of a folder that show on its icon, best first: at most [`MAX_CANDIDATES`] images the
-/// thumbnail pipeline can decode (never an online-only cloud file: reading it would download it).
-/// A `folder.*` or `cover.*` picture comes first, even a hidden one (media players hide theirs);
-/// then the images in File Explorer's name order, skipping hidden ones. Looks at the first
-/// [`SCAN_LIMIT`] entries of `listing`.
+/// The files of a folder that show on its icon, best first: at most [`MAX_CANDIDATES`] pictures
+/// ([`can_folder_picture`]: images Arke decodes, and PDFs, whose first page is rendered), never an
+/// online-only cloud file (reading it would download it). A `folder.*` or `cover.*` picture comes
+/// first, even a hidden one (media players hide theirs); then the pictures in File Explorer's name
+/// order, skipping hidden ones unless the folder holds no visible picture at all (a folder of
+/// hidden ones still shows one). Looks at the first [`SCAN_LIMIT`] entries of `listing`.
 pub fn pick(listing: impl IntoIterator<Item = io::Result<Entry>>) -> Vec<Entry> {
-    let mut images: Vec<(bool, Entry)> = listing
+    let mut images: Vec<(bool, bool, Entry)> = listing
         .into_iter()
         .take(SCAN_LIMIT)
         .filter_map(Result::ok)
-        .filter(can_thumbnail)
-        .map(|entry| (is_cover(&entry), entry))
-        .filter(|(cover, entry)| *cover || !entry.is_hidden())
+        .filter(can_folder_picture)
+        .map(|entry| (is_cover(&entry), entry.is_hidden(), entry))
         .collect();
-    images.sort_by(|(a_cover, a), (b_cover, b)| {
+    // A hidden picture is shown only when the folder has no visible one: what the folder shows
+    // is what its listing shows, unless it shows nothing.
+    let visible = images.iter().any(|(_, hidden, _)| !hidden);
+    if visible {
+        images.retain(|(cover, hidden, _)| *cover || !hidden);
+    }
+    images.sort_by(|(a_cover, _, a), (b_cover, _, b)| {
         b_cover
             .cmp(a_cover)
             .then_with(|| a.collation().cmp(b.collation()))
@@ -59,7 +65,7 @@ pub fn pick(listing: impl IntoIterator<Item = io::Result<Entry>>) -> Vec<Entry> 
     images
         .into_iter()
         .take(MAX_CANDIDATES)
-        .map(|(_, entry)| entry)
+        .map(|(_, _, entry)| entry)
         .collect()
 }
 
@@ -270,6 +276,17 @@ mod tests {
     }
 
     #[test]
+    fn a_pdf_is_a_picture_of_the_folder_but_a_huge_one_is_not() {
+        let picked = pick([
+            file("notes.txt", 10, 0),
+            file("book.pdf", 10, 0),
+            file("scan.pdf", crate::filetype::MAX_PDF_THUMBNAIL_SOURCE + 1, 0),
+            file("a.jpg", 10, 0),
+        ]);
+        assert_eq!(names(&picked), ["a.jpg", "book.pdf"]);
+    }
+
+    #[test]
     fn a_cover_comes_first_even_when_hidden() {
         let picked = pick([
             file("a.jpg", 10, 0),
@@ -292,6 +309,12 @@ mod tests {
             file("shown.jpg", 10, 0),
         ]);
         assert_eq!(names(&picked), ["shown.jpg"]);
+    }
+
+    #[test]
+    fn a_folder_of_hidden_pictures_still_shows_one() {
+        let picked = pick([file("a.jpg", 10, 0x2), file("b.jpg", 10, 0x2)]);
+        assert_eq!(names(&picked), ["a.jpg", "b.jpg"]);
     }
 
     #[test]

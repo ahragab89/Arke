@@ -664,9 +664,14 @@ fn folder_look(
 /// The pictures on the icon of the folder `dir`, at `px`: one read of its listing, then the
 /// thumbnails of its first pictures (those the grid made for the same size are taken from the
 /// cache, the others made and kept for it), laid out by [`arke_core::folder_pictures::compose`].
-/// `None` when it holds no picture. Reads the disk: background thread. Nothing is ever written
-/// but the thumbnail cache.
-fn folder_pictures(fs: &dyn arke_core::Fs, dir: &Path, px: u32) -> Option<Thumbnail> {
+/// A PDF's picture is its first page, which `pdf_page` renders. `None` when it holds no picture.
+/// Reads the disk: background thread. Nothing is ever written but the thumbnail cache.
+fn folder_pictures(
+    fs: &dyn arke_core::Fs,
+    dir: &Path,
+    px: u32,
+    pdf_page: &dyn Fn(&Path) -> Option<Thumbnail>,
+) -> Option<Thumbnail> {
     #[cfg(test)]
     FOLDER_PICTURE_READS.lock().push(dir.to_path_buf());
     let listing = fs.read_dir(dir).ok()?;
@@ -683,6 +688,10 @@ fn folder_pictures(fs: &dyn arke_core::Fs, dir: &Path, px: u32) -> Option<Thumbn
             px,
         };
         let photo = thumb_cache().load(&key, || {
+            if arke_core::filetype::can_pdf_thumbnail(&entry) {
+                // Its first page, rendered by the same renderer as the PDF's own tile.
+                return pdf_page(&path);
+            }
             fs.read(&path, MAX_THUMBNAIL_SOURCE)
                 .ok()
                 .and_then(|bytes| decode_thumbnail(&bytes, px.max(1)).ok())
@@ -1074,6 +1083,7 @@ impl MediaStore {
         };
         let folder_pictures = {
             let fs = Arc::clone(&services.fs);
+            let shell = Arc::clone(&services.shell);
             let tx = tx.clone();
             // Two at a time, and only the folders on screen and a page around them: the queue
             // forgets the rest when a view scrolls on, so a folder of thousands of subfolders is
@@ -1081,7 +1091,10 @@ impl MediaStore {
             // and keeps the plain folder icon, which is what it shows until then.
             Loader::new("folder-pictures", 2, move |key: &MediaKey| {
                 let thumb = thumb_cache().load(&key.thumb_key(), || {
-                    folder_pictures(fs.as_ref(), &key.path, key.px)
+                    let pdf_page = |path: &Path| -> Option<Thumbnail> {
+                        shell.pdf_thumbnail(path, key.px.max(1)).ok().flatten()
+                    };
+                    folder_pictures(fs.as_ref(), &key.path, key.px, &pdf_page)
                 });
                 if thumb.is_none() {
                     remember_no_preview(key);

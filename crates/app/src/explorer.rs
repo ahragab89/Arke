@@ -1584,12 +1584,6 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Whether `dir` is on a local disk, whatever the setting for network locations says: for
-    /// what reads folders, not only files (the pictures on a folder's icon, #324).
-    pub(super) fn media_is_local(&self, dir: &Path, cx: &mut Context<Self>) -> bool {
-        !arke_core::remote::is_remote(dir) && self.media.update(cx, |m, _| m.media_allowed(dir))
-    }
-
     /// Whether items in `dir` may be read for thumbnails and exe icons: yes on local disks, on
     /// network
     /// locations only if the setting is on. Folder sizes ignore this and are never computed on
