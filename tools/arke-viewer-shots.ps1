@@ -405,7 +405,15 @@ Start-Sleep 2
 # list instead of seeking shows at once, because the card would turn into a picture.
 $video = Join-Path $root 'video'
 New-Item -ItemType Directory -Force $video | Out-Null
-& ffmpeg -y -loglevel error -f lavfi -i 'testsrc=size=1280x720:rate=30' -t 20 -pix_fmt yuv420p (Join-Path $video 'a-clip.mp4')
+# The clip carries its own clock, burned into every frame: a seek shows as the clock jumping, so
+# the shot proves the seek landed without anyone reading a label in the bar.
+$clip = Join-Path $video 'a-clip.mp4'
+$stamp = "drawtext=fontfile='C\:/Windows/Fonts/arial.ttf':text='%{pts\:hms}':fontsize=96:fontcolor=white:box=1:boxcolor=black@0.7:x=40:y=40"
+& ffmpeg -y -loglevel error -f lavfi -i 'testsrc2=size=1280x720:rate=30' -t 20 -vf $stamp -pix_fmt yuv420p $clip
+if ($LASTEXITCODE -ne 0) {
+  # No drawtext in this build: the pattern still moves, so the run carries on.
+  & ffmpeg -y -loglevel error -f lavfi -i 'testsrc2=size=1280x720:rate=30' -t 20 -pix_fmt yuv420p $clip
+}
 if ($LASTEXITCODE -ne 0) { throw 'ffmpeg did not write the test clip' }
 foreach ($n in @('b', 'c', 'd')) {
   $bmp = New-Object Drawing.Bitmap 800, 600
@@ -443,9 +451,13 @@ function RowPoint($window, [string] $name) {
 $v = Start-Arke $video $false
 $row = RowPoint $v.window 'a-clip.mp4'
 if ($null -eq $row) { throw 'the clip has no row in the list' }
-[W]::MoveTo($row.x, $row.y)
+$f = [W]::Frame($v.window)
+$px = [int]($f.l + ($f.r - $f.l) * 0.80); $py = [int]($f.t + ($f.b - $f.t) * 0.40)
+# The pointer onto the video itself, which is where he keeps it while he watches: the controls
+# come up and the clock in the clip is readable.
+[W]::MoveTo($px, $py)
 Start-Sleep 3
-FastShot $v.window 'p30-video-card'
+FastShot $v.window 'p30-video-playing'
 # Right seeks 2 seconds forward: the clock in the clip jumps, and the list keeps the clip.
 [W]::Key(0x27)
 Start-Sleep 1
@@ -457,17 +469,17 @@ FastShot $v.window 'p32-video-seek-right-2'
 [W]::Combo(0x11, 0x27)
 Start-Sleep 1
 FastShot $v.window 'p33-video-seek-ctrl'
-# The pointer moves inside the card: the video has to stay.
-[W]::MoveTo($row.x + 24, $row.y + 8)
+# The pointer moves across the video: the video has to stay where it is.
+[W]::MoveTo($px - 40, $py + 10)
 Start-Sleep 1
-[W]::MoveTo($row.x + 60, $row.y + 20)
+[W]::MoveTo($px + 30, $py - 20)
 Start-Sleep 2
 FastShot $v.window 'p34-video-after-mouse-move'
 # And the seek still lands after the pointer has moved.
 [W]::Key(0x27)
 Start-Sleep 1
 FastShot $v.window 'p35-video-seek-after-move'
-Log 'video card done'
+Log 'video shots done'
 Stop-Process -Id $v.proc.Id -Force
 Start-Sleep 2
 

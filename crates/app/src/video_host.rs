@@ -275,14 +275,6 @@ impl HostPlayer for AnyPlayer {
             Ok((player, opened)) => Ok((Self::Media(player), opened)),
             Err(refused) => {
                 log::info!("video: the media engine refused the file ({refused}); asking mpv");
-                if request.mpv_dll.is_none() {
-                    // The second engine is not here: it is fetched now, once, and the pane says
-                    // where it is. The file plays when it lands (the pane asks again).
-                    crate::mpv_asset::request();
-                    return Err(format!(
-                        "{refused}; and the second engine is being fetched"
-                    ));
-                }
                 match crate::platform::sys::MpvPlayer::open(request) {
                     Ok((player, opened)) => Ok((Self::Mpv(player), opened)),
                     Err(second) => Err(format!("{refused}; and mpv: {second}")),

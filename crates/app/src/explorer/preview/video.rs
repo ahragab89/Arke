@@ -307,13 +307,19 @@ impl PreviewPane {
         };
         let Some(session) = self.services.shell.open_video(&path, max) else {
             self.previewer.video = Some(view(Status::Unavailable, None, None, None));
-            // A file Windows' own engine refused, with the second engine on its way: the pane
-            // shows where the download is and asks again when it lands.
-            if matches!(
-                crate::mpv_asset::state(),
-                crate::mpv_asset::Fetch::Fetching(_)
-            ) {
-                self.follow_mpv_fetch(cx);
+            // A file Windows' own engine refused: the second engine is fetched here, in this
+            // process, so the pane can say where the download is and ask for the file again when
+            // it lands. (The video host is another process: its copy of that state would never
+            // reach this line.) A fetch that already failed is not retried - the note says why.
+            if !crate::mpv_asset::ready() {
+                match crate::mpv_asset::state() {
+                    crate::mpv_asset::Fetch::Idle => {
+                        crate::mpv_asset::request();
+                        self.follow_mpv_fetch(cx);
+                    }
+                    crate::mpv_asset::Fetch::Fetching(_) => self.follow_mpv_fetch(cx),
+                    crate::mpv_asset::Fetch::Failed(_) => {}
+                }
             }
             return;
         };
