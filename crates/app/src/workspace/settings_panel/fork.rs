@@ -92,6 +92,46 @@ pub(super) fn pdf_single_page(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> A
     )
 }
 
+/// The seconds a left/right arrow seeks in a video, and Ctrl+left/right.
+fn seek_choices() -> [(u32, Cow<'static, str>); 4] {
+    [
+        (1, Cow::Borrowed("1 s")),
+        (2, Cow::Borrowed("2 s")),
+        (5, Cow::Borrowed("5 s")),
+        (10, Cow::Borrowed("10 s")),
+    ]
+}
+
+pub(super) fn video_seek_step(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::FtVideo,
+        t!("settings.video_seek_step"),
+        Some(t!("settings.video_seek_step_desc")),
+        choice(
+            "fork-video-seek-step",
+            &seek_choices(),
+            p.s.video_seek_secs,
+            |st, v| st.video_seek_secs = v,
+            p.ui,
+        ),
+    )
+}
+
+pub(super) fn video_seek_ctrl_step(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::FtVideo,
+        t!("settings.video_seek_ctrl_step"),
+        Some(t!("settings.video_seek_ctrl_step_desc")),
+        choice(
+            "fork-video-seek-ctrl-step",
+            &seek_choices(),
+            p.s.video_seek_ctrl_secs,
+            |st, v| st.video_seek_ctrl_secs = v,
+            p.ui,
+        ),
+    )
+}
+
 pub(super) fn folder_previews(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(
         Icon::Folder,

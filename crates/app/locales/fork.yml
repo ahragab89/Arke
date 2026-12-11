@@ -555,3 +555,15 @@ settings.hover_pin_key_desc:
 settings.hover_pin_key_none:
   en: "No key"
   ar: "بدون مفتاح"
+settings.video_seek_step:
+  en: "Arrow seek step"
+  ar: "خطوة التقديم بالسهم"
+settings.video_seek_step_desc:
+  en: "How far the left and right arrows move inside a video, in seconds."
+  ar: "المسافة التي يقدّمها السهمان الأيمن والأيسر داخل الفيديو، بالثواني."
+settings.video_seek_ctrl_step:
+  en: "Ctrl+arrow seek step"
+  ar: "خطوة التقديم بـ Ctrl+السهم"
+settings.video_seek_ctrl_step_desc:
+  en: "How far Ctrl with the left or right arrow moves inside a video, in seconds."
+  ar: "المسافة التي يقدّمها Ctrl مع السهم الأيمن أو الأيسر داخل الفيديو، بالثواني."

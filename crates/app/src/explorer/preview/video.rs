@@ -16,9 +16,9 @@
 //!   without activity while it plays (fading out, unless animations are off); the pointer moving
 //!   over the picture, a key, pausing, or holding the seek bar brings them back. In fullscreen
 //!   the pointer hides with them.
-//! - Keys: K plays and pauses (Space keeps closing Quick Look), Left and Right seek by
-//!   [`SEEK_STEP`] seconds, F (or a double click on the picture) switches fullscreen, Esc leaves
-//!   fullscreen before it closes Quick Look.
+//! - Keys: K plays and pauses (Space keeps closing Quick Look), Left and Right seek by the step
+//!   set in Settings (Ctrl by the second one), F (or a double click on the picture) switches
+//!   fullscreen, Esc leaves fullscreen before it closes Quick Look.
 //! - Fullscreen is the window's own (`Window::toggle_fullscreen`, which puts the window's
 //!   placement back when it ends), with the picture over all of it. It ends with Quick Look, with
 //!   the item, or with the video.
@@ -49,7 +49,16 @@ use crate::theme;
 use crate::video_host::{Command, PlayState, Report, VideoSession};
 
 /// Left and Right seek by this many seconds.
-pub(crate) const SEEK_STEP: f64 = 5.;
+/// The step the bar's seek buttons take, in seconds: the arrow's step from Settings (2 s by
+/// default), so the buttons and a plain left/right arrow move the same way.
+fn seek_step(cx: &gpui::App) -> f64 {
+    f64::from(
+        crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .video_seek_secs,
+    )
+}
 /// The controls hide after this long without activity while the video plays.
 const HIDE_AFTER: Duration = Duration::from_secs(2);
 /// The speeds the speed button steps through, slowest first.
@@ -949,7 +958,7 @@ impl PreviewPane {
                 Icon::ArrowLeft,
                 t!("preview.video_back").to_string(),
                 cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.video_seek_by(-SEEK_STEP, cx);
+                    this.video_seek_by(-seek_step(cx), cx);
                 }),
             ))
             .child(player_button(
@@ -957,7 +966,7 @@ impl PreviewPane {
                 Icon::ArrowRight,
                 t!("preview.video_forward").to_string(),
                 cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.video_seek_by(SEEK_STEP, cx);
+                    this.video_seek_by(seek_step(cx), cx);
                 }),
             ))
             .child(

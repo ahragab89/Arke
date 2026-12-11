@@ -1343,6 +1343,30 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["pdf", "page", "spread"])
     .holds(on_off!(pdf_single_page)),
     Row::new(
+        (P::Appearance, G::Fork, 62),
+        "fork-video-seek-step",
+        "settings.video_seek_step",
+        fork::video_seek_step,
+    )
+    .words(&["video", "seek", "arrow", "seconds", "step"])
+    .holds(Holds::Value(Value {
+        differs: |s, d| s.video_seek_secs != d.video_seek_secs,
+        copy: |to, from| to.video_seek_secs = from.video_seek_secs,
+        words: |s| Cow::Owned(format!("{} s", s.video_seek_secs)),
+    })),
+    Row::new(
+        (P::Appearance, G::Fork, 64),
+        "fork-video-seek-ctrl-step",
+        "settings.video_seek_ctrl_step",
+        fork::video_seek_ctrl_step,
+    )
+    .words(&["video", "seek", "ctrl", "arrow", "seconds", "step"])
+    .holds(Holds::Value(Value {
+        differs: |s, d| s.video_seek_ctrl_secs != d.video_seek_ctrl_secs,
+        copy: |to, from| to.video_seek_ctrl_secs = from.video_seek_ctrl_secs,
+        words: |s| Cow::Owned(format!("{} s", s.video_seek_ctrl_secs)),
+    })),
+    Row::new(
         (P::Appearance, G::Fork, 70),
         "fork-sidebar-classic",
         "settings.sidebar_classic",

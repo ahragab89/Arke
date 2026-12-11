@@ -443,6 +443,16 @@ const fn half() -> f32 {
     0.5
 }
 
+/// A left/right arrow's seek step in a video, in seconds, when the settings file has none.
+const fn seek_step() -> u32 {
+    2
+}
+
+/// Ctrl+left/right's seek step in a video, in seconds, when the settings file has none.
+const fn seek_ctrl_step() -> u32 {
+    5
+}
+
 /// The tabs of one window.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -1058,6 +1068,12 @@ pub(crate) struct Settings {
     /// The details under the preview (type, size, dates, location). Off: the preview takes their
     /// room, and the pane's own button brings them back.
     pub(crate) preview_details: bool,
+    /// How far a left/right arrow seeks in a video, in seconds.
+    #[serde(default = "seek_step")]
+    pub(crate) video_seek_secs: u32,
+    /// How far Ctrl+left/right seeks in a video, in seconds.
+    #[serde(default = "seek_ctrl_step")]
+    pub(crate) video_seek_ctrl_secs: u32,
     /// External preview program: Space hands the item to this command line instead of opening
     /// Arke's Quick Look (`external.rs`). Empty: off. Before 0.10 `space_quicklook` (see
     /// `legacy_tools::migrate`).
@@ -1419,6 +1435,8 @@ impl Default for Settings {
             pdf_single_page: false,
             pdf_rtl: true,
             preview_details: true,
+            video_seek_secs: seek_step(),
+            video_seek_ctrl_secs: seek_ctrl_step(),
             external_preview: String::new(),
             external_preview_switch: String::new(),
             search_default: crate::explorer::scope::Scope::default(),

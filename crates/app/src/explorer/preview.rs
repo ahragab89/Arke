@@ -90,7 +90,6 @@ use text::TextHead;
 #[cfg(test)]
 pub(crate) use text::take_built_rows_for_test;
 pub(crate) use text::{TextDoc, TextUpdate};
-pub(crate) use video::SEEK_STEP;
 #[cfg(test)]
 pub(crate) use video::VideoShown;
 

@@ -200,7 +200,13 @@ impl Explorer {
     pub(super) fn move_left(&mut self, _: &MoveLeft, w: &mut Window, cx: &mut Context<Self>) {
         // Quick Look seeks a video back and turns a PDF's pages first; otherwise the Details tree
         // collapses.
-        if self.video_seek_by(-preview::SEEK_STEP, cx)
+        let step = f64::from(
+            crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .video_seek_secs,
+        );
+        if self.video_seek_by(-step, cx)
             || self.turn_pdf_page(preview::PageTurn::Prev, cx)
         {
             return;
@@ -223,7 +229,13 @@ impl Explorer {
     }
 
     pub(super) fn move_right(&mut self, _: &MoveRight, w: &mut Window, cx: &mut Context<Self>) {
-        if self.video_seek_by(preview::SEEK_STEP, cx)
+        let step = f64::from(
+            crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .video_seek_secs,
+        );
+        if self.video_seek_by(step, cx)
             || self.turn_pdf_page(preview::PageTurn::Next, cx)
         {
             return;
@@ -1227,6 +1239,21 @@ impl Explorer {
             self.toggle_preview_pin(cx);
             cx.stop_propagation();
             return;
+        }
+        // A video that is open owns the arrows: left and right seek inside it by the step set in
+        // Settings (Ctrl by the second step), instead of moving the selection or the file.
+        if matches!(ks.key.as_str(), "left" | "right") {
+            let settings = crate::settings::SettingsStore::global(cx).read(cx).settings.clone();
+            let seconds = if ks.modifiers.control {
+                f64::from(settings.video_seek_ctrl_secs)
+            } else {
+                f64::from(settings.video_seek_secs)
+            };
+            let by = if ks.key == "left" { -seconds } else { seconds };
+            if self.video_seek_by(by, cx) {
+                cx.stop_propagation();
+                return;
+            }
         }
         if ks.modifiers.control || ks.modifiers.alt || ks.modifiers.platform {
             return;
