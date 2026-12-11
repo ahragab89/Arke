@@ -8,7 +8,7 @@ license = "MIT"
 build = "build.rs"
 
 [dependencies]
-slint = { version = "1", features = ["unstable-winit"] }
+slint = { version = "1", features = ["unstable-winit-030"] }
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
