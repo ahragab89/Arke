@@ -446,7 +446,13 @@ impl Explorer {
     /// One look at the pointer while the card is up: on the card it stays, off it the grace
     /// starts and the card closes as it always does. Says whether to keep asking.
     fn hover_watch(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.hover.is_visible() || self.quick_look.open {
+        if !self.hover.is_visible() {
+            return false;
+        }
+        // Quick Look opened over the card: the card goes, and with it the surface it may have put
+        // up, instead of standing there under Quick Look's own.
+        if self.quick_look.open {
+            self.hover_close(cx);
             return false;
         }
         // Pinned: it stays where it is until the pin or its Close takes it down.

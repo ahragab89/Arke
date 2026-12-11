@@ -182,6 +182,12 @@ mod surface {
     /// Shows `path` on `frame` because the hover card's body is there. The card and the pane share
     /// one browser and one page at a time: no second WebView2, no second warm-up.
     pub(crate) fn show_card(owner: isize, frame: Frame, path: &Path, spread: bool) {
+        // Quick Look is over the pane, and the card is a box inside the same window: a card that
+        // put the surface up now would stand over Quick Look's own card, at a size that fills
+        // half the window, with nothing to click it away. It waits until Quick Look closes.
+        if look_up() {
+            return;
+        }
         CARD_AT.store(now_ms(), Ordering::Relaxed);
         show_now(owner, frame, path, spread);
     }
