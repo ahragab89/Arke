@@ -794,9 +794,6 @@ impl PreviewPane {
             return;
         };
         view.fill = !view.fill;
-        if let Some(session) = &view.session {
-            session.send(Command::Fill { fill: view.fill });
-        }
         cx.notify();
     }
 

@@ -243,9 +243,6 @@ impl MpvPlayer {
             // His files live on external drives and shares: read ahead and keep what was read, so
             // playback doesn't stall and a seek back is instant. A seek is already `absolute+exact`
             // (`MpvPlayer::seek`), so it lands on the frame asked for.
-            // Fill by default: the picture covers the surface, cropping the edges when its
-            // aspect differs from the pane's (the bar's Fit button sets this back to 0).
-            ("panscan", "1"),
             ("cache", "yes"),
             ("demuxer-readahead-secs", "20"),
             ("demuxer-max-bytes", "64MiB"),
@@ -541,12 +538,6 @@ impl MpvPlayer {
     /// Goes to `seconds` from the start.
     pub fn seek(&self, seconds: f64) {
         self.run(&["seek", &format!("{seconds:.3}"), "absolute+exact"]);
-    }
-
-    /// Fills the surface with the picture, cropping the edges when its aspect differs from the
-    /// surface's, or (off) keeps the whole frame inside it with the bands around it.
-    pub fn set_fill(&self, fill: bool) {
-        self.run(&["set", "panscan", if fill { "1" } else { "0" }]);
     }
 
     /// The sound's volume, 0 (silent) to 1 (full).
