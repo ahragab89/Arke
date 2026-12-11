@@ -28,7 +28,9 @@ impl Explorer {
                 quarter,
                 image,
             } => {
-                self.handle_turn_image(generation, quarter, image, cx);
+                self.preview.update(cx, |pane, cx| {
+                    pane.handle_turn_image(generation, quarter, image, cx);
+                });
             }
             AppEvent::Places(places) => {
                 // The first places of a window: Quick Access pins from File Explorer (#45).

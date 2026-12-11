@@ -51,7 +51,7 @@ use crate::video_host::{Command, PlayState, Report, VideoSession};
 /// Left and Right seek by this many seconds.
 /// The step the bar's seek buttons take, in seconds: the arrow's step from Settings (2 s by
 /// default), so the buttons and a plain left/right arrow move the same way.
-fn seek_step(cx: &gpui::App) -> f64 {
+fn seek_step(cx: &mut gpui::App) -> f64 {
     f64::from(
         crate::settings::SettingsStore::global(cx)
             .read(cx)
