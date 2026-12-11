@@ -110,7 +110,9 @@ if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
 function Start-Arke([string] $folder, [bool] $single) {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
-  New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
+  # ArkeInstinct, not Arke: the app moved its folder, and settings written to the old one are
+  # never read, so the app came up on its welcome page and every shot showed that instead.
+  New-Item -ItemType Directory -Force "$dir\Roaming\ArkeInstinct", "$dir\Local" | Out-Null
   # The window has to clear the taskbar: one that reaches under it hides the pane's bottom row,
   # which is where the controls the shots are about live.
   Add-Type -AssemblyName System.Windows.Forms
@@ -123,7 +125,7 @@ function Start-Arke([string] $folder, [bool] $single) {
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640
     window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
-  [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
+  [IO.File]::WriteAllText("$dir\Roaming\ArkeInstinct\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
   $err = Join-Path $env:RUNNER_TEMP ("arke-" + [guid]::NewGuid().ToString('N') + ".err")
