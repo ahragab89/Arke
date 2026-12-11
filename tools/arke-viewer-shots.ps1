@@ -494,6 +494,89 @@ Log 'video shots done'
 Stop-Process -Id $v.proc.Id -Force
 Start-Sleep 2
 
+# ── A PDF page in the hover card: the pointer goes into the card and the card stays ─────────────
+# The page in the card is another window's surface (the browser's own), so the list never hears
+# where the pointer went once it is over the page: the card's own box is what has to keep it up.
+# Two documents, so the row under the pointer is not the one the pane is showing, which the card
+# stays away from by design.
+$cardpdf = Join-Path $root 'cardpdf'
+New-Item -ItemType Directory -Force $cardpdf | Out-Null
+Copy-Item (Join-Path $twelve 'numbers.pdf') (Join-Path $cardpdf 'a-twelve.pdf') -Force
+python tools/make-test-pdf.py 4 (Join-Path $cardpdf 'b-four.pdf') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'the second test PDF was not written' }
+
+$k = Start-Arke $cardpdf $false
+# Down moves the list's cursor to the second document, so the pane shows that one and the card is
+# free to open on the first.
+[W]::Key(0x28)
+Start-Sleep 3
+FastShot $k.window 'p50-pdf-card-before'
+$krow = RowPoint $k.window 'a-twelve.pdf'
+if ($null -eq $krow) { throw 'the first PDF has no row in the list' }
+$kf = [W]::Frame($k.window)
+# Onto the row from the pane, the way the pointer came for the video: one already resting on the
+# row never enters it, and the card never opens.
+[W]::MoveTo([int]($kf.l + ($kf.r - $kf.l) * 0.80), [int]($kf.t + ($kf.b - $kf.t) * 0.40))
+Start-Sleep 1
+[W]::MoveTo($krow.x, $krow.y)
+Start-Sleep 4
+FastShot $k.window 'p51-pdf-card-open'
+# Into the card, in the steps a hand makes, until the pointer is over the page itself: this is
+# where the card used to close under the pointer.
+foreach ($step in @(@(30, 10), @(70, 30), @(140, 60), @(220, 90))) {
+  [W]::MoveTo($krow.x + $step[0], $krow.y + $step[1])
+  Start-Sleep -Milliseconds 400
+}
+Start-Sleep 3
+FastShot $k.window 'p52-pdf-card-pointer-inside'
+# Onto the middle of the page: still the card, and the page fills it instead of sitting in a band.
+[W]::MoveTo([int]($kf.l + ($kf.r - $kf.l) * 0.62), [int]($kf.t + ($kf.b - $kf.t) * 0.60))
+Start-Sleep 3
+FastShot $k.window 'p53-pdf-card-page-middle'
+# Off the card and off the row: now it closes, which is the other half of the same behaviour.
+[W]::MoveTo($krow.x, $krow.y + 320)
+Start-Sleep 3
+FastShot $k.window 'p54-pdf-card-closed'
+Stop-Process -Id $k.proc.Id -Force
+Start-Sleep 2
+
+# ── A picture in the hover card: the same pointer move, the same rule ───────────────────────────
+# A picture is drawn by the app rather than by another window, but the rule he asked for is the
+# same one: the card holds while the pointer is on it, and goes when the pointer leaves it.
+$cardpng = Join-Path $root 'cardpng'
+New-Item -ItemType Directory -Force $cardpng | Out-Null
+Copy-Item (Join-Path $tall 'tall.png') (Join-Path $cardpng 'a-tall.png') -Force
+$bmp2 = New-Object Drawing.Bitmap 800, 600
+$pg2 = [Drawing.Graphics]::FromImage($bmp2)
+$pg2.Clear([Drawing.Color]::FromArgb(255, 22, 101, 52))
+$pg2.DrawString('SECOND', (New-Object Drawing.Font 'Segoe UI', 90, ([Drawing.FontStyle]::Bold)), [Drawing.Brushes]::White, 120, 240)
+$pg2.Dispose(); $bmp2.Save((Join-Path $cardpng 'b-green.png'), [Drawing.Imaging.ImageFormat]::Png); $bmp2.Dispose()
+Log 'card pictures written (715 x 1280 and 800 x 600)'
+
+$n = Start-Arke $cardpng $false
+[W]::Key(0x28)
+Start-Sleep 3
+FastShot $n.window 'p55-image-card-before'
+$irow = RowPoint $n.window 'a-tall.png'
+if ($null -eq $irow) { throw 'the tall picture has no row in the list' }
+$nf = [W]::Frame($n.window)
+[W]::MoveTo([int]($nf.l + ($nf.r - $nf.l) * 0.80), [int]($nf.t + ($nf.b - $nf.t) * 0.40))
+Start-Sleep 1
+[W]::MoveTo($irow.x, $irow.y)
+Start-Sleep 4
+FastShot $n.window 'p56-image-card-open'
+foreach ($step in @(@(30, 10), @(70, 30), @(140, 60), @(220, 90))) {
+  [W]::MoveTo($irow.x + $step[0], $irow.y + $step[1])
+  Start-Sleep -Milliseconds 400
+}
+Start-Sleep 3
+FastShot $n.window 'p57-image-card-pointer-inside'
+[W]::MoveTo($irow.x, $irow.y + 320)
+Start-Sleep 3
+FastShot $n.window 'p58-image-card-closed'
+Stop-Process -Id $n.proc.Id -Force
+Start-Sleep 2
+
 # ── A file Windows' own engine refuses: the second engine is fetched, once ──────────────────────
 # VP9 in Matroska is not something the media engine on Server 2022 plays, which is exactly the
 # case the download exists for: the pane says where the component is, then the file plays.
