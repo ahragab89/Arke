@@ -187,8 +187,31 @@ public class W2 { [DllImport("user32.dll")] public static extern bool GetWindowR
 "@
 $r = New-Object RECT
 [void][W2]::GetWindowRect([IntPtr]$window.HWND, [ref]$r)
-$x = $r.Left + 140
-$y = $r.Top + 220
+
+# The pointer has to land on a tile, not on the navigation pane: a fixed offset from the window's
+# edge put it 27 pixels left of the items view, where there is no file under it and no preview can
+# be raised. The tile's own box, from the accessibility tree, is where a person would put it.
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$rootEl = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$window.HWND)
+$itemCond = New-Object System.Windows.Automation.PropertyCondition(
+  [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+  [System.Windows.Automation.ControlType]::ListItem)
+$tiles = @()
+foreach ($tile in $rootEl.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCond)) {
+  $tiles += @{ name = $tile.Current.Name; box = $tile.Current.BoundingRectangle }
+  $lines += "tile: $($tile.Current.Name) at $([int]$tile.Current.BoundingRectangle.X),$([int]$tile.Current.BoundingRectangle.Y) $([int]$tile.Current.BoundingRectangle.Width)x$([int]$tile.Current.BoundingRectangle.Height)"
+}
+if ($tiles.Count -eq 0) { throw 'no file tile in the Explorer window' }
+function TilePoint([string] $name) {
+  $hit = $tiles | Where-Object { $_.name -like "*$name*" } | Select-Object -First 1
+  if (-not $hit) { $hit = $tiles[0] }
+  return @{ x = [int]($hit.box.X + $hit.box.Width / 2); y = [int]($hit.box.Y + $hit.box.Height / 2) }
+}
+$first = TilePoint 'sample-image'
+$x = $first.x
+$y = $first.y
+$lines += "hovering the image tile at $x,$y"
 
 Hover-FirstItem -X $x -Y $y
 Shot "01-image-preview"
@@ -198,9 +221,10 @@ Shot "01-image-preview"
 Start-Sleep -Milliseconds 1200
 Shot "02-pointer-resting-on-preview"
 
-# back to the listing, hover the PDF tile (next tile to the right)
-[W]::SetCursorPos($x + 140, $y) | Out-Null
-Start-Sleep -Milliseconds 300
+# back to the listing, hover the PDF tile
+$pdfTile = TilePoint 'sample-document'
+[W]::SetCursorPos($pdfTile.x, $pdfTile.y) | Out-Null
+Start-Sleep -Milliseconds 900
 Shot "03-pdf-page"
 
 # page down with the right arrow
@@ -208,7 +232,8 @@ Press -Vk 0x27
 Shot "04-pdf-second-page"
 
 # hover the video tile
-[W]::SetCursorPos($x + 260, $y) | Out-Null
+$videoTile = TilePoint 'sample-video'
+[W]::SetCursorPos($videoTile.x, $videoTile.y) | Out-Null
 Start-Sleep -Milliseconds 1500
 Shot "05-video-first-frame"
 
@@ -222,7 +247,7 @@ Press -Vk 0x27 -Ctrl $true
 Shot "07-video-ctrl-seek"
 
 # move the pointer across the preview: it must not vanish
-[W]::SetCursorPos($x + 260 + 80, $y + 90) | Out-Null
+[W]::SetCursorPos($videoTile.x + 80, $videoTile.y + 90) | Out-Null
 Start-Sleep -Milliseconds 700
 Shot "08-pointer-moved-across-preview"
 

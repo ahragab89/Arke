@@ -33,6 +33,8 @@ pub enum Probe {
         spacing: (i32, i32),
         client: (i32, i32),
         nearest: (i32, i32),
+        /// The first failure from asking an item where it sits, 0 when they all answered.
+        position_error: i32,
     },
     NoName,
     Gone(PathBuf),
@@ -54,10 +56,18 @@ impl Probe {
                 spacing,
                 client,
                 nearest,
-            } => format!(
-                "no item cell under the pointer: {items} items, spacing {}x{}, pointer at {},{} in the view, nearest item {},{}",
-                spacing.0, spacing.1, client.0, client.1, nearest.0, nearest.1
-            ),
+                position_error,
+            } => {
+                let why = if *position_error != 0 {
+                    format!("; asking an item where it sits failed with 0x{position_error:08X}")
+                } else {
+                    String::new()
+                };
+                format!(
+                    "no item cell under the pointer: {items} items, spacing {}x{}, pointer at {},{} in the view, nearest item {},{}{why}",
+                    spacing.0, spacing.1, client.0, client.1, nearest.0, nearest.1
+                )
+            }
             Probe::NoName => "the item under the pointer has no path".to_string(),
             Probe::Gone(path) => {
                 format!("the item under the pointer is not on disk: {}", path.display())
@@ -133,14 +143,21 @@ unsafe fn inner(p: POINT) -> Result<PathBuf, Probe> {
         let mut best_distance = i32::MAX;
         let mut nearest = (i32::MAX, i32::MAX);
         let mut nearest_distance = i32::MAX;
+        let mut position_error = 0i32;
         for index in 0..items {
             let Ok(pidl) = folder_view.Item(index) else { continue };
             if pidl.is_null() {
                 continue;
             }
-            let Ok(position) = folder_view.GetItemPosition(pidl) else {
-                CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
-                continue;
+            let position = match folder_view.GetItemPosition(pidl) {
+                Ok(position) => position,
+                Err(error) => {
+                    if position_error == 0 {
+                        position_error = error.code().0;
+                    }
+                    CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
+                    continue;
+                }
             };
             let dx = (client.x - position.x).abs();
             let dy = (client.y - position.y).abs();
@@ -164,6 +181,7 @@ unsafe fn inner(p: POINT) -> Result<PathBuf, Probe> {
                 spacing: (spacing.x, spacing.y),
                 client: (client.x, client.y),
                 nearest,
+                position_error,
             };
             continue;
         };
