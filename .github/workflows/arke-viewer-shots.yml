@@ -27,6 +27,22 @@ jobs:
         with:
           shared-key: window-shots
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The second video engine: libmpv, carried inside the exe compressed and written out on first
+      # use. Pinned to one of shinchiro's builds, so a rebuild of Arke is a rebuild of the same
+      # player.
+      - name: Fetch libmpv
+        shell: pwsh
+        run: |
+          $tag = "20261210"
+          $asset = "mpv-dev-x86_64-$tag-git-afd386480c.7z"
+          $url = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/$tag/$asset"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\mpv.7z"
+          7z x "$env:RUNNER_TEMP\mpv.7z" "-o$env:RUNNER_TEMP\mpv" -y | Out-Null
+          $dll = Join-Path $env:RUNNER_TEMP "mpv\libmpv-2.dll"
+          if (-not (Test-Path $dll)) { throw "libmpv-2.dll is not in $asset" }
+          New-Item -ItemType Directory -Force crates/app/assets/mpv | Out-Null
+          Compress-Archive -Path $dll -DestinationPath crates/app/assets/mpv/libmpv-2.zip -CompressionLevel Optimal
+          Get-Item crates/app/assets/mpv/libmpv-2.zip | Select-Object Name, Length
       - name: Build
         run: cargo build -p arke-app
       # Windows Server does not carry the WebView2 runtime, and the pane's PDF surface hands its
