@@ -610,8 +610,10 @@ impl App {
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    win::log("run: making the window");
     let ui = AppWindow::new()?;
     ui.show()?;
+    win::log("run: window shown, entering the loop");
 
     // Slint's window exists only once the event loop runs, so everything that needs its handle
     // waits for the first turn of the loop. One window, one loop, and the handle taken from Slint
@@ -623,6 +625,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         if once.replace(true) {
             return;
         }
+        win::log("run: first turn of the loop");
         if let Err(error) = start(boot_ui.clone_strong()) {
             win::log(&format!("fatal: {error}"));
             let _ = slint::quit_event_loop();
@@ -630,6 +633,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     ui.run()?;
+    win::log("run: the loop returned");
     Ok(())
 }
 
@@ -649,9 +653,12 @@ fn window_handle(ui: &AppWindow) -> Result<HWND, Box<dyn std::error::Error>> {
 /// and the tick that does the work.
 fn start(ui: AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     let hwnd = window_handle(&ui)?;
+    win::log(&format!("start: handle {:?}", hwnd.0));
     // Once, when the handle first exists: the overlay style never has to be re-applied.
     win::make_overlay(hwnd);
+    win::log("start: overlay made");
     ui.hide().ok();
+    win::log("start: window hidden");
 
     let dir = win::data_dir();
     let cache_dir = dir.join("cache");
@@ -687,5 +694,6 @@ fn start(ui: AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     // The tick has to outlive this function, and it should live exactly as long as the loop it
     // drives: leaked on purpose, it is released when the process is.
     std::mem::forget(timer);
+    win::log("start: tick running");
     Ok(())
 }

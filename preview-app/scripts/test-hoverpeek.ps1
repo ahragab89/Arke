@@ -156,7 +156,9 @@ if (Test-Path $Exe) {
 }
 $lines += "samples: $samples"
 
-$app = Start-Process -FilePath $Exe -PassThru
+$outFile = Join-Path $root "dist\app-out.txt"
+$errFile = Join-Path $root "dist\app-err.txt"
+$app = Start-Process -FilePath $Exe -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
 Start-Sleep -Seconds 3
 $lines += "process running: $(-not $app.HasExited)"
 
@@ -233,6 +235,11 @@ $lines += ""
 $lines += "app log:"
 $log = Join-Path $env:LOCALAPPDATA "HoverPeek\hoverpeek.log"
 if (Test-Path $log) { $lines += Get-Content $log } else { $lines += "(no log written)" }
+if ($app.HasExited) { $lines += "exit code: $($app.ExitCode)" }
+$lines += "stderr:"
+if (Test-Path $errFile) { $lines += Get-Content $errFile } else { $lines += "(none)" }
+$lines += "stdout:"
+if (Test-Path $outFile) { $lines += Get-Content $outFile } else { $lines += "(none)" }
 $lines | Set-Content -Path $report
 Write-Host "report: $report"
 
