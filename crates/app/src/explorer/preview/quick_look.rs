@@ -916,7 +916,10 @@ impl PreviewPane {
             LookEdge::Top => d.left_0().right_0().top_0().h(grip),
             LookEdge::Bottom => d.left_0().right_0().bottom_0().h(grip),
         });
-        let line = div().absolute().map(|d| match edge {
+        // A card that can be resized has to say so: the edge is drawn, faintly, all the way round
+        // the card, so what to grab is visible instead of being a secret. Dragging it sizes the
+        // card, a double click on it puts that side back to automatic, and the size is kept.
+        let line = div().absolute().bg(theme::wash_strong()).map(|d| match edge {
             LookEdge::Left => d.top_0().bottom_0().left_0().w(px(2.)),
             LookEdge::Right => d.top_0().bottom_0().right_0().w(px(2.)),
             LookEdge::Top => d.left_0().right_0().top_0().h(px(2.)),
