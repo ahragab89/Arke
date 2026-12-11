@@ -491,6 +491,13 @@ impl Explorer {
     /// would contradict the status line. Quick Look follows the cursor regardless, since Space on
     /// the cursor item asks for it explicitly.
     pub(super) fn preview_target(&self) -> Option<(PathBuf, Entry)> {
+        // Pinned: the pane keeps showing that item while the cursor moves and the folder changes.
+        // The card still follows the pointer it is on: it is a look at the row under it.
+        if !self.hover.is_visible()
+            && let Some((path, entry)) = &self.pinned_preview
+        {
+            return Some((path.clone(), entry.clone()));
+        }
         // Enlarged from the hover card: Quick Look shows the card's item, not whatever the cursor
         // is on, until the cursor moves to another one.
         if self.quick_look.open
@@ -556,6 +563,16 @@ impl Explorer {
             position: (self.current_cursor(), self.list_len()),
             card: self.hover.is_visible(),
         }
+    }
+
+    /// The pane bar's pin, or its key: the side preview keeps the item it shows while the cursor
+    /// moves and the folder changes; a second click (or key) lets it follow the cursor again.
+    pub(super) fn toggle_preview_pin(&mut self, cx: &mut Context<Self>) {
+        self.pinned_preview = match self.pinned_preview.take() {
+            Some(_) => None,
+            None => self.preview_target(),
+        };
+        cx.notify();
     }
 
     /// Hands the preview this pane's state; it redraws only if that changed.

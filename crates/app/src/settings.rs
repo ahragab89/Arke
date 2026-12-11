@@ -638,6 +638,9 @@ pub(crate) struct Hover {
     pub(crate) media: bool,
     /// Folders and archives.
     pub(crate) folders: bool,
+    /// The key that pins the side preview, and lets it follow the cursor again: one of
+    /// [`PIN_KEYS`], `p` by default. Space stays Quick Look's and the video's.
+    pub(crate) pin_key: String,
     /// The pinned preview window reopens where it was left.
     pub(crate) pin_remember: bool,
     /// Where the pinned window was left, in logical pixels.
@@ -663,12 +666,18 @@ impl Default for Hover {
             text: true,
             media: true,
             folders: true,
+            pin_key: PIN_KEYS[0].to_owned(),
             pin_remember: true,
             pin_place: None,
             other: serde_json::Map::new(),
         }
     }
 }
+
+/// The keys the preview's pin answers to, as Settings › Hover offers them: a letter, the same
+/// letter with Shift or Ctrl, or none. A plain letter is taken before the list's type-ahead, which
+/// would otherwise start a name match on it.
+pub(crate) const PIN_KEYS: [&str; 4] = ["p", "shift+p", "ctrl+p", "none"];
 
 /// How large the hover card is: the box it is drawn in, in logical pixels (scaled by the UI
 /// scale when drawn).

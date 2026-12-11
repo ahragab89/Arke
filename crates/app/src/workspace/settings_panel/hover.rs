@@ -10,7 +10,7 @@ use super::{Page, SettingsPanel};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::keynav::KeyStop as _;
-use crate::settings::{HoverSize, Settings};
+use crate::settings::{HoverSize, PIN_KEYS, Settings};
 use crate::theme;
 
 pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyElement> {
@@ -79,6 +79,23 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
         ),
         card(
             Icon::Pin,
+            t!("settings.hover_pin_key"),
+            Some(t!("settings.hover_pin_key_desc")),
+            choice(
+                "hover-pin-key",
+                &[
+                    (PIN_KEYS[0].to_owned(), Cow::Borrowed("P")),
+                    (PIN_KEYS[1].to_owned(), Cow::Borrowed("Shift+P")),
+                    (PIN_KEYS[2].to_owned(), Cow::Borrowed("Ctrl+P")),
+                    (PIN_KEYS[3].to_owned(), t!("settings.hover_pin_key_none")),
+                ],
+                s.hover.pin_key.clone(),
+                |st, v| st.hover.pin_key = v,
+                ui,
+            ),
+        ),
+        card(
+            Icon::Pin,
             t!("settings.hover_pin"),
             Some(t!("settings.hover_pin_desc")),
             switch("hover-pin-remember", s.hover.pin_remember, |st| {
@@ -90,7 +107,7 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
         rows,
         &[
             (Some(t!("settings.group_hover")), &[0, 1, 2, 3, 4]),
-            (Some(t!("settings.group_hover_pin")), &[5]),
+            (Some(t!("settings.group_hover_pin")), &[5, 6]),
         ],
     )
 }

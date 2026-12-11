@@ -90,6 +90,9 @@ pub(crate) enum Item {
     /// is switched off.
     HoverPreview,
     HoverSpace,
+    /// The side preview's pin: the item it shows stays while the cursor moves and the folder
+    /// changes, until the pin is clicked again.
+    Pin,
     Copy,
     Rename,
     Delete,
@@ -127,6 +130,7 @@ impl Region {
                 Item::ClickMode,
                 Item::HoverPreview,
                 Item::HoverSpace,
+                Item::Pin,
                 Item::Copy,
                 Item::Rename,
                 Item::Delete,
@@ -202,7 +206,7 @@ impl Area {
 
 impl Item {
     /// Every item.
-    pub(crate) const ALL: [Self; 27] = [
+    pub(crate) const ALL: [Self; 28] = [
         Self::Back,
         Self::Forward,
         Self::Refresh,
@@ -215,6 +219,7 @@ impl Item {
         Self::ClickMode,
         Self::HoverPreview,
         Self::HoverSpace,
+        Self::Pin,
         Self::Copy,
         Self::Rename,
         Self::Delete,
@@ -247,6 +252,7 @@ impl Item {
             Self::ClickMode => "click_mode",
             Self::HoverPreview => "hover_preview",
             Self::HoverSpace => "hover_space",
+            Self::Pin => "pin",
             Self::Copy => "copy",
             Self::Rename => "rename",
             Self::Delete => "delete",
@@ -277,6 +283,7 @@ impl Item {
             | Self::ClickMode
             | Self::HoverPreview
             | Self::HoverSpace
+            | Self::Pin
             | Self::Copy
             | Self::Rename
             | Self::Delete => Region::PaneActions,
@@ -320,6 +327,7 @@ impl Item {
             Self::ClickMode => t!("layout.click_mode"),
             Self::HoverPreview => t!("layout.hover_preview"),
             Self::HoverSpace => t!("layout.hover_space"),
+            Self::Pin => t!("layout.pin"),
             Self::Copy => t!("sel.copy"),
             Self::Rename => t!("sel.rename"),
             Self::Delete => t!("sel.delete"),
@@ -377,6 +385,7 @@ impl Item {
             "toggle-click-mode" => Self::ClickMode,
             "toggle-hover-preview" => Self::HoverPreview,
             "toggle-hover-space" => Self::HoverSpace,
+            "toggle-preview-pin" => Self::Pin,
             "sel-copy" => Self::Copy,
             "sel-rename" => Self::Rename,
             "sel-delete" => Self::Delete,

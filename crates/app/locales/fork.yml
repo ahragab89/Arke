@@ -537,3 +537,21 @@ shortcuts.import_filter:
 shortcuts.no_folder:
   en: No Downloads or profile folder to save into
   ar: لا يوجد مجلد تنزيلات أو مجلد مستخدم للحفظ فيه
+layout.pin:
+  en: "Pin the preview"
+  ar: "تثبيت المعاينة"
+ctx.pin_preview:
+  en: "Pin the preview: it keeps this item while the cursor moves and the folder changes (P)"
+  ar: "تثبيت المعاينة: يبقى هذا العنصر مع تحرك المؤشر وتغيّر المجلد (P)"
+ctx.unpin_preview:
+  en: "Unpin the preview: it follows the cursor again (P)"
+  ar: "إلغاء تثبيت المعاينة: تعود لتتبع المؤشر (P)"
+settings.hover_pin_key:
+  en: "Pin key"
+  ar: "مفتاح التثبيت"
+settings.hover_pin_key_desc:
+  en: "The key that pins the side preview, and lets it follow the cursor again. Space stays Quick Look's and the video's play/pause."
+  ar: "المفتاح الذي يثبّت لوحة المعاينة ويعيدها لتتبع المؤشر. المسافة تبقى للمعاينة السريعة وللتشغيل والإيقاف في الفيديو."
+settings.hover_pin_key_none:
+  en: "No key"
+  ar: "بدون مفتاح"

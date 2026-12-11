@@ -1062,6 +1062,9 @@ pub(crate) struct Explorer {
     /// The card a resting pointer shows (`hover.rs` keeps it): the item, where it goes and the
     /// timers that open and close it.
     pub(crate) hover: hover::Hover,
+    /// The item the side preview is pinned to: the pane bar's pin keeps it while the cursor moves
+    /// and the folder changes, until the pin is clicked again (`preview.rs` reads it).
+    pub(crate) pinned_preview: Option<(PathBuf, arke_core::Entry)>,
     /// The preview pane's edge, which this pane drags (`preview.rs` keeps it).
     preview_edge: preview::PaneEdge,
     /// Cloud sync states of the current folder (`explorer/cloud.rs`).
@@ -1409,6 +1412,7 @@ impl Explorer {
             sel_totals: selection_totals::TotalsCache::default(),
             preview,
             hover,
+            pinned_preview: None,
             preview_edge: preview::PaneEdge::default(),
             cloud: cloud::CloudStates::default(),
             measured: view::Measured::new(),

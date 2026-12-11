@@ -79,6 +79,7 @@ pub(in crate::workspace) const fn item_icon(item: Item) -> Icon {
         Item::ClickMode => Icon::ClickMode,
         Item::HoverPreview => Icon::HoverPreview,
         Item::HoverSpace => Icon::HoverSpace,
+        Item::Pin => Icon::Pin,
         Item::Delete => Icon::Trash,
         Item::Sort => Icon::Sort,
         Item::View => Icon::ViewList,

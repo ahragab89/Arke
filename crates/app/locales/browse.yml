@@ -4101,23 +4101,34 @@ tabs.all:
   ko: "모든 탭"
 preview.image_zoom_in:
   en: Zoom in
+  ar: "تكبير"
 preview.image_zoom_out:
   en: Zoom out
+  ar: "تصغير"
 preview.image_fit:
   en: Fit the whole picture in the frame
+  ar: "احتواء الصورة كاملة داخل الإطار"
 preview.image_fit_width:
   en: Width
+  ar: "العرض"
 preview.image_fit_width_tip:
   en: Fill the frame's width; a tall picture reaches past it and can be dragged
+  ar: "ملء عرض الإطار؛ الصورة الطويلة تتجاوزه ويمكن سحبها"
 preview.image_actual_size:
   en: 1:1
+  ar: "1:1"
 preview.image_actual_tip:
   en: Actual size, one picture pixel to one screen pixel
+  ar: "الحجم الأصلي، بكسل صورة لكل بكسل شاشة"
 preview.image_turn_left:
   en: Turn left
+  ar: "تدوير لليسار"
 preview.image_turn_right:
   en: Turn right
+  ar: "تدوير لليمين"
 preview.image_hide_bar:
   en: Hide the picture's controls
+  ar: "إخفاء أدوات الصورة"
 preview.image_show_bar:
   en: Show the picture's controls
+  ar: "إظهار أدوات الصورة"

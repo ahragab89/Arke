@@ -269,6 +269,7 @@ impl Explorer {
             (true, Item::ClickMode),
             (true, Item::HoverPreview),
             (true, Item::HoverSpace),
+            (true, Item::Pin),
         ]
         .into_iter()
         .filter_map(|(drawn, item)| drawn.then_some(item))
@@ -309,6 +310,11 @@ impl Explorer {
                 Item::HoverPreview | Item::HoverSpace => buttons.push(self.bar_item(
                     *item,
                     hover_mode_button(*item == Item::HoverSpace, cx),
+                    cx,
+                )),
+                Item::Pin => buttons.push(self.bar_item(
+                    Item::Pin,
+                    pin_preview_button(self.pinned_preview.is_some(), cx),
                     cx,
                 )),
                 Item::NewFolder if can_new => buttons.push(self.bar_item(
@@ -537,6 +543,12 @@ impl Explorer {
                 row = row.child(self.bar_item(
                     *item,
                     hover_mode_button(*item == Item::HoverSpace, cx),
+                    cx,
+                ));
+            } else if *item == Item::Pin {
+                row = row.child(self.bar_item(
+                    Item::Pin,
+                    pin_preview_button(self.pinned_preview.is_some(), cx),
                     cx,
                 ));
             } else if let Some(button) = Act::of(*item)
@@ -1221,6 +1233,26 @@ fn hover_mode_button(space: bool, cx: &mut Context<Explorer>) -> impl IntoElemen
                         cx,
                     );
                 });
+            }),
+        )
+        .tooltip_below(label)
+}
+
+/// The side preview's pin, beside the click mode: lit while the preview keeps the item it shows
+/// as the cursor moves and the folder changes, and off while it follows the cursor. Its key is
+/// Settings › Hover's (P by default).
+fn pin_preview_button(pinned: bool, cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
+    let label = if pinned {
+        t!("ctx.unpin_preview")
+    } else {
+        t!("ctx.pin_preview")
+    };
+    crate::components::Toggle::new("toggle-preview-pin", Icon::Pin, label.clone(), pinned)
+        .into_div()
+        .toolbar_button(
+            "toggle-preview-pin",
+            cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.toggle_preview_pin(cx);
             }),
         )
         .tooltip_below(label)

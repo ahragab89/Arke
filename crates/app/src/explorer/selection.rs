@@ -1179,6 +1179,19 @@ impl Explorer {
             return;
         }
         let ks = &event.keystroke;
+        // The preview's pin (Settings › Hover, P by default) is taken before type-ahead: a plain
+        // letter would otherwise start a name match, and Space stays Quick Look's and the video's.
+        let pin_key = crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .hover
+            .pin_key
+            .clone();
+        if pin_key_matches(&pin_key, ks) {
+            self.toggle_preview_pin(cx);
+            cx.stop_propagation();
+            return;
+        }
         if ks.modifiers.control || ks.modifiers.alt || ks.modifiers.platform {
             return;
         }
@@ -1232,4 +1245,29 @@ impl Explorer {
         }
         true
     }
+}
+
+/// Whether `ks` is the preview's pin, as Settings › Hover stores it: `p`, `shift+p`, `ctrl+p`, or
+/// `none` for no key at all. The stored key is read as `[modifiers+]key`, so a key a later version
+/// offers still matches when it is a letter or a character the list sees.
+fn pin_key_matches(stored: &str, ks: &gpui::Keystroke) -> bool {
+    let stored = stored.trim().to_ascii_lowercase();
+    if stored.is_empty() || stored == "none" {
+        return false;
+    }
+    let mut parts: Vec<&str> = stored.split('+').map(str::trim).collect();
+    let Some(key) = parts.pop() else {
+        return false;
+    };
+    let ctrl = parts.iter().any(|m| *m == "ctrl" || *m == "control");
+    let shift = parts.contains(&"shift");
+    let alt = parts.contains(&"alt");
+    let Some(text) = ks.key_char.as_deref() else {
+        return false;
+    };
+    text.to_ascii_lowercase() == key
+        && ks.modifiers.control == ctrl
+        && ks.modifiers.shift == shift
+        && ks.modifiers.alt == alt
+        && !ks.modifiers.platform
 }
