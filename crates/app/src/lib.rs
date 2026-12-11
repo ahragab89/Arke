@@ -84,7 +84,8 @@ mod key_reorder;
 mod layout;
 #[cfg(windows)]
 mod legacy_tools;
-#[cfg(all(windows, not(test)))]
+// The second video engine's DLL: fetched on demand. Built for every target and every profile,
+// because the pane asks it for its state wherever it compiles (it answers None off Windows).
 mod mpv_asset;
 mod localized;
 mod media;
