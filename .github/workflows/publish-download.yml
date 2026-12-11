@@ -28,8 +28,12 @@ jobs:
       - name: Fetch the artifact from that run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The inputs go through the environment, not into the script: a run input written into a
+          # run block is code injection, which the workflow audit rejects.
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          REPO: ${{ github.repository }}
         run: |
-          gh api "/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" > artifact.zip
+          gh api "/repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
           unzip -o artifact.zip -d dist
           ls -l dist
       - name: Publish the exe
@@ -37,6 +41,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ASSET: ${{ inputs.asset_name }}
           TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
         run: |
           exe=$(find dist -name arke.exe -type f | head -1)
           test -n "$exe"
@@ -54,7 +59,7 @@ jobs:
           # (gh's file#label sets only the display label, not the name the file downloads as.)
           cp "$exe" "dist/$ASSET"
           gh release create "$TAG" "dist/$ASSET" \
-            --repo "${{ github.repository }}" \
+            --repo "$REPO" \
             --title "Arke for Windows, icon build" \
             --notes "The Windows build with Windows shell icons in place of Arke's own. Portable: keep arke.exe in a folder of its own. Updates are disabled in this build; it is a download, not an update channel." \
             --prerelease
