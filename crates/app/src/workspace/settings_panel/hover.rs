@@ -5,12 +5,12 @@ use std::borrow::Cow;
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, svg};
 use rust_i18n::t;
 
-use super::rows::{card, choice, regroup, set, switch, wrapping_card};
+use super::rows::{card, choice, set, switch, wrapping_card};
 use super::{Page, SettingsPanel};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::keynav::KeyStop as _;
-use crate::settings::{HoverSize, PIN_KEYS, Settings};
+use crate::settings::{HoverSize, PinKey, Settings};
 use crate::theme;
 
 pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyElement> {
@@ -84,12 +84,12 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
             choice(
                 "hover-pin-key",
                 &[
-                    (PIN_KEYS[0].to_owned(), Cow::Borrowed("Ctrl+P")),
-                    (PIN_KEYS[1].to_owned(), Cow::Borrowed("P")),
-                    (PIN_KEYS[2].to_owned(), Cow::Borrowed("Shift+P")),
-                    (PIN_KEYS[3].to_owned(), t!("settings.hover_pin_key_none")),
+                    (PinKey::CtrlP, Cow::Borrowed("Ctrl+P")),
+                    (PinKey::P, Cow::Borrowed("P")),
+                    (PinKey::ShiftP, Cow::Borrowed("Shift+P")),
+                    (PinKey::None, t!("settings.hover_pin_key_none")),
                 ],
-                s.hover.pin_key.clone(),
+                s.hover.pin_key,
                 |st, v| st.hover.pin_key = v,
                 ui,
             ),
@@ -103,13 +103,7 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
             }),
         ),
     ];
-    regroup(
-        rows,
-        &[
-            (Some(t!("settings.group_hover")), &[0, 1, 2, 3, 4]),
-            (Some(t!("settings.group_hover_pin")), &[5, 6]),
-        ],
-    )
+    rows
 }
 
 /// Which kinds of item the card previews: a chip each, accent colored when on. A kind switched off

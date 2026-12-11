@@ -638,9 +638,9 @@ pub(crate) struct Hover {
     pub(crate) media: bool,
     /// Folders and archives.
     pub(crate) folders: bool,
-    /// The key that pins the side preview, and lets it follow the cursor again: one of
-    /// [`PIN_KEYS`], `p` by default. Space stays Quick Look's and the video's.
-    pub(crate) pin_key: String,
+    /// The key that pins the side preview, and lets it follow the cursor again: Ctrl+P by default.
+    /// Space stays Quick Look's and the video's.
+    pub(crate) pin_key: PinKey,
     /// The pinned preview window reopens where it was left.
     pub(crate) pin_remember: bool,
     /// Where the pinned window was left, in logical pixels.
@@ -666,7 +666,7 @@ impl Default for Hover {
             text: true,
             media: true,
             folders: true,
-            pin_key: PIN_KEYS[0].to_owned(),
+            pin_key: PinKey::default(),
             pin_remember: true,
             pin_place: None,
             other: serde_json::Map::new(),
@@ -674,10 +674,34 @@ impl Default for Hover {
     }
 }
 
-/// The keys the preview's pin answers to, as Settings › Hover offers them, the default first. A
-/// plain letter is taken before the list's type-ahead, which would otherwise start a name match on
-/// it, so Ctrl+P is the default and a bare letter is a choice he makes himself.
-pub(crate) const PIN_KEYS: [&str; 4] = ["ctrl+p", "p", "shift+p", "none"];
+/// The key the preview's pin answers to, as Settings › Hover offers it. A plain letter is taken
+/// before the list's type-ahead, which would otherwise start a name match on it, so Ctrl+P is the
+/// default and a bare letter is a choice the user makes himself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum PinKey {
+    /// Ctrl+P: a typed letter still jumps to a file.
+    #[default]
+    CtrlP,
+    /// P on its own, at the cost of type-ahead on "p".
+    P,
+    /// Shift+P, which type-ahead would also take.
+    ShiftP,
+    /// No key at all: the pane bar's button is the only way.
+    None,
+}
+
+impl PinKey {
+    /// Its chord, as the list's keys are read: `ctrl+p`, `p`, `shift+p`, or nothing.
+    pub(crate) const fn chord(self) -> &'static str {
+        match self {
+            Self::CtrlP => "ctrl+p",
+            Self::P => "p",
+            Self::ShiftP => "shift+p",
+            Self::None => "",
+        }
+    }
+}
 
 /// How large the hover card is: the box it is drawn in, in logical pixels (scaled by the UI
 /// scale when drawn).

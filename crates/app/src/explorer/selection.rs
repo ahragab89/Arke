@@ -1185,9 +1185,8 @@ impl Explorer {
             .read(cx)
             .settings
             .hover
-            .pin_key
-            .clone();
-        if pin_key_matches(&pin_key, ks) {
+            .pin_key;
+        if pin_key_matches(pin_key, ks) {
             self.toggle_preview_pin(cx);
             cx.stop_propagation();
             return;
@@ -1248,10 +1247,10 @@ impl Explorer {
 }
 
 /// Whether `ks` is the preview's pin, as Settings › Hover stores it: `p`, `shift+p`, `ctrl+p`, or
-/// `none` for no key at all. The stored key is read as `[modifiers+]key`, so a key a later version
-/// offers still matches when it is a letter or a character the list sees.
-fn pin_key_matches(stored: &str, ks: &gpui::Keystroke) -> bool {
-    let stored = stored.trim().to_ascii_lowercase();
+/// no key at all. The chord is read as `[modifiers+]key`, so a key a later version offers still
+/// matches when it is a letter or a character the list sees.
+fn pin_key_matches(stored: crate::settings::PinKey, ks: &gpui::Keystroke) -> bool {
+    let stored = stored.chord().trim().to_ascii_lowercase();
     if stored.is_empty() || stored == "none" {
         return false;
     }
