@@ -113,6 +113,7 @@ pub fn run(folder: &Path) {
                     first = Some(t.elapsed().as_millis());
                     break;
                 }
+                win::pump();
                 std::thread::sleep(Duration::from_millis(5));
             }
             match first {
@@ -129,6 +130,7 @@ pub fn run(folder: &Path) {
                     seek = Some(t.elapsed().as_millis());
                     break;
                 }
+                win::pump();
                 std::thread::sleep(Duration::from_millis(5));
             }
             if let Some(ms) = seek {
@@ -150,6 +152,7 @@ pub fn run(folder: &Path) {
                     first = Some(t.elapsed().as_millis());
                     break;
                 }
+                win::pump();
                 std::thread::sleep(Duration::from_millis(5));
             }
             match first {

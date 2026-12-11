@@ -576,12 +576,15 @@ impl App {
         self.ui
             .window()
             .set_position(slint::PhysicalPosition::new(x, y));
-        win::place(self.hwnd, x, y, w, h);
+        // No SetWindowPos here: Slint's size and position are the window's, and a second writer
+        // would leave the pointer test reading a rectangle that is not the one on screen.
+        let _ = (w, h);
     }
 
     fn show_window(&mut self) {
+        // Visibility has one owner, Slint: a Win32 hide behind its back leaves it believing the
+        // window is up, and then its own show() does nothing and the preview never comes back.
         self.ui.show().ok();
-        win::make_overlay(self.hwnd);
         let (w, h) = (self.size.0, self.size.1 + BAR);
         self.place_near_cursor(w, h);
         if self.by_mpv {
@@ -596,9 +599,7 @@ impl App {
     fn hide(&mut self) {
         self.shown = false;
         self.stop_video();
-        unsafe {
-            let _ = ShowWindow(self.hwnd, SW_HIDE);
-        }
+        self.ui.hide().ok();
         self.current = None;
         self.kind = Kind::Other;
         self.ui.set_has_image(false);
@@ -611,11 +612,50 @@ impl App {
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let ui = AppWindow::new()?;
     ui.show()?;
-    let hwnd = win::find_window(win::WINDOW_TITLE).ok_or("preview window not found")?;
-    win::make_overlay(hwnd);
-    unsafe {
-        let _ = ShowWindow(hwnd, SW_HIDE);
+
+    // Slint's window exists only once the event loop runs, so everything that needs its handle
+    // waits for the first turn of the loop. One window, one loop, and the handle taken from Slint
+    // itself rather than searched for by title (which was a guess at a handle we already had).
+    let boot = Timer::default();
+    let boot_ui = ui.clone_strong();
+    let once = std::rc::Rc::new(std::cell::Cell::new(false));
+    boot.start(TimerMode::SingleShot, Duration::from_millis(1), move || {
+        if once.replace(true) {
+            return;
+        }
+        if let Err(error) = start(boot_ui.clone_strong()) {
+            win::log(&format!("fatal: {error}"));
+            let _ = slint::quit_event_loop();
+        }
+    });
+
+    ui.run()?;
+    Ok(())
+}
+
+/// The window's handle, from Slint: it is the window the loop just made.
+fn window_handle(ui: &AppWindow) -> Result<HWND, Box<dyn std::error::Error>> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = ui
+        .window()
+        .window_handle()
+        .ok_or("the window has no handle")?;
+    let winit = handle
+        .winit_window_handle()
+        .ok_or("the window is not a winit one")?;
+    match winit.window_handle()?.as_raw() {
+        RawWindowHandle::Win32(win32) => Ok(HWND(win32.hwnd.get() as *mut _)),
+        _ => Err("the window is not a Windows one".into()),
     }
+}
+
+/// Everything that needs the window to exist: its handle, the overlay style, the worker, the keys
+/// and the tick that does the work.
+fn start(ui: AppWindow) -> Result<(), Box<dyn std::error::Error>> {
+    let hwnd = window_handle(&ui)?;
+    // Once, when the handle first exists: the overlay style never has to be re-applied.
+    win::make_overlay(hwnd);
+    ui.hide().ok();
 
     let dir = win::data_dir();
     let cache_dir = dir.join("cache");
@@ -635,16 +675,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     )));
 
     let pin_app = app.clone();
-    ui.on_pin_clicked(move || {
-        pin_app.borrow_mut().toggle_pin();
+    ui.on_pin_clicked(move || match pin_app.try_borrow_mut() {
+        Ok(mut app) => app.toggle_pin(),
+        // Slint fired this while the tick had the state: the next tick does it.
+        Err(_) => win::log("pin: the tick was mid-flight, ignored"),
     });
 
     let timer = Timer::default();
     let tick_app = app.clone();
     timer.start(TimerMode::Repeated, Duration::from_millis(45), move || {
-        tick_app.borrow_mut().tick();
+        if let Ok(mut app) = tick_app.try_borrow_mut() {
+            app.tick();
+        }
     });
-
-    ui.run()?;
+    // The tick has to outlive this function, and it should live exactly as long as the loop it
+    // drives: leaked on purpose, it is released when the process is.
+    std::mem::forget(timer);
     Ok(())
 }

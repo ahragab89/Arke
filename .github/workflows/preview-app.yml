@@ -55,6 +55,8 @@ jobs:
         shell: powershell
         working-directory: preview-app
         run: ./scripts/test-hoverpeek.ps1
+      # The report is written next to the exe, so it is looked for there and brought up beside the
+      # shots for the artifact.
       - name: Bench
         shell: pwsh
         working-directory: preview-app
@@ -62,7 +64,15 @@ jobs:
           $samples = Join-Path $env:TEMP 'hoverpeek-samples'
           Get-ChildItem $samples | Select-Object Name, Length
           .\dist\hoverpeek.exe --bench $samples
-          if (Test-Path .\bench-report.md) { Get-Content .\bench-report.md }
+          Start-Sleep 2
+          $report = Join-Path $PWD 'dist\bench-report.md'
+          if (Test-Path $report) {
+            Copy-Item $report (Join-Path $PWD 'bench-report.md')
+            Get-Content $report
+          } else {
+            Write-Host 'no bench-report.md was written'
+            Get-ChildItem dist | Select-Object Name, Length
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

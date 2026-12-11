@@ -62,6 +62,18 @@ pub fn in_rect(r: &RECT, p: POINT) -> bool {
 }
 
 /// Find a top-level window by exact title.
+/// Lets the thread's window messages through. A decoder or a shell call that needs its window
+/// pumped stalls without this: the bench has no event loop of its own.
+pub fn pump() {
+    unsafe {
+        let mut msg = MSG::default();
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
 pub fn find_window(title: &str) -> Option<HWND> {
     let t = wide(title);
     for _ in 0..80 {
