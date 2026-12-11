@@ -254,7 +254,10 @@ pub(crate) struct Previewer {
     pub(super) image: ImageStage,
     /// A wheel turned while Ctrl was down, in the preview: a zoom, so a Ctrl release right after
     /// it must not read as the pin's bare Ctrl (`explorer/selection.rs`).
-    pub(super) ctrl_wheel: std::cell::Cell<bool>,
+    pub(crate) ctrl_wheel: std::cell::Cell<bool>,
+    /// The window's scale factor, as the last frame saw it: the picture's stage sizes itself from
+    /// it and the drawing code has no window of its own there.
+    pub(crate) ui_scale: f32,
     /// Recently rendered PDF pages, so paging back and moving between files is instant.
     pub(super) pdf_cache: PdfCache,
     /// The previewed video's or audio file's details, and the read they came from.
@@ -303,6 +306,7 @@ impl Previewer {
             zoom: Zoom::default(),
             image: ImageStage::default(),
             ctrl_wheel: std::cell::Cell::default(),
+            ui_scale: 1.,
             pdf_cache: PdfCache,
             media: None,
             video: None,
@@ -1671,7 +1675,7 @@ impl PreviewPane {
                         } else if matches!(&preview.body, PreviewBody::Image { .. }) {
                             // A picture has a stage of its own: the whole of it in the frame,
                             // zoomed, turned and panned, with its bar (`image_stage.rs`).
-                            self.pane_image(preview, shown, window, cx)
+                            self.pane_image(preview, shown, cx)
                         } else if let PreviewBody::Slides(view) = &preview.body
                             && view.deck.slides.len() > 1
                         {
@@ -1829,8 +1833,10 @@ pub(in crate::explorer) fn toggle_info(cx: &mut gpui::App) {
 /// multiple selection's summary there instead; Quick Look is the pane's floating layer
 /// ([`PreviewPane::render_quick_look`]).
 impl Render for PreviewPane {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         crate::redraw::drawing(cx.entity_id());
+        // The picture's stage sizes itself from the window's scale and is drawn without a window.
+        self.previewer.ui_scale = window.scale_factor();
         // The hover card is the same preview in a small box: its own bar with Pin and Close, and its content sized
         // from the card. Drawn with the pane's frame it would spill out of the card's box.
         if self.props.card {

@@ -869,7 +869,9 @@ impl PreviewPane {
             #[cfg(not(windows))]
             let picture = div();
             // The controls take the room below the picture while they show, so they never cover
-            // it: the picture fits what is left, letterboxed in black as before.
+            // it. Filling (the default) covers the stage with the picture, cropping its edges
+            // when the aspect differs - no black bands down the sides; Fit keeps the whole frame
+            // inside the stage instead.
             let bar = !view.controls.pinned && (view.controls.shown || view.controls.fading);
             picture
                 .absolute()
@@ -877,6 +879,11 @@ impl PreviewPane {
                 .left_0()
                 .right_0()
                 .bottom(if bar { controls_h() } else { px(0.) })
+                .object_fit(if view.fill {
+                    gpui::ObjectFit::Cover
+                } else {
+                    gpui::ObjectFit::Contain
+                })
                 .into_any_element()
         };
         let controls = (!view.controls.pinned && (view.controls.shown || view.controls.fading))

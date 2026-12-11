@@ -215,7 +215,6 @@ impl PreviewPane {
         &self,
         preview: &Preview,
         frame: gpui::Size<Pixels>,
-        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let PreviewBody::Image {
@@ -228,7 +227,7 @@ impl PreviewPane {
             return div().into_any_element();
         };
         let size = (*width, *height);
-        let factor = window.scale_factor();
+        let factor = self.previewer.ui_scale;
         let stage = &self.previewer.image;
         let bar_up = stage.hovered && !stage.folded;
         let room = gpui::size(
@@ -301,7 +300,7 @@ impl PreviewPane {
                 cx.stop_propagation();
             }));
         // Built before the stage so the closures below are the only ones holding the context.
-        let bar = bar_up.then(|| self.image_bar(size, window, cx));
+        let bar = bar_up.then(|| self.image_bar(size, cx));
         let reopen = stage.folded.then(|| self.image_reopen(cx));
         div()
             .id("pane-image")
@@ -322,8 +321,8 @@ impl PreviewPane {
     }
 
     /// The bar over the bottom of the frame: the zoom, the fit, and the turn.
-    fn image_bar(&self, size: (u32, u32), window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let factor = window.scale_factor();
+    fn image_bar(&self, size: (u32, u32), cx: &mut Context<Self>) -> AnyElement {
+        let factor = self.previewer.ui_scale;
         let stage = &self.previewer.image;
         let room = stage.view.get().size;
         let percent = stage.scale_of(room, stage.actual(size, factor)) * 100.;

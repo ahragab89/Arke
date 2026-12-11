@@ -220,6 +220,8 @@ trait HostPlayer: Sized {
     fn set_volume(&self, level: f64);
     fn set_muted(&self, muted: bool);
     fn set_rate(&self, rate: f64);
+    /// Fills the surface with the picture, cropping the edges when the aspect differs.
+    fn set_fill(&self, fill: bool);
     fn playing(&self) -> bool;
     fn position(&self) -> f64;
     fn events(&mut self) -> Vec<VideoEvent>;
@@ -248,6 +250,9 @@ impl HostPlayer for crate::platform::sys::VideoPlayer {
     }
     fn set_rate(&self, rate: f64) {
         self.set_rate(rate);
+    }
+    fn set_fill(&self, fill: bool) {
+        self.set_fill(fill);
     }
     fn playing(&self) -> bool {
         self.playing()
@@ -1039,6 +1044,7 @@ pub(crate) mod tests {
         fn set_volume(&self, _level: f64) {}
         fn set_muted(&self, _muted: bool) {}
         fn set_rate(&self, _rate: f64) {}
+        fn set_fill(&self, _fill: bool) {}
         fn playing(&self) -> bool {
             self.playing.get()
         }
