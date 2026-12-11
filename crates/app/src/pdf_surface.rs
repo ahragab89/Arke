@@ -127,6 +127,13 @@ mod surface {
     /// its frame, so it draws its own pages instead of a blank body the moment the card covers it.
     static CARD_UP: AtomicBool = AtomicBool::new(false);
 
+    /// Quick Look is up over the pane. Its card is drawn inside this window, and the browser's own
+    /// window stands above everything this window draws, so the surface goes down the moment Quick
+    /// Look opens and a pane that asks for it again - from a frame built before it opened, which is
+    /// what a property the pane may not have repainted yet leaves behind - is refused until it
+    /// closes. Refusing is what makes it stick: hiding alone lets the next stale frame put it back.
+    static LOOK_UP: AtomicBool = AtomicBool::new(false);
+
     /// The viewer's pages are in full screen: the surface covers the owner's whole client area
     /// rather than the pane's box, so the pages grow the way a reader who pressed f expects.
     static FILL: AtomicBool = AtomicBool::new(false);
@@ -146,6 +153,20 @@ mod surface {
         CARD_UP.load(Ordering::Relaxed)
     }
 
+    /// Quick Look has opened or closed: the surface goes down at once, and stays down until it
+    /// closes, whatever the pane's next frames ask for.
+    pub(crate) fn set_look_up(up: bool) {
+        LOOK_UP.store(up, Ordering::Relaxed);
+        if up {
+            hide_now();
+        }
+    }
+
+    /// Whether Quick Look is up over the pane.
+    pub(crate) fn look_up() -> bool {
+        LOOK_UP.load(Ordering::Relaxed)
+    }
+
     fn now_ms() -> u64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -162,7 +183,7 @@ mod surface {
     /// one browser and one page at a time: no second WebView2, no second warm-up.
     pub(crate) fn show_card(owner: isize, frame: Frame, path: &Path, spread: bool) {
         CARD_AT.store(now_ms(), Ordering::Relaxed);
-        show(owner, frame, path, spread);
+        show_now(owner, frame, path, spread);
     }
 
     /// The hover card is not a PDF any more, or has gone: the surface goes with it, and the pane
@@ -213,6 +234,17 @@ mod surface {
 
     /// Puts the surface on `frame` of `owner`'s window, showing `path` in it.
     pub(crate) fn show(owner: isize, frame: Frame, path: &Path, spread: bool) {
+        // Quick Look is over the pane: its card is drawn inside this window and the browser's
+        // window stands above it, so the pane's request is refused until Quick Look closes. The
+        // hover card asks through `show_card`, which is the card's own surface and is allowed.
+        if look_up() {
+            return;
+        }
+        show_now(owner, frame, path, spread);
+    }
+
+    /// [`show`] with no Quick Look check: the card's own request.
+    fn show_now(owner: isize, frame: Frame, path: &Path, spread: bool) {
         if !available() {
             log::info!("pane pdf surface: the browser is not available");
             return;
@@ -242,6 +274,11 @@ mod surface {
         if card_open() {
             return;
         }
+        hide_now();
+    }
+
+    /// [`hide`] with no card check: the surface goes down whatever else is up.
+    fn hide_now() {
         // Only the window goes down; the loaded page stays.
         HIDDEN.store(true, Ordering::Relaxed);
         if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
@@ -760,7 +797,8 @@ mod surface {
 
 #[cfg(windows)]
 pub(crate) use surface::{
-    Frame, available, card_open, card_up, hide, hide_card, live, set_card_up, show, show_card,
+    Frame, available, card_open, card_up, hide, hide_card, live, look_up, set_card_up, set_look_up,
+    show, show_card,
 };
 
 /// Not Windows: there is no browser to hand the pane to, and the pane keeps drawing its own pages.
@@ -792,6 +830,9 @@ pub(crate) fn show(_owner: isize, _frame: Frame, _path: &std::path::Path, _sprea
 
 #[cfg(not(windows))]
 pub(crate) fn hide() {}
+
+#[cfg(not(windows))]
+pub(crate) fn set_look_up(_up: bool) {}
 
 #[cfg(not(windows))]
 pub(crate) fn card_open() -> bool {

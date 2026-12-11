@@ -959,6 +959,11 @@ impl Explorer {
     pub(super) fn toggle_quick_look(&mut self, cx: &mut Context<Self>) {
         self.quick_look.open = !self.quick_look.open;
         if self.quick_look.open {
+            // Quick Look's card is drawn inside this window, and the browser's own window stands
+            // above everything this window draws: the pane's PDF surface goes down at once, and a
+            // pane frame built before this that still asks for it is refused. Waiting for the
+            // pane to repaint is not enough - that is what left the page sitting over the card.
+            crate::pdf_surface::set_look_up(true);
             self.quick_look.closing = None;
         } else {
             self.quick_look.pinned = None;
@@ -987,6 +992,11 @@ impl Explorer {
     /// preview pane shows it.
     fn after_quick_look(&mut self, cx: &mut Context<Self>) {
         let keep = self.display.preview_pane;
+        // The card has finished fading: the pane may have its surface back, and the repaint this
+        // asks for is what puts it up again.
+        if !self.quick_look.open {
+            crate::pdf_surface::set_look_up(false);
+        }
         self.preview.update(cx, |p, cx| p.after_look(keep, cx));
     }
 

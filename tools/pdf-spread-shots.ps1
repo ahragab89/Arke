@@ -230,12 +230,29 @@ function Turn($window, [int] $turns, [string] $name) {
 
 $VK_RIGHT = 0x27; $VK_END = 0x23
 
+# Space belongs to the file list, not to the browser page: with the pointer on the pane the key
+# goes to the page and Quick Look never opens, which is why every shot that meant to show Quick
+# Look showed the pane. The pointer goes onto the list and clicks it first, which gives the list
+# the focus the key needs.
+function ListPoint($window) {
+  $f = [W]::Frame($window)
+  $x = [int]($f.l + ($f.r - $f.l) * 0.18)
+  $y = [int]($f.t + ($f.b - $f.t) * 0.30)
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  [W]::MoveTo($x, $y)
+  Start-Sleep 1
+  [W]::Click()
+  Start-Sleep 1
+  Log "pointer on the list at $x,$y"
+}
+
 # Two pages at a time, twelve pages: (1,2), then (3,4), then (5,6).
 $a = Start-Arke $twelve $false
 Shot $a.window '1-spread-open'
 # Quick Look shows the same spread across the whole window, where both halves are large enough to
 # read at a glance.
-[W]::SetForegroundWindow($a.window) | Out-Null
+ListPoint $a.window
 [W]::Key(0x20)
 Start-Sleep 3
 Shot $a.window '1b-quicklook-spread'
@@ -273,7 +290,7 @@ PanePoint $e.window
 Start-Sleep 3
 Shot $e.window '7-last-spread-334'
 # The same book's last spread in Quick Look, where both halves are large: 333 right, 334 left.
-[W]::SetForegroundWindow($e.window) | Out-Null
+ListPoint $e.window
 [W]::Key(0x20)
 Start-Sleep 3
 [W]::Key($VK_END)
