@@ -122,7 +122,7 @@ if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
 function Start-Arke([string] $folder, [bool] $single, [string] $layout = 'vertical') {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
-  New-Item -ItemType Directory -Force "$dir\Roaming\Arke", "$dir\Local" | Out-Null
+  New-Item -ItemType Directory -Force "$dir\Roaming\ArkeInstinct", "$dir\Local" | Out-Null
   # The window has to clear the taskbar: one that reaches under it hides the pane's bottom row,
   # which is where the controls the shots are about live.
   Add-Type -AssemblyName System.Windows.Forms
@@ -138,7 +138,7 @@ function Start-Arke([string] $folder, [bool] $single, [string] $layout = 'vertic
     # pointer resting on an item, no key held, a fifth of a second later.
     hover = @{ on = $true; requires_space = $false; delay_ms = 200; media = $true }
     window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
-  [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
+  [IO.File]::WriteAllText("$dir\Roaming\ArkeInstinct\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
   $err = Join-Path $env:RUNNER_TEMP ("arke-" + [guid]::NewGuid().ToString('N') + ".err")
