@@ -667,7 +667,9 @@ impl PreviewPane {
         cx: &mut Context<Self>,
     ) -> bool {
         let Some((_, play)) = self.playing_video() else {
-            return false;
+            // Open, but its first frame is still on the way: the arrows are the video's own, so
+            // they must not walk the list to the next file meanwhile.
+            return self.previewer.video.is_some();
         };
         let to = play.position + seconds;
         self.video_seek_to(to, cx);
@@ -840,11 +842,15 @@ impl PreviewPane {
             // Only Windows draws another process's textures: no video plays elsewhere yet.
             #[cfg(not(windows))]
             let picture = div();
+            // The controls take the room below the picture while they show, so they never cover
+            // it: the picture fits what is left, letterboxed in black as before.
+            let bar = !view.controls.pinned && (view.controls.shown || view.controls.fading);
             picture
                 .absolute()
                 .top_0()
                 .left_0()
-                .size_full()
+                .right_0()
+                .bottom(if bar { controls_h() } else { px(0.) })
                 .into_any_element()
         };
         let controls = (!view.controls.pinned && (view.controls.shown || view.controls.fading))
@@ -1177,7 +1183,7 @@ fn video_seek_row(view: &VideoView, play: &Playback, this: WeakEntity<PreviewPan
 }
 
 /// A button of the player: a light icon in a square that gets a light wash under the pointer.
-fn player_button(
+pub(super) fn player_button(
     id: &'static str,
     icon: Icon,
     tip: String,
@@ -1210,7 +1216,7 @@ fn player_button(
 }
 
 /// A button of the player with a word on it rather than an icon: the speed, as `1x`.
-fn player_text_button(
+pub(super) fn player_text_button(
     id: &'static str,
     label: String,
     tip: String,
@@ -1279,6 +1285,12 @@ fn reopen_button(cx: &mut Context<PreviewPane>) -> AnyElement {
                 .text_color(theme::video_ink()),
         )
         .into_any_element()
+}
+
+/// The room the controls take at the bottom of the stage while they show, so the picture above
+/// them is never covered.
+fn controls_h() -> Pixels {
+    theme::h_ctl() + theme::s_24()
 }
 
 /// What dragging a [`track`] does with the position under the pointer (0 to 1).

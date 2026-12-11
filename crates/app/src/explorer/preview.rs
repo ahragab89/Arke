@@ -65,6 +65,7 @@ use office::{SlidesView, WorkbookView};
 
 mod docx_editor;
 mod hover_card;
+mod image_stage;
 mod folder_total;
 mod load;
 mod office;
@@ -710,6 +711,11 @@ impl Explorer {
             AppEvent::ZoomImage { generation, image } => {
                 p.handle_zoom_image(generation, image, cx);
             }
+            AppEvent::TurnImage {
+                generation,
+                quarter,
+                image,
+            } => p.handle_turn_image(generation, quarter, image, cx),
             AppEvent::PreviewFolderTotal { generation, bytes } => {
                 p.handle_folder_total(generation, bytes, cx);
             }

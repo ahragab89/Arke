@@ -893,6 +893,10 @@ impl PreviewPane {
         if self.preview.as_ref().map(|p| &p.path) != preview.as_ref().map(|p| &p.path) {
             self.previewer.scroll.set_offset(point(px(0.), px(0.)));
             self.previewer.look_scroll.set_offset(point(px(0.), px(0.)));
+            // Another picture starts fitted whole and upright, with its bar as it was left.
+            if let Some(turned) = self.previewer.image.reset() {
+                crate::media::drop_image_later(turned, cx);
+            }
         }
         self.preview = preview;
     }

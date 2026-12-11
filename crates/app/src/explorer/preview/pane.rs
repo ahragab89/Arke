@@ -24,6 +24,7 @@ use super::super::details::DateTexts;
 use super::super::sizes::Total;
 use super::super::{AppEvent, Services, kind_icon};
 use super::docx_editor::DocxEditor;
+use super::image_stage::ImageStage;
 use super::load::{PdfCache, gzip_summary, shows_pixel_size};
 use super::quick_look::media_loading;
 use super::select::TextSelect;
@@ -249,6 +250,8 @@ pub(crate) struct Previewer {
     pub(super) task: Option<gpui::Task<()>>,
     /// Quick Look actual-size mode.
     pub(super) zoom: Zoom,
+    /// The picture in the pane's frame: its fit, zoom, turn and pan, and its bar (`image_stage.rs`).
+    pub(super) image: ImageStage,
     /// Recently rendered PDF pages, so paging back and moving between files is instant.
     pub(super) pdf_cache: PdfCache,
     /// The previewed video's or audio file's details, and the read they came from.
@@ -295,6 +298,7 @@ impl Previewer {
             generation: 0,
             task: None,
             zoom: Zoom::default(),
+            image: ImageStage::default(),
             pdf_cache: PdfCache,
             media: None,
             video: None,
@@ -938,17 +942,14 @@ impl PreviewPane {
             // Give the element the frame's aspect ratio; otherwise GPUI sizes by the image's own
             // ratio and portrait photos overflow (and a frame hugging a wide picture would cut
             // it off).
-            PreviewBody::Image { image, .. } => {
-                let picture = img(Arc::clone(image)).size_full().rounded(theme::r_8());
-                if fill {
-                    picture.object_fit(ObjectFit::Cover).into_any_element()
-                } else {
-                    picture
-                        .aspect_ratio(frame_ratio)
-                        .object_fit(ObjectFit::Contain)
-                        .into_any_element()
-                }
-            }
+            // The pane draws a picture on its own stage (`image_stage.rs`); this is the frame's
+            // ratio and a fitted picture for anything else that asks.
+            PreviewBody::Image { image, .. } => img(Arc::clone(image))
+                .size_full()
+                .rounded(theme::r_8())
+                .aspect_ratio(frame_ratio)
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
             PreviewBody::Pdf(view) => img(Arc::clone(&view.render.image))
                 .size_full()
                 .object_fit(if fill {
@@ -1664,8 +1665,14 @@ impl PreviewPane {
                             } else if view.render.pages > 1 {
                                 self.pane_pdf_pages(view, shown, cx)
                             } else {
-                                Self::pdf_page_view(&view.render, shown, false, self.props.card)
+                                // Never cropped, in the pane and in the card alike: the whole
+                                // page, inside the frame, with the bands around it left empty.
+                                Self::pdf_page_view(&view.render, shown, false, false)
                             }
+                        } else if matches!(&preview.body, PreviewBody::Image { .. }) {
+                            // A picture has a stage of its own: the whole of it in the frame,
+                            // zoomed, turned and panned, with its bar (`image_stage.rs`).
+                            self.pane_image(preview, shown, window, cx)
                         } else if let PreviewBody::Slides(view) = &preview.body
                             && view.deck.slides.len() > 1
                         {

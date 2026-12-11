@@ -86,6 +86,11 @@ icons![
     LinkBadgeArrow => "link-badge-arrow",
     // The play mark on a video's thumbnail in the icons view (#481)
     PlayBadge => "play-badge",
+    // The picture's bar in the preview: zoom and turn
+    ZoomIn => "zoom-in",
+    ZoomOut => "zoom-out",
+    RotateLeft => "rotate-left",
+    RotateRight => "rotate-right",
     // Quick Look's video controls (#37); play is the badge's mark
     Pause => "pause",
     Volume => "volume",

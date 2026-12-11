@@ -4099,3 +4099,25 @@ tabs.all:
   ru: "Все вкладки"
   fr: "Tous les onglets"
   ko: "모든 탭"
+preview.image_zoom_in:
+  en: Zoom in
+preview.image_zoom_out:
+  en: Zoom out
+preview.image_fit:
+  en: Fit the whole picture in the frame
+preview.image_fit_width:
+  en: Width
+preview.image_fit_width_tip:
+  en: Fill the frame's width; a tall picture reaches past it and can be dragged
+preview.image_actual_size:
+  en: 1:1
+preview.image_actual_tip:
+  en: Actual size, one picture pixel to one screen pixel
+preview.image_turn_left:
+  en: Turn left
+preview.image_turn_right:
+  en: Turn right
+preview.image_hide_bar:
+  en: Hide the picture's controls
+preview.image_show_bar:
+  en: Show the picture's controls

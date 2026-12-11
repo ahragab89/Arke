@@ -480,6 +480,12 @@ pub(crate) enum AppEvent {
         generation: u64,
         image: Option<Arc<gpui::RenderImage>>,
     },
+    /// A picture turned by the pane's Turn buttons, ready to draw.
+    TurnImage {
+        generation: u64,
+        quarter: u8,
+        image: Option<Arc<gpui::RenderImage>>,
+    },
     /// A listing, change or failure for the column view's parent column (`column` tells it apart
     /// from an earlier parent's).
     ParentIo {

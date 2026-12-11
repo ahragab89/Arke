@@ -794,6 +794,39 @@ fn box_shrink(src: &[u8], from: (u32, u32), to: (u32, u32)) -> Vec<u8> {
     out
 }
 
+/// `t` turned `quarter` quarter turns clockwise, as a picture GPUI draws: the pane's Turn buttons
+/// ask for one turn at a time, and the pixels come back turned rather than drawn turned, so a
+/// rotated page is as sharp as the one that was read.
+pub(crate) fn turned_render_image(t: Thumbnail, quarter: u8) -> Option<Arc<RenderImage>> {
+    let mut turned = t;
+    for _ in 0..quarter % 4 {
+        turned = turned_quarter(turned);
+    }
+    to_render_image(turned)
+}
+
+/// One quarter turn clockwise: `(x, y)` of a `w` × `h` picture goes to `(h - 1 - y, x)` of an
+/// `h` × `w` one.
+fn turned_quarter(t: Thumbnail) -> Thumbnail {
+    let (width, height) = (t.width as usize, t.height as usize);
+    if width == 0 || height == 0 || t.rgba.len() < width * height * 4 {
+        return t;
+    }
+    let mut rgba = vec![0u8; width * height * 4];
+    for y in 0..height {
+        for x in 0..width {
+            let from = (y * width + x) * 4;
+            let to = (x * height + (height - 1 - y)) * 4;
+            rgba[to..to + 4].copy_from_slice(&t.rgba[from..from + 4]);
+        }
+    }
+    Thumbnail {
+        width: t.height,
+        height: t.width,
+        rgba,
+    }
+}
+
 pub(crate) fn to_render_image(t: Thumbnail) -> Option<Arc<RenderImage>> {
     let mut bgra = t.rgba;
     for p in bgra.as_chunks_mut::<4>().0 {
