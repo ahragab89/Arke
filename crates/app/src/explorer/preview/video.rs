@@ -307,6 +307,14 @@ impl PreviewPane {
         };
         let Some(session) = self.services.shell.open_video(&path, max) else {
             self.previewer.video = Some(view(Status::Unavailable, None, None, None));
+            // A file Windows' own engine refused, with the second engine on its way: the pane
+            // shows where the download is and asks again when it lands.
+            if matches!(
+                crate::mpv_asset::state(),
+                crate::mpv_asset::Fetch::Fetching(_)
+            ) {
+                self.follow_mpv_fetch(cx);
+            }
             return;
         };
         // File Explorer's and Photos' way: it plays at once, with sound.
@@ -351,6 +359,29 @@ impl PreviewPane {
             Some(watchdog),
         ));
         self.video_activity(cx);
+    }
+
+    /// Watches the second engine's download after a file needed it: repaints the line as it
+    /// moves, then asks for the file again, which plays it or says plainly why it could not.
+    fn follow_mpv_fetch(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(400))
+                    .await;
+                let state = crate::mpv_asset::state();
+                let fetching = matches!(state, crate::mpv_asset::Fetch::Fetching(_));
+                let painted = this.update(cx, |_, cx| cx.notify());
+                if painted.is_err() || !fetching {
+                    break;
+                }
+            }
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.sync_video(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Reports from session `id`, in order. Renders the pane only for what it shows; returns
@@ -1116,9 +1147,25 @@ impl PreviewPane {
             .video
             .as_ref()
             .filter(|v| v.path == preview.path)?;
-        if !matches!(view.status, Status::Failed) {
-            return None;
-        }
+        let text = match view.status {
+            Status::Failed => t!("preview.video_cant_play").into_owned(),
+            // A file the second engine was fetched for: where the download is, or why it failed.
+            Status::Unavailable => match crate::mpv_asset::state() {
+                crate::mpv_asset::Fetch::Fetching(Some(percent)) => format!(
+                    "{} {percent}%",
+                    t!("preview.video_extra_downloading")
+                ),
+                crate::mpv_asset::Fetch::Fetching(None) => {
+                    t!("preview.video_extra_downloading").into_owned()
+                }
+                crate::mpv_asset::Fetch::Failed(detail) => {
+                    log::info!("video: the second engine could not be fetched: {detail}");
+                    t!("preview.video_extra_failed").into_owned()
+                }
+                crate::mpv_asset::Fetch::Idle => return None,
+            },
+            _ => return None,
+        };
         Some(floating(
             div()
                 .id("ql-video-note")
@@ -1127,7 +1174,7 @@ impl PreviewPane {
                     div()
                         .pl(theme::s_12())
                         .pr(theme::s_8())
-                        .child(t!("preview.video_cant_play").into_owned()),
+                        .child(text.clone()),
                 )
                 .child(open_button(
                     "ql-video-open",

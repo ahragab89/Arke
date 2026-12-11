@@ -1432,6 +1432,15 @@ impl PreviewPane {
         {
             return pane.child(player).into_any_element();
         }
+        // A video the pane could not open: the note over its poster says where the second engine
+        // is, or why it did not arrive, so the pane never shows a bare frame and nothing else.
+        let pane = if self.props.card {
+            pane
+        } else if let Some(note) = self.video_note(preview, cx) {
+            pane.child(note)
+        } else {
+            pane
+        };
         // Folders and archives: name and summary, the contents filling the column, and the same
         // details as a file's below. Loading has the same layout, so nothing jumps or disappears
         // when the contents come in (#290).

@@ -1,0 +1,47 @@
+name: mpv asset
+# Builds libmpv-2.zip, the second video engine the app downloads the first time a file needs it,
+# and puts it on a release of this repository. Run by hand (Actions › mpv asset › Run workflow).
+# The step summary carries the file's SHA-256, which is what the app pins in
+# crates/app/src/mpv_asset.rs: a build only trusts a download that hashes to that value.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Fetch libmpv and zip it
+        shell: pwsh
+        run: |
+          $tag = "20261210"
+          $asset = "mpv-dev-x86_64-$tag-git-afd386480c.7z"
+          $url = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/$tag/$asset"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\mpv.7z"
+          7z x "$env:RUNNER_TEMP\mpv.7z" "-o$env:RUNNER_TEMP\mpv" -y | Out-Null
+          $dll = Join-Path $env:RUNNER_TEMP "mpv\libmpv-2.dll"
+          if (-not (Test-Path $dll)) { throw "libmpv-2.dll is not in $asset" }
+          Compress-Archive -Path $dll -DestinationPath libmpv-2.zip -CompressionLevel Optimal
+          $item = Get-Item libmpv-2.zip
+          $hash = (Get-FileHash libmpv-2.zip -Algorithm SHA256).Hash.ToLower()
+          "libmpv-2.zip bytes: $($item.Length)" | Tee-Object -FilePath sha.txt -Append
+          "SHA256: $hash" | Tee-Object -FilePath sha.txt -Append
+          "libmpv-2.zip bytes: $($item.Length)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "SHA256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - name: Publish it on the mpv release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          $tag = "mpv-20261210"
+          gh release view $tag --repo $REPO 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $REPO --title "libmpv for Arke" `
+              --notes "The second video engine, for the files Windows' own media engine refuses. Arke downloads this once, checks its SHA-256, and keeps it under %LOCALAPPDATA%\Arke\mpv."
+          }
+          gh release upload $tag libmpv-2.zip --repo $REPO --clobber
+          gh release view $tag --repo $REPO --json assets --jq '.assets[] | "\(.name) \(.size) \(.url)"'

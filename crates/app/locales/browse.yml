@@ -3923,6 +3923,28 @@ preview.video_cant_play:
   ru: "Это видео нельзя воспроизвести здесь."
   fr: "Cette vidéo ne peut pas être lue ici."
   ko: "이 동영상은 여기에서 재생할 수 없습니다."
+preview.video_extra_downloading:
+  en: Getting the extra video component…
+  zh-TW: 正在取得額外的影片元件…
+  zh-CN: 正在获取额外的视频组件…
+  de: Die zusätzliche Videokomponente wird geladen…
+  es: Descargando el componente de vídeo adicional…
+  pt-BR: Baixando o componente de vídeo adicional…
+  ja: 追加の動画コンポーネントを取得しています…
+  ru: "Загружается дополнительный видеокомпонент…"
+  fr: "Téléchargement du composant vidéo supplémentaire…"
+  ko: "추가 동영상 구성 요소를 받는 중…"
+preview.video_extra_failed:
+  en: This video needs an extra component, and it could not be downloaded.
+  zh-TW: 這部影片需要一個額外元件，但無法下載。
+  zh-CN: 该视频需要一个额外组件，但无法下载。
+  de: Dieses Video braucht eine zusätzliche Komponente, die nicht geladen werden konnte.
+  es: Este vídeo necesita un componente adicional y no se pudo descargar.
+  pt-BR: Este vídeo precisa de um componente adicional e não foi possível baixá-lo.
+  ja: この動画には追加コンポーネントが必要ですが、ダウンロードできませんでした。
+  ru: "Этому видео нужен дополнительный компонент, но его не удалось загрузить."
+  fr: "Cette vidéo nécessite un composant supplémentaire, qui n'a pas pu être téléchargé."
+  ko: "이 동영상에는 추가 구성 요소가 필요하지만 다운로드할 수 없습니다."
 preview.no_preview:
   en: No preview available
   zh-TW: 無法預覽
