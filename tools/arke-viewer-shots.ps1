@@ -134,6 +134,9 @@ function Start-Arke([string] $folder, [bool] $single, [string] $layout = 'vertic
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640; tab_layout = $layout; one_tab_per_folder = $false
+    # The hover card is where a video plays outside Quick Look, and where he watches one: the
+    # pointer resting on an item, no key held, a fifth of a second later.
+    hover = @{ on = $true; requires_space = $false; delay_ms = 200; media = $true }
     window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
   [IO.File]::WriteAllText("$dir\Roaming\Arke\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
@@ -453,9 +456,9 @@ $row = RowPoint $v.window 'a-clip.mp4'
 if ($null -eq $row) { throw 'the clip has no row in the list' }
 $f = [W]::Frame($v.window)
 $px = [int]($f.l + ($f.r - $f.l) * 0.80); $py = [int]($f.t + ($f.b - $f.t) * 0.40)
-# The pointer onto the video itself, which is where he keeps it while he watches: the controls
-# come up and the clock in the clip is readable.
-[W]::MoveTo($px, $py)
+# The pointer onto the row: the card opens there and the clip plays in it, which is where he
+# watches one. The clock burned into the clip is what the arrows have to move.
+[W]::MoveTo($row.x, $row.y)
 Start-Sleep 3
 FastShot $v.window 'p30-video-playing'
 # Right seeks 2 seconds forward: the clock in the clip jumps, and the list keeps the clip.
@@ -469,10 +472,10 @@ FastShot $v.window 'p32-video-seek-right-2'
 [W]::Combo(0x11, 0x27)
 Start-Sleep 1
 FastShot $v.window 'p33-video-seek-ctrl'
-# The pointer moves across the video: the video has to stay where it is.
-[W]::MoveTo($px - 40, $py + 10)
+# The pointer moves across the card: the video has to stay where it is.
+[W]::MoveTo($row.x + 40, $row.y + 20)
 Start-Sleep 1
-[W]::MoveTo($px + 30, $py - 20)
+[W]::MoveTo($row.x + 90, $row.y + 40)
 Start-Sleep 2
 FastShot $v.window 'p34-video-after-mouse-move'
 # And the seek still lands after the pointer has moved.
@@ -493,6 +496,9 @@ if ($LASTEXITCODE -ne 0) { throw 'ffmpeg did not write the refused test clip' }
 Log 'refused clip written (VP9 in Matroska)'
 
 $x = Start-Arke $extra $false
+# Quick Look is where the file is handed to the video host, so it is where the second engine is
+# asked for.
+[W]::Key(0x20)
 Start-Sleep 1
 FastShot $x.window 'p40-extra-fetching'
 Start-Sleep 4
@@ -506,6 +512,7 @@ Start-Sleep 2
 # The fetch that cannot arrive: pointed at a file that is not there, the pane has to say so.
 $env:ARKE_MPV_URL = 'https://github.com/ahragab89/Arke/releases/download/mpv-20261210/not-here.zip'
 $f = Start-Arke $extra $false
+[W]::Key(0x20)
 Start-Sleep 10
 FastShot $f.window 'p42-extra-failed'
 Remove-Item Env:\ARKE_MPV_URL -ErrorAction SilentlyContinue

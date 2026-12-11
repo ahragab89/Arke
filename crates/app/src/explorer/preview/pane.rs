@@ -1434,9 +1434,7 @@ impl PreviewPane {
         }
         // A video the pane could not open: the note over its poster says where the second engine
         // is, or why it did not arrive, so the pane never shows a bare frame and nothing else.
-        let pane = if self.props.card {
-            pane
-        } else if let Some(note) = self.video_note(preview, cx) {
+        let pane = if let Some(note) = self.video_note(preview, cx) {
             pane.child(note)
         } else {
             pane
