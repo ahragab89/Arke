@@ -157,8 +157,11 @@ fn kept_pages(visible: Range<u32>, rows: u32, pages: u32, spread: bool) -> Range
 }
 
 /// Height of a page slot `width` wide in a frame `frame_h` tall.
-fn slot_h(width: Pixels, frame_h: Pixels, aspect: f32) -> Pixels {
-    (width * aspect).max(width * MIN_SLOT_RATIO).min(frame_h)
+/// A page's slot: as tall as the page at the frame's width, so a portrait page reads large and
+/// scrolls, instead of being shrunk to fit the frame's height (which left it small in a short
+/// pane, with wide bands down its sides).
+fn slot_h(width: Pixels, aspect: f32) -> Pixels {
+    (width * aspect).max(width * MIN_SLOT_RATIO)
 }
 
 /// The slots `item_h` apart that a frame `frame_h` tall shows when scrolled `top` down.
@@ -281,7 +284,7 @@ impl PreviewPane {
         let slot = if card {
             frame.height
         } else {
-            slot_h(width, frame.height, aspect)
+            slot_h(width, aspect)
         };
         let pages = view.render.pages;
         let rows = row_count(pages, spread);
@@ -572,32 +575,21 @@ mod tests {
     }
 
     #[test]
-    fn slots_follow_the_page_but_stay_in_the_frame() {
-        // Portrait A4 in a short frame: the frame's height.
+    fn slots_follow_the_page() {
+        // Portrait A4: the page's own height at the frame's width, taller than a short frame, so
+        // it scrolls rather than shrinking.
         assert_eq!(
-            slot_h(
-                crate::theme::scaled_px(300.),
-                crate::theme::scaled_px(390.),
-                1.414
-            ),
-            crate::theme::scaled_px(390.)
+            slot_h(crate::theme::scaled_px(300.), 1.414),
+            crate::theme::scaled_px(300. * 1.414)
         );
         // Landscape: the page's own height at the frame's width.
         assert_eq!(
-            slot_h(
-                crate::theme::scaled_px(300.),
-                crate::theme::scaled_px(390.),
-                0.5
-            ),
+            slot_h(crate::theme::scaled_px(300.), 0.5),
             crate::theme::scaled_px(150.)
         );
         // A banner doesn't shrink to a sliver.
         assert_eq!(
-            slot_h(
-                crate::theme::scaled_px(300.),
-                crate::theme::scaled_px(390.),
-                0.01
-            ),
+            slot_h(crate::theme::scaled_px(300.), 0.01),
             crate::theme::scaled_px(75.)
         );
     }
