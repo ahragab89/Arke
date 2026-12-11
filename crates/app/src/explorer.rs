@@ -1068,6 +1068,9 @@ pub(crate) struct Explorer {
     /// A bare Ctrl is down on the list and may still become the pin: any other key, click or wheel
     /// clears it (`selection.rs`).
     pub(crate) pin_ctrl: bool,
+    /// The pointer is on the preview: what it was showing then, held until the pointer leaves.
+    /// `None` when the preview follows the list as usual.
+    pub(crate) preview_hold: Option<Option<(PathBuf, arke_core::Entry)>>,
     /// The preview pane's edge, which this pane drags (`preview.rs` keeps it).
     preview_edge: preview::PaneEdge,
     /// Cloud sync states of the current folder (`explorer/cloud.rs`).
@@ -1417,6 +1420,7 @@ impl Explorer {
             hover,
             pinned_preview: None,
             pin_ctrl: false,
+            preview_hold: None,
             preview_edge: preview::PaneEdge::default(),
             cloud: cloud::CloudStates::default(),
             measured: view::Measured::new(),

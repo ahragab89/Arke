@@ -510,6 +510,11 @@ impl Explorer {
                     }),
                 )
                 .a11y(gpui::Role::Region, t!("settings.preview"))
+                // The pointer on the preview freezes it: it keeps showing what it shows until the
+                // pointer leaves, whatever the list does (no pin needed for that).
+                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                    this.preview_hover(*hovered, cx);
+                }))
                 .when_some(
                     description,
                     gpui::StatefulInteractiveElement::aria_description,
