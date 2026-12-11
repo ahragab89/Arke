@@ -358,3 +358,43 @@ Shot $a.window 'p20-quicklook-mid'
 [W]::Key(0x1B)
 Start-Sleep 1
 Stop-Process -Id $a.proc.Id -Force
+
+# ── A tall picture in the pane: the whole of it, never cropped, with its bar ─────────────────────
+# The picture is 715 x 1280, the size of the one he sent, and every 100 pixels is a labelled band
+# with TOP and BOTTOM spelled out: a cropped picture loses a band at once, and the shot says so
+# without anyone having to measure it.
+$tall = Join-Path $root 'tall'
+New-Item -ItemType Directory -Force $tall | Out-Null
+$picture = New-Object Drawing.Bitmap 715, 1280
+$pg = [Drawing.Graphics]::FromImage($picture)
+$pg.Clear([Drawing.Color]::White)
+$band = New-Object Drawing.Font 'Segoe UI', 30, ([Drawing.FontStyle]::Bold)
+$white = New-Object Drawing.SolidBrush ([Drawing.Color]::White)
+for ($y = 0; $y -lt 1280; $y += 100) {
+  $c = if ((($y / 100) % 2) -eq 0) { [Drawing.Color]::FromArgb(255, 37, 99, 235) } else { [Drawing.Color]::FromArgb(255, 234, 88, 12) }
+  $pg.FillRectangle((New-Object Drawing.SolidBrush $c), 0, $y, 715, 100)
+  $pg.DrawString("y $y", $band, $white, 24, ($y + 24))
+}
+$pg.DrawString('TOP 0', $band, [Drawing.Brushes]::Black, 24, 2)
+$pg.DrawString('BOTTOM 1280', $band, [Drawing.Brushes]::Black, 24, 1236)
+$pg.Dispose()
+$picture.Save((Join-Path $tall 'tall.png'), [Drawing.Imaging.ImageFormat]::Png)
+$picture.Dispose()
+Log 'tall picture written (715 x 1280)'
+
+$t = Start-Arke $tall $false
+# No browser page to wait for here: a picture is read by the app itself.
+FastShot $t.window 'p21-picture-tall'
+# The pointer onto the picture: its bar shows over the bottom of the pane, and the picture still
+# fits the room above it.
+PanePoint $t.window
+Start-Sleep 1
+FastShot $t.window 'p22-picture-bar'
+Stop-Process -Id $t.proc.Id -Force
+Start-Sleep 2
+
+# ── A PDF page at the pane's width, one page at a time ──────────────────────────────────────────
+$w = Start-Arke $twelve $true
+Shot $w.window 'p23-pdf-width'
+Stop-Process -Id $w.proc.Id -Force
+Start-Sleep 2
