@@ -10,7 +10,8 @@ use gpui::{App, Context, KeyDownEvent, KeyUpEvent, MouseDownEvent, Pixels, Scrol
 
 use super::menu::archive::is_archive;
 use super::{
-    AppEvent, CursorFirst, CursorLast, CursorLeft, CursorNext, CursorPrev, CursorRight, Escape,
+    AppEvent, CursorFirst, CursorLast, CursorLeft, CursorNext, CursorPrev, CursorRight, DismissLook,
+    Escape,
     Explorer, ExplorerEvent, ExtendFirst, ExtendLast, ExtendLeft, ExtendNext, ExtendPageDown,
     ExtendPageUp, ExtendPrev, ExtendRight, GoUp, MoveLeft, MoveRight, OpenInNewTab, OpenInSplit,
     OpenLocation, OpenSelected, SelectAll, SelectFirst, SelectLast, SelectNext, SelectPageDown,
@@ -642,6 +643,15 @@ impl Explorer {
             self.selection.clear();
         }
         cx.notify();
+    }
+
+    /// F5: Quick Look goes, and nothing else does. Refresh in a file manager reloads the folder,
+    /// and this build reloads nothing - so the key closes the preview he is done with and leaves
+    /// his selection where it is.
+    pub(super) fn dismiss_look(&mut self, _: &DismissLook, _: &mut Window, cx: &mut Context<Self>) {
+        if self.quick_look.open {
+            self.toggle_quick_look(cx);
+        }
     }
 
     pub(super) fn open_selected(

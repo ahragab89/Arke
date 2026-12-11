@@ -174,6 +174,10 @@ actions!(
         /// key can be changed or cleared.
         SpacePreview,
         Escape,
+        /// F5 with Quick Look up closes it, the way the refresh key closes a preview he is done
+        /// with. With nothing open it does nothing: F5 in a file manager reloads the folder, and
+        /// this build reloads nothing, so it must not clear his selection instead.
+        DismissLook,
         OpenSelected,
         OpenInNewTab,
         /// The folder under the cursor opens in the other side of a split tab, splitting it first
@@ -271,6 +275,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("space", SpacePreview, list),
         KeyBinding::new("shift-space", SpacePreview, list),
         KeyBinding::new("escape", Escape, list),
+        KeyBinding::new("f5", DismissLook, list),
         KeyBinding::new("enter", OpenSelected, list),
         KeyBinding::new("ctrl-enter", OpenInNewTab, list),
         KeyBinding::new("alt-enter", ShowProperties, list),
