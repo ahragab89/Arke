@@ -73,7 +73,8 @@ fn run(hwnd: HWND) {
     let shown = |taskbar: &ITaskbarList3, icon: HICON| {
         let text: Vec<u16> = "Arke\0".encode_utf16().collect();
         // SAFETY: the window outlives the call; the icon is owned by this thread.
-        unsafe { taskbar.SetOverlayIcon(hwnd, icon, windows::core::PCWSTR(text.as_ptr())) };
+        // Best effort: a taskbar that refuses the dot is a taskbar without a dot.
+        let _ = unsafe { taskbar.SetOverlayIcon(hwnd, icon, windows::core::PCWSTR(text.as_ptr())) };
     };
     loop {
         // SAFETY: no arguments; returns the window the user is working in, if any.
