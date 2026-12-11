@@ -1,0 +1,30 @@
+name: lock refresh
+# Brings Cargo.lock back in step with the tree, once, deliberately: the sync to upstream 0.12.3 left
+# it behind, and every job that runs with --locked refuses to start until it is regenerated. The
+# file is uploaded rather than committed here, so the change lands as its own reviewed commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: lock-refresh
+          save-if: false
+      - name: Regenerate the lock
+        run: |
+          cargo generate-lockfile
+          git --no-pager diff --stat Cargo.lock || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Cargo.lock
+          path: Cargo.lock
