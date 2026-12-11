@@ -534,7 +534,9 @@ FastShot $k.window 'p52-pdf-card-pointer-inside'
 Start-Sleep 3
 FastShot $k.window 'p53-pdf-card-page-middle'
 # Off the card and off the row: now it closes, which is the other half of the same behaviour.
-[W]::MoveTo($krow.x, $krow.y + 320)
+# The card is most of the window, so off the card means the far corner of the window, not a spot
+# just below the row: a pointer still inside the card's box keeps it, as it should.
+[W]::MoveTo([int]($kf.l + ($kf.r - $kf.l) * 0.94), [int]($kf.t + ($kf.b - $kf.t) * 0.94))
 Start-Sleep 3
 FastShot $k.window 'p54-pdf-card-closed'
 Stop-Process -Id $k.proc.Id -Force
@@ -565,7 +567,7 @@ foreach ($step in @(@(30, 10), @(70, 30), @(140, 60), @(220, 90))) {
 }
 Start-Sleep 3
 FastShot $n.window 'p57-image-card-pointer-inside'
-[W]::MoveTo($irow.x, $irow.y + 320)
+[W]::MoveTo([int]($nf.l + ($nf.r - $nf.l) * 0.94), [int]($nf.t + ($nf.b - $nf.t) * 0.94))
 Start-Sleep 3
 FastShot $n.window 'p58-image-card-closed'
 Stop-Process -Id $n.proc.Id -Force
