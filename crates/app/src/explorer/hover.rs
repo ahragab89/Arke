@@ -124,6 +124,10 @@ pub(crate) struct Hover {
     space_held: bool,
     /// The timer waiting out the delay, or closing after the pointer left.
     timer: Option<Task<()>>,
+    /// Asks where the pointer is while the card is up. The card's body can be another window's
+    /// surface - a PDF page - and a pointer that leaves it through that surface is reported to
+    /// nobody, so the card would stay up until he clicked something. This is what notices.
+    watch: Option<Task<()>>,
     /// The item whose card the user closed by hand: the card stays away from it while the
     /// pointer rests there, instead of opening again a moment later.
     dismissed: Option<PathBuf>,
@@ -158,6 +162,7 @@ impl Hover {
             parent: None,
             looking: None,
             timer: None,
+            watch: None,
             pane,
             held: false,
             blocked: None,
@@ -415,7 +420,73 @@ impl Explorer {
         // The pane sizes its content from its props: the card's width, before it reads the item.
         self.push_preview_props(cx);
         self.preview.update(cx, |p, cx| p.show(path, entry, cx));
+        self.hover_watch_start(window, cx);
         cx.notify();
+    }
+
+    /// Asks where the pointer is, a few times a second, for as long as the card is up.
+    fn hover_watch_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.hover.watch = Some(cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(120))
+                    .await;
+                let keep = this.update_in(cx, |this, window, cx| this.hover_watch(window, cx));
+                if !matches!(keep, Ok(true)) {
+                    break;
+                }
+            }
+        }));
+    }
+
+    /// One look at the pointer while the card is up: on the card it stays, off it the grace
+    /// starts and the card closes as it always does. Says whether to keep asking.
+    fn hover_watch(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.hover.is_visible() || self.quick_look.open {
+            return false;
+        }
+        // Pinned: it stays where it is until the pin or its Close takes it down.
+        if self.hover.held {
+            return true;
+        }
+        let at = window.mouse_position();
+        if self.hover.holds_pointer(at, window) {
+            // On the card, whether or not the card's own hover ever said so: its box is the
+            // honest test, and the page inside it reports nothing.
+            self.hover.on_card = true;
+            self.hover.timer = None;
+            return true;
+        }
+        // Only the case the events cannot see is left: the card believed the pointer was on it,
+        // and the pointer is off it now. A pointer that never went onto the card is the list's
+        // business - the row it rests on starts and cancels the card as it always did, and a
+        // card that closed itself under a resting pointer would be worse than one that sticks.
+        if !self.hover.on_card {
+            return true;
+        }
+        // Off the card, and a row of the list has the pointer: its own delay runs, and moving
+        // from the card to another item is how he looks at the next one.
+        self.hover.on_card = false;
+        if self.hover.pending.is_some() {
+            self.hover.timer = None;
+            return true;
+        }
+        // Off the card and off every row: the grace, then the card goes. Started once, so a
+        // pointer that comes back onto the card before it runs out keeps it.
+        if self.hover.timer.is_none() {
+            self.hover.timer = Some(cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(HOVER_GRACE).await;
+                let _ = this.update_in(cx, |this, window, cx| {
+                    if !this.hover.on_card
+                        && this.hover.pending.is_none()
+                        && !this.hover.holds_pointer(window.mouse_position(), window)
+                    {
+                        this.hover_close(cx);
+                    }
+                });
+            }));
+        }
+        true
     }
 
     /// The card's corner was dragged to `at`: the card takes that size and keeps it for the
@@ -533,6 +604,7 @@ impl Explorer {
         }
         self.hover.pending = None;
         self.hover.timer = None;
+        self.hover.watch = None;
         self.hover.on_card = false;
         self.hover.parent = None;
         self.hover.looking = None;

@@ -543,21 +543,15 @@ Start-Sleep 2
 # ── A picture in the hover card: the same pointer move, the same rule ───────────────────────────
 # A picture is drawn by the app rather than by another window, but the rule he asked for is the
 # same one: the card holds while the pointer is on it, and goes when the pointer leaves it.
-$cardpng = Join-Path $root 'cardpng'
-New-Item -ItemType Directory -Force $cardpng | Out-Null
-Copy-Item (Join-Path $tall 'tall.png') (Join-Path $cardpng 'a-tall.png') -Force
-$bmp2 = New-Object Drawing.Bitmap 800, 600
-$pg2 = [Drawing.Graphics]::FromImage($bmp2)
-$pg2.Clear([Drawing.Color]::FromArgb(255, 22, 101, 52))
-$pg2.DrawString('SECOND', (New-Object Drawing.Font 'Segoe UI', 90, ([Drawing.FontStyle]::Bold)), [Drawing.Brushes]::White, 120, 240)
-$pg2.Dispose(); $bmp2.Save((Join-Path $cardpng 'b-green.png'), [Drawing.Imaging.ImageFormat]::Png); $bmp2.Dispose()
-Log 'card pictures written (715 x 1280 and 800 x 600)'
+# The picture goes in the same folder as the two PDFs, as a short name: a folder of its own came
+# up with no rows at all in the last run, and a row that is not there cannot be hovered.
+Copy-Item (Join-Path $tall 'tall.png') (Join-Path $cardpdf 'c-tall.png') -Force
+Log 'the tall picture is in the PDF folder as c-tall.png'
 
-$n = Start-Arke $cardpng $false
-[W]::Key(0x28)
+$n = Start-Arke $cardpdf $false
 Start-Sleep 3
 FastShot $n.window 'p55-image-card-before'
-$irow = RowPoint $n.window 'a-tall.png'
+$irow = RowPoint $n.window 'c-tall.png'
 if ($null -eq $irow) { throw 'the tall picture has no row in the list' }
 $nf = [W]::Frame($n.window)
 [W]::MoveTo([int]($nf.l + ($nf.r - $nf.l) * 0.80), [int]($nf.t + ($nf.b - $nf.t) * 0.40))
