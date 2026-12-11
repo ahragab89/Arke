@@ -77,6 +77,9 @@ pub(super) struct VideoView {
     /// Gives up on a video that stops making progress; dropped with the view.
     _watchdog: Option<gpui::Task<()>>,
     controls: Controls,
+    /// The picture fills the stage, cropping the edges when the aspect differs: no black bands
+    /// down the sides. Off, the whole frame shows inside the stage.
+    fill: bool,
     seek: Rc<Track>,
     volume: Rc<Track>,
     /// The pointer is over the sound button: its volume slider shows.
@@ -279,6 +282,7 @@ impl PreviewPane {
             status,
             _reports: reports,
             _watchdog: watchdog,
+            fill: true,
             controls: Controls {
                 shown: true,
                 fading: false,
@@ -774,6 +778,19 @@ impl PreviewPane {
         self.video_set_rate(rate, cx);
     }
 
+    /// The bar's Fit/Fill: the picture fills the stage, cropping the edges when its aspect
+    /// differs from the stage's, or keeps its whole frame inside it with the bands around it.
+    fn video_toggle_fill(&mut self, cx: &mut Context<Self>) {
+        let Some(view) = self.previewer.video.as_mut() else {
+            return;
+        };
+        view.fill = !view.fill;
+        if let Some(session) = &view.session {
+            session.send(Command::Fill { fill: view.fill });
+        }
+        cx.notify();
+    }
+
     fn video_toggle_mute(&mut self, cx: &mut Context<Self>) {
         let muted = !self.previewer.sound.muted;
         let Some((session, _)) = self.playing_video() else {
@@ -970,6 +987,18 @@ impl PreviewPane {
                     }),
                 )
             }))
+            .child(player_text_button(
+                "ql-video-fill",
+                if view.fill {
+                    t!("preview.video_fit").to_string()
+                } else {
+                    t!("preview.video_fill").to_string()
+                },
+                t!("preview.video_fill_tip").to_string(),
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.video_toggle_fill(cx);
+                }),
+            ))
             .child(player_button(
                 "ql-video-fold",
                 Icon::ChevronDown,

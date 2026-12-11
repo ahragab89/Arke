@@ -108,6 +108,11 @@ pub(crate) enum Command {
     Rate {
         rate: f64,
     },
+    /// Fills the surface with the picture, cropping the edges when the aspect differs (`true`),
+    /// or keeps the whole frame inside it with the bands around it (`false`).
+    Fill {
+        fill: bool,
+    },
     /// Stops and closes the video.
     Close,
 }
@@ -521,6 +526,7 @@ fn serve<P: HostPlayer>(
                     Command::Volume { level } => player.set_volume(level),
                     Command::Mute { muted } => player.set_muted(muted),
                     Command::Rate { rate } => player.set_rate(rate),
+                    Command::Fill { fill } => player.set_fill(fill),
                     Command::Open { .. } | Command::Close => {}
                 }
             }

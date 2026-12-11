@@ -4132,3 +4132,12 @@ preview.image_hide_bar:
 preview.image_show_bar:
   en: Show the picture's controls
   ar: "إظهار أدوات الصورة"
+preview.video_fill:
+  en: "Fill"
+  ar: "ملء"
+preview.video_fit:
+  en: "Fit"
+  ar: "احتواء"
+preview.video_fill_tip:
+  en: "Fill the preview with the picture, or fit the whole frame inside it"
+  ar: "ملء المعاينة بالصورة، أو احتواء الإطار كله بداخلها"
