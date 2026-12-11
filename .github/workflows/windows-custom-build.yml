@@ -47,7 +47,9 @@ jobs:
       # floats in a black field.
       # 5.3.5: the hover card goes when Quick Look opens, and Quick Look's own card is not left
       # standing under a page surface that nothing can click away.
-      ARKE_VERSION: "5.3.5"
+      # 5.3.6: Quick Look carries the controls he asked for - a pin that keeps it up, F5 and
+      # Escape to dismiss it, a visible edge to drag - and no browser surface may stand over it.
+      ARKE_VERSION: "5.3.6"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
