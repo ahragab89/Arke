@@ -37,7 +37,10 @@ jobs:
       # 5.3.2 leaves the arrows to a video in the hover card instead of the file list, keeps the card
       # up while the pointer moves across it, and stops carrying the second video engine in the exe:
       # libmpv is fetched once, against a pinned hash, the first time a file needs it (109 -> 62 MB).
-      ARKE_VERSION: "5.3.2"
+      # 5.3.3 is an Arke of its own beside the upstream one: settings, index, log and cache under
+      # %LOCALAPPDATA%\ArkeInstinct, a resident pipe named after where its exe is, and the green
+      # dot on the icon that pulses on the taskbar while its window is not the one in use.
+      ARKE_VERSION: "5.3.3"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
