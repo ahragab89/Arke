@@ -251,8 +251,7 @@ impl PreviewPane {
             .left(origin.x)
             .top(origin.y)
             .w(content.width)
-            .h(content.height)
-            .rounded(theme::r_8());
+            .h(content.height);
         let picture_area = div()
             .id("pane-image-area")
             .debug_selector(|| "pane-image-area".into())

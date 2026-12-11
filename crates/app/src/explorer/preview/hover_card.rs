@@ -89,7 +89,7 @@ impl PreviewPane {
             .size_full()
             .flex()
             .flex_col()
-            .rounded(theme::r_12())
+            // No frame and no rounded corners: the card's shadow alone sets it off the desktop.
             .bg(theme::overlay())
             .shadow(theme::elev_3())
             .overflow_hidden()

@@ -462,10 +462,10 @@ impl PreviewPane {
                     .w(w)
                     .h(h)
                     .flex_none()
-                    .rounded(theme::r_4())
                     .overflow_hidden()
+                    // No frame around the page: it sits flat on the pane (raised, only the
+                    // shadow that says it is floating over it).
                     .when(raised, |d| d.shadow(theme::elev_float()))
-                    .when(!raised, |d| d.border_1().border_color(theme::line()))
                     .child(
                         img(Arc::clone(&render.image))
                             .size_full()
