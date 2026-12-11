@@ -232,19 +232,30 @@ $VK_RIGHT = 0x27; $VK_END = 0x23
 
 # Space belongs to the file list, not to the browser page: with the pointer on the pane the key
 # goes to the page and Quick Look never opens, which is why every shot that meant to show Quick
-# Look showed the pane. The pointer goes onto the list and clicks it first, which gives the list
-# the focus the key needs.
+# Look showed the pane. The list is given the focus through the accessibility tree, not by a
+# click: a click on the row that is already selected opens its rename box, and the Space that
+# follows renames the file instead of opening Quick Look.
 function ListPoint($window) {
-  $f = [W]::Frame($window)
-  $x = [int]($f.l + ($f.r - $f.l) * 0.18)
-  $y = [int]($f.t + ($f.b - $f.t) * 0.30)
   [W]::SetForegroundWindow($window) | Out-Null
   Start-Sleep 1
-  [W]::MoveTo($x, $y)
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $cond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::List)
+  $list = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($null -eq $list) {
+    # No list to focus: the pointer goes into the empty part of the listing, below the rows.
+    $f = [W]::Frame($window)
+    [W]::MoveTo([int]($f.l + ($f.r - $f.l) * 0.18), [int]($f.t + ($f.b - $f.t) * 0.80))
+    Start-Sleep 1
+    [W]::Click()
+    Start-Sleep 1
+    Log 'no list control: the pointer went into the empty part of the listing'
+    return
+  }
+  try { $list.SetFocus() } catch { Log "the list would not take the focus: $_" }
   Start-Sleep 1
-  [W]::Click()
-  Start-Sleep 1
-  Log "pointer on the list at $x,$y"
+  Log "the list has the focus: $($list.Current.Name)"
 }
 
 # Two pages at a time, twelve pages: (1,2), then (3,4), then (5,6).
