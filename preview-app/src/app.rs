@@ -636,10 +636,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// The window's handle, from Slint: it is the window the loop just made.
 fn window_handle(ui: &AppWindow) -> Result<HWND, Box<dyn std::error::Error>> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    let handle = ui
-        .window()
-        .window_handle()
-        .ok_or("the window has no handle")?;
+    let handle = ui.window().window_handle();
     let winit = handle
         .winit_window_handle()
         .ok_or("the window is not a winit one")?;
