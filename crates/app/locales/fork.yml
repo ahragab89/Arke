@@ -541,11 +541,11 @@ layout.pin:
   en: "Pin the preview"
   ar: "تثبيت المعاينة"
 ctx.pin_preview:
-  en: "Pin the preview: it keeps this item while the cursor moves and the folder changes (P)"
-  ar: "تثبيت المعاينة: يبقى هذا العنصر مع تحرك المؤشر وتغيّر المجلد (P)"
+  en: "Pin the preview: it keeps this item while the cursor moves and the folder changes (Ctrl+P)"
+  ar: "تثبيت المعاينة: يبقى هذا العنصر مع تحرك المؤشر وتغيّر المجلد (Ctrl+P)"
 ctx.unpin_preview:
-  en: "Unpin the preview: it follows the cursor again (P)"
-  ar: "إلغاء تثبيت المعاينة: تعود لتتبع المؤشر (P)"
+  en: "Unpin the preview: it follows the cursor again (Ctrl+P)"
+  ar: "إلغاء تثبيت المعاينة: تعود لتتبع المؤشر (Ctrl+P)"
 settings.hover_pin_key:
   en: "Pin key"
   ar: "مفتاح التثبيت"

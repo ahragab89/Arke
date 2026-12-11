@@ -674,10 +674,10 @@ impl Default for Hover {
     }
 }
 
-/// The keys the preview's pin answers to, as Settings › Hover offers them: a letter, the same
-/// letter with Shift or Ctrl, or none. A plain letter is taken before the list's type-ahead, which
-/// would otherwise start a name match on it.
-pub(crate) const PIN_KEYS: [&str; 4] = ["p", "shift+p", "ctrl+p", "none"];
+/// The keys the preview's pin answers to, as Settings › Hover offers them, the default first. A
+/// plain letter is taken before the list's type-ahead, which would otherwise start a name match on
+/// it, so Ctrl+P is the default and a bare letter is a choice he makes himself.
+pub(crate) const PIN_KEYS: [&str; 4] = ["ctrl+p", "p", "shift+p", "none"];
 
 /// How large the hover card is: the box it is drawn in, in logical pixels (scaled by the UI
 /// scale when drawn).

@@ -84,9 +84,9 @@ pub(super) fn draw(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> Vec<AnyEle
             choice(
                 "hover-pin-key",
                 &[
-                    (PIN_KEYS[0].to_owned(), Cow::Borrowed("P")),
-                    (PIN_KEYS[1].to_owned(), Cow::Borrowed("Shift+P")),
-                    (PIN_KEYS[2].to_owned(), Cow::Borrowed("Ctrl+P")),
+                    (PIN_KEYS[0].to_owned(), Cow::Borrowed("Ctrl+P")),
+                    (PIN_KEYS[1].to_owned(), Cow::Borrowed("P")),
+                    (PIN_KEYS[2].to_owned(), Cow::Borrowed("Shift+P")),
                     (PIN_KEYS[3].to_owned(), t!("settings.hover_pin_key_none")),
                 ],
                 s.hover.pin_key.clone(),
