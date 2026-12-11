@@ -52,7 +52,7 @@ pub(crate) struct PanePages {
     scroll: UniformListScrollHandle,
     /// Height to width of the slots, from the first page shown: fixed, so the list keeps its
     /// height when Quick Look turns pages
-    aspect: Option<f32>,
+    pub(super) aspect: Option<f32>,
     /// Box (device pixels) the slots were last laid out for
     target: (u32, u32),
     /// Rendered pages and the box each was rendered for (an older box stands in after a resize)
