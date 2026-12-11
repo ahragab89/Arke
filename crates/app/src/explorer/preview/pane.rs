@@ -45,6 +45,8 @@ use crate::theme;
 pub(crate) struct PreviewProps {
     /// Quick Look is open.
     pub(crate) look_open: bool,
+    /// Quick Look is pinned by its own button: a click outside it leaves it up.
+    pub(crate) look_pinned: bool,
     /// Quick Look was dismissed and fades out: the animation id of its ghost.
     pub(crate) look_leaving: Option<gpui::ElementId>,
     /// The window's size and scale factor.
@@ -91,6 +93,8 @@ pub(crate) enum PreviewEvent {
     Step { forward: bool },
     /// Quick Look's Close, or a click on the veil around it.
     CloseLook,
+    /// The pin on Quick Look's bar was pressed: keep the card up against clicks outside it.
+    PinLook,
     /// The hover card's Pin: the item it shows opens in a window of its own that stays open
     /// (`preview/pin.rs`).
     PinHover,

@@ -694,11 +694,11 @@ impl PreviewPane {
                     .child(super::super::view::buttons::ghost_button_keyed(
                         "quick-look-pin",
                         crate::assets::Icon::Pin,
-                        self.quick_look.held,
+                        self.props.look_pinned,
                         "Keep it up when a click lands outside it".to_string(),
                         "",
-                        cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.toggle_quick_look_pin(cx);
+                        cx.listener(|_, _: &ClickEvent, _, cx| {
+                            cx.emit(PreviewEvent::PinLook);
                             cx.stop_propagation();
                         }),
                     ))

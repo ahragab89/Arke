@@ -550,6 +550,7 @@ impl Explorer {
     fn preview_props(&self, cx: &mut App) -> PreviewProps {
         PreviewProps {
             look_open: self.quick_look.open,
+            look_pinned: self.quick_look.held,
             look_leaving: self
                 .quick_look
                 .closing
@@ -675,6 +676,7 @@ impl Explorer {
             }
             PreviewEvent::Step { forward } => self.look_step(*forward, cx),
             PreviewEvent::CloseLook => self.close_quick_look(cx),
+            PreviewEvent::PinLook => self.toggle_quick_look_pin(cx),
             PreviewEvent::PinHover => self.hover_pin(cx),
             PreviewEvent::CloseHover => self.hover_dismiss(cx),
             PreviewEvent::HoverChild { dir, name } => {
