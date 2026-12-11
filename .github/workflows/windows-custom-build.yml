@@ -40,7 +40,12 @@ jobs:
       # 5.3.3 is an Arke of its own beside the upstream one: settings, index, log and cache under
       # %LOCALAPPDATA%\ArkeInstinct, a resident pipe named after where its exe is, and the green
       # dot on the icon that pulses on the taskbar while its window is not the one in use.
-      ARKE_VERSION: "5.3.3"
+      # 5.3.4 keeps the hover card up while the pointer is on it: a PDF page there is another
+      # window's surface, so the list never hears the pointer arrive, and the card's own box is
+      # what holds it. And Quick Look takes the shape of what it shows - one page's for a page,
+      # two pages' for a spread, a picture's for a picture - instead of the window's, so nothing
+      # floats in a black field.
+      ARKE_VERSION: "5.3.4"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
