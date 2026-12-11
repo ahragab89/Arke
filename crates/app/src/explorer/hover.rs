@@ -690,12 +690,12 @@ impl Explorer {
                                     return;
                                 }
                                 let sign = if key == "left" { -1. } else { 1. };
-                                let seeked = if event.keystroke.modifiers.control {
+                                let moved = if event.keystroke.modifiers.control {
                                     this.video_seek_ctrl_by(sign, cx)
                                 } else {
                                     this.video_seek_plain_by(sign, cx)
                                 };
-                                if seeked {
+                                if moved {
                                     cx.stop_propagation();
                                 }
                             },
