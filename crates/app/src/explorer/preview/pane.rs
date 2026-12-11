@@ -161,6 +161,11 @@ impl PreviewPane {
         }
     }
 
+    /// Whether a video is open here: playing, paused, or still on its way to its first frame.
+    pub(crate) fn video_open(&self) -> bool {
+        self.previewer.video.is_some()
+    }
+
     /// The pane's state the preview draws from changed, or may have: redraws only if it did.
     pub(in crate::explorer) fn set_props(&mut self, props: PreviewProps, cx: &mut Context<Self>) {
         // Quick Look closed: the next time it opens, it opens on another first item.

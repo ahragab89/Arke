@@ -456,6 +456,11 @@ impl Explorer {
         if !self.hover.is_visible() || self.hover.on_card {
             return;
         }
+        // A video open in the card is being watched: moving the pointer must not take it down.
+        // It goes when he moves to another item (whose own card replaces it) or closes it.
+        if self.video_open(cx) {
+            return;
+        }
         self.hover.timer = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOVER_GRACE).await;
             let _ = this.update_in(cx, |this, _window, cx| {
@@ -676,6 +681,25 @@ impl Explorer {
                         // The list under it takes neither the wheel nor the pointer while the card
                         // is up: it belongs to the card, which closes when the pointer leaves both.
                         .occlude()
+                        // A video open in the card owns the arrows here too, whether the focus
+                        // sits on the card or back on the list under it.
+                        .on_key_down(cx.listener(
+                            |this, event: &gpui::KeyDownEvent, _, cx| {
+                                let key = event.keystroke.key.as_str();
+                                if !matches!(key, "left" | "right") || !this.video_open(cx) {
+                                    return;
+                                }
+                                let sign = if key == "left" { -1. } else { 1. };
+                                let seeked = if event.keystroke.modifiers.control {
+                                    this.video_seek_ctrl_by(sign, cx)
+                                } else {
+                                    this.video_seek_plain_by(sign, cx)
+                                };
+                                if seeked {
+                                    cx.stop_propagation();
+                                }
+                            },
+                        ))
                         .on_hover(cx.listener(
                             |this, hovered: &bool, window, cx| {
                                 this.hover_card_hover(*hovered, window, cx);

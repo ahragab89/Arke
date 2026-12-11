@@ -398,3 +398,62 @@ $w = Start-Arke $twelve $true
 Shot $w.window 'p23-pdf-width'
 Stop-Process -Id $w.proc.Id -Force
 Start-Sleep 2
+
+# ── A video in the hover card: the arrows seek inside it, and moving the pointer keeps it ───────
+# The clip is 20 seconds of testsrc, which draws its own running clock, so a seek shows in the shot
+# as the clock jumping. Three pictures sit after it in the same folder: an arrow that moves the
+# list instead of seeking shows at once, because the card would turn into a picture.
+$video = Join-Path $root 'video'
+New-Item -ItemType Directory -Force $video | Out-Null
+& ffmpeg -y -loglevel error -f lavfi -i 'testsrc=size=1280x720:rate=30' -t 20 -pix_fmt yuv420p (Join-Path $video 'a-clip.mp4')
+if ($LASTEXITCODE -ne 0) { throw 'ffmpeg did not write the test clip' }
+foreach ($n in @('b', 'c', 'd')) {
+  $bmp = New-Object Drawing.Bitmap 800, 600
+  $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.Clear([Drawing.Color]::FromArgb(255, 37, 99, 235))
+  $f = New-Object Drawing.Font 'Segoe UI', 90, ([Drawing.FontStyle]::Bold)
+  $g.DrawString($n.ToUpper(), $f, [Drawing.Brushes]::White, 300, 240)
+  $g.Dispose(); $bmp.Save((Join-Path $video "$n.png"), [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+}
+Log 'test clip written (1280x720, 20s) with three pictures after it'
+
+# A row in the list, by the name it gives a screen reader: its box, so the pointer can rest on it.
+function RowPoint($window, [string] $name) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+  $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($null -eq $el) { Log "no row named $name"; return $null }
+  $r = $el.Current.BoundingRectangle
+  return @{ x = [int]($r.X + $r.Width / 2); y = [int]($r.Y + $r.Height / 2) }
+}
+
+$v = Start-Arke $video $false
+$row = RowPoint $v.window 'a-clip.mp4'
+if ($null -eq $row) { throw 'the clip has no row in the list' }
+[W]::MoveTo($row.x, $row.y)
+Start-Sleep 3
+FastShot $v.window 'p30-video-card'
+# Right seeks 2 seconds forward: the clock in the clip jumps, and the list keeps the clip.
+[W]::Key(0x27)
+Start-Sleep 1
+FastShot $v.window 'p31-video-seek-right'
+[W]::Key(0x27)
+Start-Sleep 1
+FastShot $v.window 'p32-video-seek-right-2'
+# Ctrl+Right is the 5 second step.
+[W]::Combo(0x11, 0x27)
+Start-Sleep 1
+FastShot $v.window 'p33-video-seek-ctrl'
+# The pointer moves inside the card: the video has to stay.
+[W]::MoveTo($row.x + 24, $row.y + 8)
+Start-Sleep 1
+[W]::MoveTo($row.x + 60, $row.y + 20)
+Start-Sleep 2
+FastShot $v.window 'p34-video-after-mouse-move'
+# And the seek still lands after the pointer has moved.
+[W]::Key(0x27)
+Start-Sleep 1
+FastShot $v.window 'p35-video-seek-after-move'
+Log 'video card done'
+Stop-Process -Id $v.proc.Id -Force
+Start-Sleep 2

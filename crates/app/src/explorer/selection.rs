@@ -499,9 +499,17 @@ impl Explorer {
         self.cursor_step(self.vertical_step(Step::Next), w, cx);
     }
     pub(super) fn cursor_left(&mut self, _: &CursorLeft, w: &mut Window, cx: &mut Context<Self>) {
+        // A video that is open owns the arrows, Ctrl ones included: they seek by the Ctrl step
+        // instead of moving the cursor (and the preview) to another file.
+        if self.video_seek_ctrl_by(-1., cx) {
+            return;
+        }
         self.cursor_step(Step::Left, w, cx);
     }
     pub(super) fn cursor_right(&mut self, _: &CursorRight, w: &mut Window, cx: &mut Context<Self>) {
+        if self.video_seek_ctrl_by(1., cx) {
+            return;
+        }
         self.cursor_step(Step::Right, w, cx);
     }
     pub(super) fn cursor_first(&mut self, _: &CursorFirst, w: &mut Window, cx: &mut Context<Self>) {

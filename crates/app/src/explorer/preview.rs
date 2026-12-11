@@ -794,6 +794,35 @@ impl Explorer {
         self.preview.update(cx, |p, cx| p.sync_video(window, cx));
     }
 
+    /// A plain arrow while a video is open: the step Settings keeps for the plain pair. `sign` is
+    /// -1 for back and 1 for forward.
+    pub(super) fn video_seek_plain_by(&mut self, sign: f64, cx: &mut Context<Self>) -> bool {
+        let step = f64::from(
+            crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .video_seek_secs,
+        );
+        self.video_seek_by(sign * step, cx)
+    }
+
+    /// Ctrl with an arrow: the same seek, by the step Settings keeps for the Ctrl pair. `sign` is
+    /// -1 for back and 1 for forward.
+    pub(super) fn video_seek_ctrl_by(&mut self, sign: f64, cx: &mut Context<Self>) -> bool {
+        let step = f64::from(
+            crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .video_seek_ctrl_secs,
+        );
+        self.video_seek_by(sign * step, cx)
+    }
+
+    /// Whether a video is open in the preview (the pane, the card or Quick Look).
+    pub(super) fn video_open(&self, cx: &gpui::App) -> bool {
+        self.preview.read(cx).video_open()
+    }
+
     /// Left and Right in Quick Look on a playing video seek.
     pub(super) fn video_seek_by(&mut self, seconds: f64, cx: &mut Context<Self>) -> bool {
         self.preview
