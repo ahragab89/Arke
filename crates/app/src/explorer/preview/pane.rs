@@ -447,11 +447,6 @@ impl PreviewPane {
         } else {
             (fit.size.width, fit.size.height)
         };
-        log::info!(
-            "pdf page view: area={area:?} fit={:?} fill={fill} drawn={:?}",
-            fit.size,
-            (w, h)
-        );
         div()
             .size_full()
             .flex()
