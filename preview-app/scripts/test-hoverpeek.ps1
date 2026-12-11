@@ -176,7 +176,6 @@ if ($window) {
 }
 
 # hover the first tile (top-left of the listing, below the ribbon)
-$rect = New-Object RECT
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
