@@ -96,7 +96,12 @@ foreach ($o in $offsets) { [void]$sb.Append(("{0:D10} 00000 n `n" -f $o)) }
 $video = Join-Path $samples "sample-video.mp4"
 $ffmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue)
 if ($ffmpeg) {
-    & $ffmpeg.Source -y -f lavfi -i "testsrc=size=1280x720:rate=30:duration=12" -pix_fmt yuv420p -c:v libx264 -preset veryfast $video 2>$null
+    # Through Start-Process: ffmpeg writes its banner on stderr, and with $ErrorActionPreference
+    # 'Stop' a native command's stderr is an error, which ended the run before any shot was taken.
+    Start-Process -FilePath $ffmpeg.Source -Wait -NoNewWindow -PassThru `
+      -RedirectStandardError (Join-Path $env:TEMP 'hoverpeek-ffmpeg.err') `
+      -ArgumentList @('-y', '-f', 'lavfi', '-i', 'testsrc=size=1280x720:rate=30:duration=12',
+        '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', $video) | Out-Null
 } else {
     # No ffmpeg: use the Media Foundation sample encoder through the app itself
     # is not possible, so leave a note; the runner should install ffmpeg.
