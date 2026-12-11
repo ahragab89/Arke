@@ -637,10 +637,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 fn window_handle(ui: &AppWindow) -> Result<HWND, Box<dyn std::error::Error>> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let handle = ui.window().window_handle();
-    let winit = handle
-        .winit_window_handle()
-        .ok_or("the window is not a winit one")?;
-    match winit.window_handle()?.as_raw() {
+    // Slint's WindowHandle is the raw-window-handle 0.6 HasWindowHandle itself.
+    let raw = HasWindowHandle::window_handle(&handle)?;
+    match raw.as_raw() {
         RawWindowHandle::Win32(win32) => Ok(HWND(win32.hwnd.get() as *mut _)),
         _ => Err("the window is not a Windows one".into()),
     }
