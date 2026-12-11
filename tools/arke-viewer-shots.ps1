@@ -422,6 +422,19 @@ function RowPoint($window, [string] $name) {
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
   $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
   $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($null -eq $el) {
+    # A row's name can carry more than the file name (its size, say), so fall back to the first
+    # name that contains it, and log what the rows are so a miss says why.
+    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+      (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::ListItem)))
+    $names = @()
+    foreach ($it in $all) {
+      $n = $it.Current.Name; $names += $n
+      if ($n -like "*$name*") { $el = $it; break }
+    }
+    Log ("rows: " + ($names -join ' | '))
+  }
   if ($null -eq $el) { Log "no row named $name"; return $null }
   $r = $el.Current.BoundingRectangle
   return @{ x = [int]($r.X + $r.Width / 2); y = [int]($r.Y + $r.Height / 2) }
