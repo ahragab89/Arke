@@ -20,29 +20,83 @@ use windows::Win32::UI::WindowsAndMessaging::WindowFromPoint;
 
 use crate::win;
 
-pub fn path_under_point(p: POINT) -> Option<PathBuf> {
+/// Why the pointer is not over a file. Every step that says no names itself, so a run that raises
+/// no card says which one refused instead of leaving it to be guessed at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Probe {
+    NoWindow,
+    NotShell(String),
+    NoView,
+    NoItems(i32),
+    NoCell {
+        items: i32,
+        spacing: (i32, i32),
+        client: (i32, i32),
+        nearest: (i32, i32),
+    },
+    NoName,
+    Gone(PathBuf),
+}
+
+impl Probe {
+    pub fn describe(&self) -> String {
+        match self {
+            Probe::NoWindow => "no window under the pointer".to_string(),
+            Probe::NotShell(class) => {
+                format!("the window under the pointer is not a shell window: class {class:?}")
+            }
+            Probe::NoView => {
+                "the shell window list has no view for the window under the pointer".to_string()
+            }
+            Probe::NoItems(n) => format!("the view under the pointer lists {n} items"),
+            Probe::NoCell {
+                items,
+                spacing,
+                client,
+                nearest,
+            } => format!(
+                "no item cell under the pointer: {items} items, spacing {}x{}, pointer at {},{} in the view, nearest item {},{}",
+                spacing.0, spacing.1, client.0, client.1, nearest.0, nearest.1
+            ),
+            Probe::NoName => "the item under the pointer has no path".to_string(),
+            Probe::Gone(path) => {
+                format!("the item under the pointer is not on disk: {}", path.display())
+            }
+        }
+    }
+}
+
+pub fn probe(p: POINT) -> Result<PathBuf, Probe> {
     unsafe { inner(p) }
 }
 
-unsafe fn inner(p: POINT) -> Option<PathBuf> {
+pub fn path_under_point(p: POINT) -> Option<PathBuf> {
+    probe(p).ok()
+}
+
+unsafe fn inner(p: POINT) -> Result<PathBuf, Probe> {
     let under = WindowFromPoint(p);
     if under.is_invalid() {
-        return None;
+        return Err(Probe::NoWindow);
     }
     let root = win::root_window(under);
     if root.is_invalid() {
-        return None;
+        return Err(Probe::NoWindow);
     }
     let class = win::class_name(root);
     if !matches!(
         class.as_str(),
         "CabinetWClass" | "ExploreWClass" | "Progman" | "WorkerW"
     ) {
-        return None;
+        return Err(Probe::NotShell(class));
     }
 
-    let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_ALL).ok()?;
-    let count = windows.Count().ok()?;
+    let windows: IShellWindows =
+        CoCreateInstance(&ShellWindows, None, CLSCTX_ALL).map_err(|_| Probe::NoView)?;
+    let count = windows.Count().map_err(|_| Probe::NoView)?;
+    // The most useful refusal seen so far: a view that matched the window and had nothing under
+    // the pointer says more than a window with no view at all.
+    let mut reason = Probe::NoView;
     for i in 0..count {
         let index = VARIANT::from(i);
         let Ok(dispatch) = windows.Item(&index) else { continue };
@@ -62,6 +116,7 @@ unsafe fn inner(p: POINT) -> Option<PathBuf> {
 
         let Ok(items) = folder_view.ItemCount(SVGIO_ALLVIEW) else { continue };
         if items <= 0 {
+            reason = Probe::NoItems(items);
             continue;
         }
         let mut spacing = folder_view.GetDefaultSpacing().unwrap_or(POINT { x: 96, y: 96 });
@@ -72,9 +127,12 @@ unsafe fn inner(p: POINT) -> Option<PathBuf> {
             spacing.y = 96;
         }
 
-        // Nearest item whose cell holds the pointer.
+        // Nearest item whose cell holds the pointer, and the nearest item of all, so a miss can
+        // say how far off the pointer was instead of only that it missed.
         let mut best: Option<*mut ITEMIDLIST> = None;
         let mut best_distance = i32::MAX;
+        let mut nearest = (i32::MAX, i32::MAX);
+        let mut nearest_distance = i32::MAX;
         for index in 0..items {
             let Ok(pidl) = folder_view.Item(index) else { continue };
             if pidl.is_null() {
@@ -86,6 +144,10 @@ unsafe fn inner(p: POINT) -> Option<PathBuf> {
             };
             let dx = (client.x - position.x).abs();
             let dy = (client.y - position.y).abs();
+            if dx + dy < nearest_distance {
+                nearest_distance = dx + dy;
+                nearest = (position.x, position.y);
+            }
             if dx <= spacing.x && dy <= spacing.y && dx + dy < best_distance {
                 best_distance = dx + dy;
                 if let Some(old) = best.replace(pidl) {
@@ -96,8 +158,17 @@ unsafe fn inner(p: POINT) -> Option<PathBuf> {
             }
         }
 
-        let Some(pidl) = best else { continue };
+        let Some(pidl) = best else {
+            reason = Probe::NoCell {
+                items,
+                spacing: (spacing.x, spacing.y),
+                client: (client.x, client.y),
+                nearest,
+            };
+            continue;
+        };
         let mut result: Option<PathBuf> = None;
+        let mut failure = Probe::NoName;
         if let Ok(folder) = folder_view.GetFolder::<IShellFolder>() {
             let mut strret: STRRET = std::mem::zeroed();
             if folder
@@ -112,15 +183,21 @@ unsafe fn inner(p: POINT) -> Option<PathBuf> {
                         let path = PathBuf::from(text);
                         if path.exists() {
                             result = Some(path);
+                        } else {
+                            failure = Probe::Gone(path);
                         }
                     }
                 }
             }
         }
         CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
-        if result.is_some() {
-            return result;
+        match result {
+            Some(path) => return Ok(path),
+            None => {
+                reason = failure;
+                continue;
+            }
         }
     }
-    None
+    Err(reason)
 }

@@ -120,6 +120,9 @@ struct App {
     zoom: f32,
     last_probe: Instant,
     last_seen: Instant,
+    /// What the last probe made of the pointer. Logged only when it changes, so the log says why
+    /// no card came up without a line for every probe.
+    note: String,
     prefetch_target: Option<PathBuf>,
     seek_text_until: Option<Instant>,
     mpv_dll: PathBuf,
@@ -159,6 +162,7 @@ impl App {
             zoom: 1.0,
             last_probe: Instant::now() - PROBE,
             last_seen: Instant::now(),
+            note: String::new(),
             prefetch_target: None,
             seek_text_until: None,
             mpv_dll,
@@ -233,6 +237,7 @@ impl App {
         }
 
         let Some((px, py)) = hook::last_point() else {
+            self.note("the mouse hook has not reported a pointer yet".to_string());
             return;
         };
         let point = windows::Win32::Foundation::POINT { x: px, y: py };
@@ -251,24 +256,40 @@ impl App {
         }
         self.last_probe = Instant::now();
 
-        match shell::path_under_point(point) {
-            Some(path) => {
+        match shell::probe(point) {
+            Ok(path) => {
                 self.last_seen = Instant::now();
-                if Some(&path) != self.current.as_ref() {
-                    if !self.pinned {
-                        self.show_for(path);
-                    } else {
-                        // Pinned keeps what it has; only warm the next one.
-                        self.prefetch(&path);
-                    }
+                if Some(&path) == self.current.as_ref() {
+                    self.note(format!("showing {} already", path.display()));
+                } else if self.pinned {
+                    // Pinned keeps what it has; only warm the next one.
+                    self.note(format!("pinned: warming {}", path.display()));
+                    self.prefetch(&path);
+                } else if classify(&path) == Kind::Other {
+                    self.note(format!("not a kind this previews: {}", path.display()));
+                } else {
+                    self.note(format!("pointer on {}", path.display()));
+                    self.show_for(path);
                 }
             }
-            None => {
+            Err(why) => {
+                self.note(why.describe());
                 if !self.pinned && self.shown && self.last_seen.elapsed() > HIDE_AFTER {
+                    win::log("hide: the pointer left the item");
                     self.hide();
                 }
             }
         }
+    }
+
+    /// Says what the probe made of the pointer: once per change, so a run that raises no card
+    /// carries the step that said no without a line per probe.
+    fn note(&mut self, why: String) {
+        if self.note == why {
+            return;
+        }
+        win::log(&format!("probe: {why}"));
+        self.note = why;
     }
 
     /// Prepare a file while the pointer is still moving onto it.
@@ -295,6 +316,7 @@ impl App {
         if kind == Kind::Other {
             return;
         }
+        win::log(&format!("show: {} as {kind:?}", path.display()));
         self.current = Some(path.clone());
         self.kind = kind;
         self.gen = self.gen.wrapping_add(1);
@@ -589,6 +611,16 @@ impl App {
         self.place_near_cursor(w, h);
         win::show_window(self.hwnd);
         self.ui.window().request_redraw();
+        // Where the window really ended up: a card that is up but empty, or one that sits off the
+        // screen, looks the same as no card at all in a screenshot.
+        let r = win::window_rect(self.hwnd);
+        win::log(&format!(
+            "show: window {}x{} at {},{} (asked {w}x{h})",
+            r.right - r.left,
+            r.bottom - r.top,
+            r.left,
+            r.top
+        ));
         if self.by_mpv {
             if let Some(child) = self.child {
                 unsafe {
