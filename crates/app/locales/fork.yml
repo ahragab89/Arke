@@ -550,8 +550,8 @@ settings.hover_pin_key:
   en: "Pin key"
   ar: "مفتاح التثبيت"
 settings.hover_pin_key_desc:
-  en: "The key that pins the side preview, and lets it follow the cursor again. Space stays Quick Look's and the video's play/pause."
-  ar: "المفتاح الذي يثبّت لوحة المعاينة ويعيدها لتتبع المؤشر. المسافة تبقى للمعاينة السريعة وللتشغيل والإيقاف في الفيديو."
+  en: "The key that pins the side preview, and lets it follow the cursor again. Ctrl alone counts only when it comes up with nothing else pressed or clicked in between, so Ctrl+A, Ctrl+click and the rest still do their own job. Space stays Quick Look's and the video's play/pause."
+  ar: "المفتاح الذي يثبّت لوحة المعاينة ويعيدها لتتبع المؤشر. مفتاح Ctrl وحده يُحتسب فقط إذا رُفع دون أن يُضغط أو يُنقر أي شيء آخر في أثنائه، فتبقى Ctrl+A وCtrl+النقر وغيرهما لوظائفها. المسافة تبقى للمعاينة السريعة وللتشغيل والإيقاف في الفيديو."
 settings.hover_pin_key_none:
   en: "No key"
   ar: "بدون مفتاح"
