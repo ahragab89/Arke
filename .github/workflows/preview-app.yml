@@ -1,0 +1,73 @@
+name: preview app
+# Builds HoverPeek (preview-app/), runs its own one-command test, and keeps the screenshots and the
+# benchmark. Its own workflow and its own lockfile: nothing here touches Arke's build.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build and test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: preview-app
+          shared-key: preview-app
+      # ffmpeg writes the sample clip the test hovers; pdfium.dll is what draws a PDF page, and the
+      # app ships it beside the exe.
+      - name: ffmpeg
+        shell: pwsh
+        run: |
+          if (Get-Command ffmpeg -ErrorAction SilentlyContinue) { Write-Host 'ffmpeg present'; exit 0 }
+          choco install ffmpeg -y --no-progress
+          $dir = 'C:\ProgramData\chocolatey\bin'
+          $env:PATH = "$dir;$env:PATH"
+          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: pdfium
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-win-x64.tgz'
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\pdfium.tgz"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\pdfium" | Out-Null
+          tar -xzf "$env:RUNNER_TEMP\pdfium.tgz" -C "$env:RUNNER_TEMP\pdfium"
+          $dll = Get-ChildItem -Recurse "$env:RUNNER_TEMP\pdfium" -Filter pdfium.dll | Select-Object -First 1
+          if (-not $dll) { throw 'pdfium.dll is not in the archive' }
+          $dll | Select-Object FullName, Length
+      - name: Build
+        working-directory: preview-app
+        run: cargo build --release
+      - name: Stage
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force preview-app\dist | Out-Null
+          Copy-Item preview-app\target\release\hoverpeek.exe preview-app\dist\hoverpeek.exe
+          $dll = Get-ChildItem -Recurse "$env:RUNNER_TEMP\pdfium" -Filter pdfium.dll | Select-Object -First 1
+          Copy-Item $dll.FullName preview-app\dist\pdfium.dll
+          Get-ChildItem preview-app\dist | Select-Object Name, Length
+      - name: Test, with screenshots
+        shell: powershell
+        working-directory: preview-app
+        run: ./scripts/test-hoverpeek.ps1
+      - name: Bench
+        shell: pwsh
+        working-directory: preview-app
+        run: |
+          $samples = Join-Path $env:TEMP 'hoverpeek-samples'
+          Get-ChildItem $samples | Select-Object Name, Length
+          .\dist\hoverpeek.exe --bench $samples
+          if (Test-Path .\bench-report.md) { Get-Content .\bench-report.md }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: preview-app-${{ github.sha }}
+          path: |
+            preview-app/shots
+            preview-app/bench-report.md
+            preview-app/dist

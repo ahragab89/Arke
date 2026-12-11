@@ -1,0 +1,43 @@
+[package]
+name = "hoverpeek"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Standalone hover preview for Windows 10/11 - Rust + Slint, Media Foundation video with libmpv fallback, WIC images, swappable PDF engine, filesystem cache"
+license = "MIT"
+build = "build.rs"
+
+[dependencies]
+slint = "1"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Media_MediaFoundation",
+    "Win32_Media_KernelStreaming",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_SystemServices",
+    "Win32_System_SystemInformation",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Memory",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+libloading = "0.8"
+pdfium-render = "0.8"
+
+[build-dependencies]
+slint-build = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
