@@ -335,7 +335,7 @@ fn main() {
     delay_load();
 
     println!("cargo:rerun-if-changed=arke.rc");
-    println!("cargo:rerun-if-changed=assets/brand/arke.ico");
+    println!("cargo:rerun-if-changed=assets/brand/arke-badge.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -354,7 +354,9 @@ fn main() {
         .map(u32::to_string)
         .collect::<Vec<_>>()
         .join(",");
-    let icon = manifest.join("assets/brand/arke.ico");
+    // The icon with the green badge: this copy is meant to sit beside the upstream Arke, and the
+    // dot is what tells them apart on the taskbar, in the title bar and in Explorer.
+    let icon = manifest.join("assets/brand/arke-badge.ico");
     let template = std::fs::read_to_string(manifest.join("arke.rc"))
         .unwrap_or_else(|err| panic!("cannot read arke.rc: {err}"));
     let rc = template

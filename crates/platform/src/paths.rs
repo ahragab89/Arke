@@ -24,8 +24,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The folder name under each root.
-pub const APP_DIR: &str = "Arke";
+/// The folder name under each root. Not `Arke`: this copy runs beside the upstream Arke, and the
+/// two must never share settings, the index, the log or the cache. The name the app shows stays
+/// "Arke" - only where it keeps its files differs.
+pub const APP_DIR: &str = "ArkeInstinct";
 
 /// `%APPDATA%` itself (the roaming profile), for what lives outside Arke's folder, like the
 /// Start menu shortcuts.

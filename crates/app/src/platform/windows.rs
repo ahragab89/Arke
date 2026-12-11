@@ -2,6 +2,7 @@
 //! and the Windows code that needs the app. The rest of the Windows code is arke-platform's
 //! `windows` module, re-exported here so the app names it as before.
 
+pub(crate) mod badge;
 pub(crate) mod folder_com;
 pub(crate) mod folder_handler;
 pub(crate) mod machine_class;
@@ -14,7 +15,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use arke_core::wide;
-use windows::Win32::Foundation::{FILETIME, HINSTANCE, SYSTEMTIME};
+use windows::Win32::Foundation::{FILETIME, HINSTANCE, HWND, SYSTEMTIME};
 use windows::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW,
 };
@@ -302,6 +303,9 @@ pub(crate) fn label_app_window(window: WindowRef) {
     }
     let (id, exe) = taskbar_identity();
     app_id::label_window(window, id, exe);
+    // The green dot, and its pulse while the window is not the one being used: this copy's own
+    // mark, so the two Arkes are told apart on the taskbar.
+    badge::start(HWND(window.raw() as *mut _));
 }
 
 /// Whether the mouse message being handled was made by Windows from a finger or a pen (it marks
