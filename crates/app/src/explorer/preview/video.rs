@@ -224,6 +224,10 @@ fn ring(handles: Vec<u64>, width: u32, height: u32) -> crate::platform::SharedTe
     }
 }
 
+/// When the file was handed to the video host, so the first frame can say how long it took: the
+/// number he asked for, measured on the machine that plays the file.
+static VIDEO_ASKED_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
 impl PreviewPane {
     /// Called on every render: starts the video Quick Look shows, or closes the one it no longer
     /// shows, and makes the window's fullscreen follow the player's. Compares two paths when
@@ -305,6 +309,9 @@ impl PreviewPane {
             volume: Rc::default(),
             sound_hover: false,
         };
+        if let Ok(mut slot) = VIDEO_ASKED_AT.lock() {
+            *slot = Some(std::time::Instant::now());
+        }
         let Some(session) = self.services.shell.open_video(&path, max) else {
             self.previewer.video = Some(view(Status::Unavailable, None, None, None));
             // A file Windows' own engine refused: the second engine is fetched here, in this
@@ -434,6 +441,15 @@ impl PreviewPane {
                 ) => {
                     if let Some(session) = &view.session {
                         session.keep_handles(&handles);
+                    }
+                    if let Ok(mut slot) = VIDEO_ASKED_AT.lock()
+                        && let Some(started) = slot.take()
+                    {
+                        log::info!(
+                            "video {}: first frame after {} ms",
+                            view.path.display(),
+                            started.elapsed().as_millis()
+                        );
                     }
                     // The host's answer for a file with sound and no picture: no size.
                     let audio_only = width == 0 && height == 0 && has_audio;

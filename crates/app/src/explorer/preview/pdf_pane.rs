@@ -426,7 +426,17 @@ impl PreviewPane {
             list.pending.push((page, target));
             let (shell, tx, path) = (Arc::clone(&shell), tx.clone(), preview.path.clone());
             spawn_thread("pdf-pane-page", move || {
+                // How long a page takes to draw, in the log: the number he asked for, measured on
+                // the real file at the real size rather than guessed at.
+                let started = std::time::Instant::now();
                 let render = render_page(shell.as_ref(), &path, page, target);
+                log::info!(
+                    "pdf page {page} of {} drawn in {} ms at {}x{}",
+                    path.display(),
+                    started.elapsed().as_millis(),
+                    target.0,
+                    target.1
+                );
                 let _ = tx.send(AppEvent::PanePdfPage(RenderedPage {
                     generation,
                     page,
