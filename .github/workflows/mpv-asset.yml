@@ -37,11 +37,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
+          # The environment, not a plain variable: in PowerShell that is $env:REPO.
           $tag = "mpv-20261210"
-          gh release view $tag --repo $REPO 2>$null | Out-Null
+          $repo = $env:REPO
+          $notes = "The second video engine, for the files Windows' own media engine refuses. Arke downloads this once, checks its SHA-256, and keeps it under %LOCALAPPDATA%\Arke\mpv."
+          gh release view $tag --repo $repo 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $REPO --title "libmpv for Arke" `
-              --notes "The second video engine, for the files Windows' own media engine refuses. Arke downloads this once, checks its SHA-256, and keeps it under %LOCALAPPDATA%\Arke\mpv."
+            gh release create $tag --repo $repo --title "libmpv for Arke" --notes $notes
           }
-          gh release upload $tag libmpv-2.zip --repo $REPO --clobber
-          gh release view $tag --repo $REPO --json assets --jq '.assets[] | "\(.name) \(.size) \(.url)"'
+          gh release upload $tag libmpv-2.zip --repo $repo --clobber
+          gh release view $tag --repo $repo --json assets --jq '.assets[] | "\(.name) \(.size) \(.url)"'
