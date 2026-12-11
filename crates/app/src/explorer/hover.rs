@@ -32,6 +32,10 @@ use crate::theme;
 /// How long the pointer has to be off the row and the card before the card closes: long enough to
 /// cross the gap between them.
 const HOVER_GRACE: Duration = Duration::from_millis(220);
+/// How tall a row of the list is, near enough: the pointer within this of the spot it opened the
+/// card from is still on that row, and further off it has gone.
+const ROW_HEIGHT: f32 = 40.;
+
 /// How much of the window a picture or video fills in the hover card: wide enough to see the
 /// frame itself, never past the window.
 const HOVER_MEDIA_SHARE: f32 = 0.62;
@@ -457,17 +461,13 @@ impl Explorer {
             self.hover.timer = None;
             return true;
         }
-        // Only the case the events cannot see is left: the card believed the pointer was on it,
-        // and the pointer is off it now. A pointer that never went onto the card is the list's
-        // business - the row it rests on starts and cancels the card as it always did, and a
-        // card that closed itself under a resting pointer would be worse than one that sticks.
-        if !self.hover.on_card {
-            return true;
-        }
-        // Off the card, and a row of the list has the pointer: its own delay runs, and moving
-        // from the card to another item is how he looks at the next one.
+        // Off the card. The row it opened from is where the pointer was at that moment, and a row
+        // is one line tall: a pointer still within a row's height of that spot is still on it, and
+        // the card stays. Anything further off is the pointer gone, which the card's own events
+        // never see when it left through the page's surface.
+        let near_row = f32::from(at.y - self.hover.at.y).abs() <= ROW_HEIGHT;
         self.hover.on_card = false;
-        if self.hover.pending.is_some() {
+        if near_row || self.hover.pending.is_some() {
             self.hover.timer = None;
             return true;
         }
