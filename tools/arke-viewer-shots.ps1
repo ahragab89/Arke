@@ -470,3 +470,33 @@ FastShot $v.window 'p35-video-seek-after-move'
 Log 'video card done'
 Stop-Process -Id $v.proc.Id -Force
 Start-Sleep 2
+
+# ── A file Windows' own engine refuses: the second engine is fetched, once ──────────────────────
+# VP9 in Matroska is not something the media engine on Server 2022 plays, which is exactly the
+# case the download exists for: the pane says where the component is, then the file plays.
+$extra = Join-Path $root 'extra'
+New-Item -ItemType Directory -Force $extra | Out-Null
+& ffmpeg -y -loglevel error -f lavfi -i 'testsrc=size=1280x720:rate=30' -t 12 -c:v libvpx-vp9 -pix_fmt yuv420p (Join-Path $extra 'a-refused.mkv')
+if ($LASTEXITCODE -ne 0) { throw 'ffmpeg did not write the refused test clip' }
+Log 'refused clip written (VP9 in Matroska)'
+
+$x = Start-Arke $extra $false
+Start-Sleep 1
+FastShot $x.window 'p40-extra-fetching'
+Start-Sleep 4
+FastShot $x.window 'p40b-extra-fetching-later'
+# 49 MB from the project's own release: long enough to land and start playing.
+Start-Sleep 40
+FastShot $x.window 'p41-extra-playing'
+Stop-Process -Id $x.proc.Id -Force
+Start-Sleep 2
+
+# The fetch that cannot arrive: pointed at a file that is not there, the pane has to say so.
+$env:ARKE_MPV_URL = 'https://github.com/ahragab89/Arke/releases/download/mpv-20261210/not-here.zip'
+$f = Start-Arke $extra $false
+Start-Sleep 10
+FastShot $f.window 'p42-extra-failed'
+Remove-Item Env:\ARKE_MPV_URL -ErrorAction SilentlyContinue
+Log 'extra engine shots done'
+Stop-Process -Id $f.proc.Id -Force
+Start-Sleep 2

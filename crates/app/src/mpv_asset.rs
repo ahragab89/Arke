@@ -18,7 +18,7 @@ const STAMP: &str = "mpv-20261210";
 /// fetches a third party's file at runtime.
 const URL: &str = "https://github.com/ahragab89/Arke/releases/download/mpv-20261210/libmpv-2.zip";
 /// The asset's SHA-256. A download that does not hash to this is deleted, never loaded.
-const SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+const SHA256: &str = "d5d5f189924c61f7ae063fe81852e80b48aeb201b104d2f830038f985b5f47a8";
 
 /// Nothing has been asked for.
 const IDLE: u8 = 0;
