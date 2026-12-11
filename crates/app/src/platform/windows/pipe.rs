@@ -50,7 +50,7 @@ fn pipe_name() -> Vec<u16> {
     // A copy of its own (#345's rule, for two copies on one machine): the pipe is named after
     // where the exe is, as the taskbar ID is, so launching this Arke never activates the upstream
     // one and the upstream one never activates this.
-    let copy = std::env::current_exe().map_or_else(String::new, |exe| {
+    let copy = std::env::current_exe().map_or_else(|_| String::new(), |exe| {
         let key = exe.to_string_lossy().to_lowercase();
         format!("-c{:016x}", arke_core::hash::fnv1a(key.as_bytes()))
     });

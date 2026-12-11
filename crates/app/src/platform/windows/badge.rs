@@ -21,7 +21,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::Shell::{ITaskbarList3, TaskbarList};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, DestroyIcon, GetForegroundWindow, ICONINFO,
+    CreateIconIndirect, GetForegroundWindow, HICON, ICONINFO,
 };
 
 /// The dot's green, and the darker ring that keeps it readable on a light taskbar.
@@ -34,8 +34,10 @@ static STARTED: Once = Once::new();
 
 /// Starts the dot on `hwnd`, once for the process: the first window is the one the taskbar shows.
 pub(crate) fn start(hwnd: HWND) {
+    // The handle goes across as a plain number: `HWND` holds a pointer, which is not `Send`.
+    let raw = hwnd.0 as isize;
     STARTED.call_once(move || {
-        crate::platform::spawn_thread("taskbar-badge", move || run(hwnd));
+        crate::platform::spawn_thread("taskbar-badge", move || run(HWND(raw as *mut _)));
     });
 }
 
@@ -65,10 +67,10 @@ fn run(hwnd: HWND) {
         unsafe { CoUninitialize() };
         return;
     }
-    let dot = make_icon(16);
+    let dot = make_icon(16).unwrap_or_default();
     let mut on = true;
     // SAFETY: the dot is an icon this thread made, and the window belongs to this process.
-    let shown = |taskbar: &ITaskbarList3, icon: Option<windows::Win32::UI::WindowsAndMessaging::HICON>| {
+    let shown = |taskbar: &ITaskbarList3, icon: HICON| {
         let text: Vec<u16> = "Arke\0".encode_utf16().collect();
         // SAFETY: the window outlives the call; the icon is owned by this thread.
         unsafe { taskbar.SetOverlayIcon(hwnd, icon, windows::core::PCWSTR(text.as_ptr())) };
@@ -83,7 +85,8 @@ fn run(hwnd: HWND) {
             }
         } else {
             on = !on;
-            shown(&taskbar, if on { dot } else { None });
+            let icon = if on { dot } else { HICON::default() };
+            shown(&taskbar, icon);
         }
         std::thread::sleep(PULSE);
     }
@@ -91,7 +94,7 @@ fn run(hwnd: HWND) {
 
 /// A dot of `size` pixels, as the taskbar's overlay wants it: a colour bitmap with its alpha, and
 /// a mask of zeros (the alpha decides what shows).
-fn make_icon(size: i32) -> Option<windows::Win32::UI::WindowsAndMessaging::HICON> {
+fn make_icon(size: i32) -> Option<HICON> {
     let mut pixels = vec![0u8; (size * size * 4) as usize];
     let c = size as f32 / 2.;
     let radius = size as f32 * 0.42;
@@ -151,7 +154,7 @@ fn make_icon(size: i32) -> Option<windows::Win32::UI::WindowsAndMessaging::HICON
         hbmColor: colour,
     };
     // SAFETY: both bitmaps are ours and outlive the call.
-    let icon = unsafe { CreateIconIndirect(&icon_info) }.ok();
+    let icon: Option<HICON> = unsafe { CreateIconIndirect(&icon_info) }.ok();
     // SAFETY: the icon copied what it needs; the bitmaps are not needed any more.
     unsafe {
         let _ = DeleteObject(HGDIOBJ(mask.0));
@@ -161,22 +164,4 @@ fn make_icon(size: i32) -> Option<windows::Win32::UI::WindowsAndMessaging::HICON
         log::info!("badge: the icon could not be made");
     }
     icon
-}
-
-/// Drops the dot: the window is going.
-#[expect(dead_code, reason = "kept beside the dot it removes")]
-pub(crate) fn clear(hwnd: HWND) {
-    // SAFETY: best effort on a window that may already be gone.
-    unsafe {
-        if let Ok(taskbar) = CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None, CLSCTX_INPROC_SERVER)
-        {
-            let _ = taskbar.SetOverlayIcon(hwnd, None, windows::core::PCWSTR::null());
-        }
-    }
-}
-
-/// Keeps the icon handle alive for the life of the process: the taskbar keeps using it.
-#[expect(dead_code, reason = "documents what the overlay holds on to")]
-fn keep(_icon: windows::Win32::UI::WindowsAndMessaging::HICON) {
-    let _ = DestroyIcon;
 }
