@@ -34,6 +34,8 @@ RUNTIME_OVERRIDE = """  <!-- arke: every project uses the release DLL C runtime,
     </ClCompile>
   </ItemDefinitionGroup>
 </Project>"""
+CC_BUILD = "let mut build = cc::Build::new();"
+CC_BUILD_FIXED = "let mut build = cc::Build::new();\n    build.static_crt(false);"
 CL_ENV = '.env("CL", self.cl.join(" "))'
 CL_ENV_FIXED = '.env("CL", self.cl.join(" "))\n            .env("_CL_", "/MD")'
 CONFIG = "let configuration = if target.debug_profile() {"
@@ -82,6 +84,13 @@ def main():
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as handle:
             handle.write(text)
         patched += 1
+    build_rs = os.path.join(package, "build.rs")
+    with open(build_rs, encoding="utf-8") as handle:
+        text = handle.read()
+    if CC_BUILD not in text:
+        sys.exit("%s no longer builds the C wrapper here" % build_rs)
+    with open(build_rs, "w", encoding="utf-8") as handle:
+        handle.write(text.replace(CC_BUILD, CC_BUILD_FIXED, 1))
     msbuild = os.path.join(package, "msbuild.rs")
     with open(msbuild, encoding="utf-8") as handle:
         text = handle.read()
