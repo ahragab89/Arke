@@ -482,6 +482,10 @@ FastShot $v.window 'p34-video-after-mouse-move'
 [W]::Key(0x27)
 Start-Sleep 1
 FastShot $v.window 'p35-video-seek-after-move'
+# Leaving the card closes it, as it did: the pointer goes off the item and off the card.
+[W]::MoveTo($row.x, $row.y + 320)
+Start-Sleep 2
+FastShot $v.window 'p36-video-card-closed'
 Log 'video shots done'
 Stop-Process -Id $v.proc.Id -Force
 Start-Sleep 2
