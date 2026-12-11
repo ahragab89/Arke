@@ -456,8 +456,12 @@ $row = RowPoint $v.window 'a-clip.mp4'
 if ($null -eq $row) { throw 'the clip has no row in the list' }
 $f = [W]::Frame($v.window)
 $px = [int]($f.l + ($f.r - $f.l) * 0.80); $py = [int]($f.t + ($f.b - $f.t) * 0.40)
-# The pointer onto the row: the card opens there and the clip plays in it, which is where he
-# watches one. The clock burned into the clip is what the arrows have to move.
+# One row down first, so the clip is not the item the pane already shows: the card is what draws
+# an item the pane is not showing.
+[W]::Key(0x28)
+Start-Sleep 2
+# The pointer onto the clip's row: the card opens there and the clip plays in it, which is where
+# he watches one. The clock burned into the clip is what the arrows have to move.
 [W]::MoveTo($row.x, $row.y)
 Start-Sleep 3
 FastShot $v.window 'p30-video-playing'

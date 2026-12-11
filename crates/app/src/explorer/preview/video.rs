@@ -310,17 +310,8 @@ impl PreviewPane {
             // A file Windows' own engine refused: the second engine is fetched here, in this
             // process, so the pane can say where the download is and ask for the file again when
             // it lands. (The video host is another process: its copy of that state would never
-            // reach this line.) A fetch that already failed is not retried - the note says why.
-            if !crate::mpv_asset::ready() {
-                match crate::mpv_asset::state() {
-                    crate::mpv_asset::Fetch::Idle => {
-                        crate::mpv_asset::request();
-                        self.follow_mpv_fetch(cx);
-                    }
-                    crate::mpv_asset::Fetch::Fetching(_) => self.follow_mpv_fetch(cx),
-                    crate::mpv_asset::Fetch::Failed(_) => {}
-                }
-            }
+            // reach this line.)
+            self.video_refused(cx);
             return;
         };
         // File Explorer's and Photos' way: it plays at once, with sound.
@@ -367,6 +358,23 @@ impl PreviewPane {
         self.video_activity(cx);
     }
 
+    /// A file the video host could not play: when the second engine is not here, it is fetched
+    /// now, once, and the pane says where it is and asks for the file again when it lands. A fetch
+    /// that already failed is not retried - the note says why.
+    fn video_refused(&mut self, cx: &mut Context<Self>) {
+        if crate::mpv_asset::ready() {
+            return;
+        }
+        match crate::mpv_asset::state() {
+            crate::mpv_asset::Fetch::Idle => {
+                crate::mpv_asset::request();
+                self.follow_mpv_fetch(cx);
+            }
+            crate::mpv_asset::Fetch::Fetching(_) => self.follow_mpv_fetch(cx),
+            crate::mpv_asset::Fetch::Failed(_) => {}
+        }
+    }
+
     /// Watches the second engine's download after a file needed it: repaints the line as it
     /// moves, then asks for the file again, which plays it or says plainly why it could not.
     fn follow_mpv_fetch(&mut self, cx: &mut Context<Self>) {
@@ -383,6 +391,9 @@ impl PreviewPane {
                 }
             }
             let _ = this.update_in(cx, |this, window, cx| {
+                // Cleared first: `sync_video` compares the path it wants with the one it has, and
+                // the path never changed - the engine that could not play it did.
+                this.previewer.video = None;
                 this.sync_video(window, cx);
                 cx.notify();
             });
@@ -543,6 +554,11 @@ impl PreviewPane {
                 play.drawn_position = play.position;
             }
             cx.notify();
+        }
+        if failed {
+            // The host refused the file: the second engine is asked for here, and the pane plays
+            // the file when it arrives.
+            self.video_refused(cx);
         }
         present && !notify
     }
