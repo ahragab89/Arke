@@ -523,3 +523,16 @@ Remove-Item Env:\ARKE_MPV_URL -ErrorAction SilentlyContinue
 Log 'extra engine shots done'
 Stop-Process -Id $f.proc.Id -Force
 Start-Sleep 2
+
+# ── What the app itself said ────────────────────────────────────────────────────────────────────
+# The stderr of every run goes back with the shots: a refused file, a fetch that failed and the
+# second engine starting all say so there, and a picture alone cannot always tell why.
+$i = 0
+foreach ($log in $script:logs) {
+  if (Test-Path $log) {
+    $i++
+    Copy-Item $log (Join-Path $out ("app-{0:D2}.log" -f $i))
+    if (Test-Path "$log.out") { Copy-Item "$log.out" (Join-Path $out ("app-{0:D2}.out" -f $i)) }
+  }
+}
+Log "app logs collected: $i"
