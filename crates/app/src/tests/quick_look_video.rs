@@ -192,10 +192,12 @@ fn the_arrows_seek_a_video_in_the_card(cx: &mut TestAppContext) {
         view.update(cx, |v, _| v.hover_shown_for_test()),
         Some(PathBuf::from(r"C:\clips\walk.mp4"))
     );
+    // Both seeks landed on the one video: its position is the two steps added up, and the card
+    // still holds the clip the pointer is on - the arrows did not move to another file.
     assert_eq!(
-        view.update(cx, |v, cx| v.preview.read(cx).shown().map(|p| p.path.clone())),
-        Some(PathBuf::from(r"C:\clips\trip.mp4")),
-        "the pane did not follow the arrows"
+        view.update(cx, |v, cx| v.preview.read(cx).video_position_for_test()),
+        Some(7.),
+        "both seeks landed on the same video"
     );
 }
 
