@@ -1567,6 +1567,8 @@ impl Explorer {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                    // A click between a Ctrl press and its release: a Ctrl+click, not the pin.
+                    this.pin_ctrl = false;
                     window.focus(&this.list_focus, cx);
                     // Double click on empty space goes up (setting, off by default); presses on
                     // items are handled by the row.
@@ -1596,6 +1598,11 @@ impl Explorer {
             .on_action(cx.listener(Self::open_context_menu_action))
             .on_action(cx.listener(Self::open_extended_context_menu_action))
             .on_key_down(cx.listener(Self::on_list_key_down))
+            .on_key_up(cx.listener(Self::on_list_key_up))
+            // A wheel between a Ctrl press and its release was a zoom, not the pin.
+            .on_scroll(cx.listener(|this, _: &gpui::ScrollEvent, _, _| {
+                this.pin_ctrl = false;
+            }))
             // Captured, so the card's Space mode hears the key come up and closes with it.
             .capture_key_up(cx.listener(Self::on_list_space_up))
             .on_action(cx.listener(Self::select_prev))

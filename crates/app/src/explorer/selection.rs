@@ -574,6 +574,34 @@ impl Explorer {
         self.hover_space_up(cx);
     }
 
+    /// The Ctrl of a bare-Ctrl pin coming up: with nothing else pressed, clicked or scrolled in
+    /// between, it pins the preview (Settings › Hover). Ctrl+click, Ctrl+A, Ctrl+Z and the rest
+    /// disarm it on the way in (`on_list_key_down`), so a combination never pins anything.
+    pub(super) fn on_list_key_up(
+        &mut self,
+        event: &KeyUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let armed = std::mem::take(&mut self.pin_ctrl);
+        if event.keystroke.key != "control" || !armed || !self.list_focus.is_focused(window) {
+            return;
+        }
+        // A wheel in between was a zoom of the picture, not a pin.
+        let zoomed = self.preview.read(cx).previewer.ctrl_wheel.replace(false);
+        if zoomed {
+            return;
+        }
+        let pin_key = crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .hover
+            .pin_key;
+        if pin_key.is_bare_ctrl() {
+            self.toggle_preview_pin(cx);
+        }
+    }
+
     /// Esc: clears the filter first, then the selection.
     pub(super) fn escape(&mut self, _: &Escape, _: &mut Window, cx: &mut Context<Self>) {
         if self.close_view_options(cx) || self.close_sort_options(cx) || self.close_photo_jump(cx) {
@@ -1179,8 +1207,17 @@ impl Explorer {
             return;
         }
         let ks = &event.keystroke;
-        // The preview's pin (Settings › Hover, P by default) is taken before type-ahead: a plain
-        // letter would otherwise start a name match, and Space stays Quick Look's and the video's.
+        // A bare Ctrl is the pin (Settings › Hover): it arms on the press, and the release that
+        // follows with nothing else in between is what pins (`on_list_key_up`). Any other key here
+        // means the Ctrl began a combination - Ctrl+A, Ctrl+C, Ctrl+Z - which must pin nothing.
+        if ks.key == "control" {
+            self.pin_ctrl = !ks.modifiers.shift && !ks.modifiers.alt && !ks.modifiers.platform;
+        } else {
+            self.pin_ctrl = false;
+        }
+        // The preview's pin (Settings › Hover, Ctrl on its own by default) is taken before
+        // type-ahead: a plain letter would otherwise start a name match, and Space stays Quick
+        // Look's and the video's.
         let pin_key = crate::settings::SettingsStore::global(cx)
             .read(cx)
             .settings

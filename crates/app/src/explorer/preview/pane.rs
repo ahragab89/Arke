@@ -252,6 +252,9 @@ pub(crate) struct Previewer {
     pub(super) zoom: Zoom,
     /// The picture in the pane's frame: its fit, zoom, turn and pan, and its bar (`image_stage.rs`).
     pub(super) image: ImageStage,
+    /// A wheel turned while Ctrl was down, in the preview: a zoom, so a Ctrl release right after
+    /// it must not read as the pin's bare Ctrl (`explorer/selection.rs`).
+    pub(super) ctrl_wheel: std::cell::Cell<bool>,
     /// Recently rendered PDF pages, so paging back and moving between files is instant.
     pub(super) pdf_cache: PdfCache,
     /// The previewed video's or audio file's details, and the read they came from.
@@ -299,6 +302,7 @@ impl Previewer {
             task: None,
             zoom: Zoom::default(),
             image: ImageStage::default(),
+            ctrl_wheel: std::cell::Cell::default(),
             pdf_cache: PdfCache,
             media: None,
             video: None,

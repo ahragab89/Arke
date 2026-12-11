@@ -294,6 +294,7 @@ impl PreviewPane {
                 }),
             )
             .on_scroll(cx.listener(|this, e: &ScrollEvent, window, cx| {
+                this.previewer.ctrl_wheel.set(true);
                 let line = theme::scaled_px(20.);
                 let notches = e.delta.pixel_delta(line).y / (line * 3.);
                 let at = e.position - this.previewer.image.view.get().origin;

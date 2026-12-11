@@ -638,8 +638,8 @@ pub(crate) struct Hover {
     pub(crate) media: bool,
     /// Folders and archives.
     pub(crate) folders: bool,
-    /// The key that pins the side preview, and lets it follow the cursor again: Ctrl+P by default.
-    /// Space stays Quick Look's and the video's.
+    /// The key that pins the side preview, and lets it follow the cursor again: Ctrl on its own by
+    /// default. Space stays Quick Look's and the video's.
     pub(crate) pin_key: PinKey,
     /// The pinned preview window reopens where it was left.
     pub(crate) pin_remember: bool,
@@ -675,13 +675,17 @@ impl Default for Hover {
 }
 
 /// The key the preview's pin answers to, as Settings › Hover offers it. A plain letter is taken
-/// before the list's type-ahead, which would otherwise start a name match on it, so Ctrl+P is the
-/// default and a bare letter is a choice the user makes himself.
+/// before the list's type-ahead, which would otherwise start a name match on it, and a letter with
+/// Ctrl is a combination the list already uses. Ctrl on its own is the default: it pins only when
+/// it comes up with nothing else pressed or clicked in between, so every Ctrl combination still
+/// does its own job.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum PinKey {
-    /// Ctrl+P: a typed letter still jumps to a file.
+    /// Ctrl on its own: pressed and released with nothing else in between.
     #[default]
+    Ctrl,
+    /// Ctrl+P: a typed letter still jumps to a file, and Ctrl+P does nothing else here.
     CtrlP,
     /// P on its own, at the cost of type-ahead on "p".
     P,
@@ -692,14 +696,20 @@ pub(crate) enum PinKey {
 }
 
 impl PinKey {
-    /// Its chord, as the list's keys are read: `ctrl+p`, `p`, `shift+p`, or nothing.
+    /// Its chord, as the list's keys are read: `ctrl+p`, `p`, `shift+p`, or nothing for the two
+    /// that are not a chord ([`PinKey::Ctrl`] is read from the key's own press and release).
     pub(crate) const fn chord(self) -> &'static str {
         match self {
+            Self::Ctrl | Self::None => "",
             Self::CtrlP => "ctrl+p",
             Self::P => "p",
             Self::ShiftP => "shift+p",
-            Self::None => "",
         }
+    }
+
+    /// Ctrl on its own, which the list reads from the key's press and release rather than a chord.
+    pub(crate) const fn is_bare_ctrl(self) -> bool {
+        matches!(self, Self::Ctrl)
     }
 }
 

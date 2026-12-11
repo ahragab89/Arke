@@ -1065,6 +1065,9 @@ pub(crate) struct Explorer {
     /// The item the side preview is pinned to: the pane bar's pin keeps it while the cursor moves
     /// and the folder changes, until the pin is clicked again (`preview.rs` reads it).
     pub(crate) pinned_preview: Option<(PathBuf, arke_core::Entry)>,
+    /// A bare Ctrl is down on the list and may still become the pin: any other key, click or wheel
+    /// clears it (`selection.rs`).
+    pub(crate) pin_ctrl: bool,
     /// The preview pane's edge, which this pane drags (`preview.rs` keeps it).
     preview_edge: preview::PaneEdge,
     /// Cloud sync states of the current folder (`explorer/cloud.rs`).
@@ -1413,6 +1416,7 @@ impl Explorer {
             preview,
             hover,
             pinned_preview: None,
+            pin_ctrl: false,
             preview_edge: preview::PaneEdge::default(),
             cloud: cloud::CloudStates::default(),
             measured: view::Measured::new(),
