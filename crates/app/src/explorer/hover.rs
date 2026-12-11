@@ -37,6 +37,16 @@ const HOVER_GRACE: Duration = Duration::from_millis(220);
 const HOVER_MEDIA_SHARE: f32 = 0.62;
 const HOVER_MEDIA_TALL: f32 = 0.72;
 
+/// Whether the item is a document whose page is worth the room: the card opens at the size it
+/// gives a picture, because a page in a thumbnail-sized card is too small to read.
+fn hover_document(path: &std::path::Path) -> bool {
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    ext == "pdf"
+}
+
 /// Whether the item is a picture or a video, the kinds the card shows at their own size.
 fn hover_media(path: &std::path::Path) -> bool {
     let ext = path
@@ -157,6 +167,18 @@ impl Hover {
     /// The card is on screen.
     pub(crate) fn is_visible(&self) -> bool {
         self.shown.is_some()
+    }
+
+    /// Whether `at` is inside the card as it sits now. The card's body can be another window's
+    /// (a PDF's own surface, a video's player), which takes the pointer away from the list and the
+    /// card without either of them hearing where it went; its box is the honest test.
+    fn holds_pointer(&self, at: Point<Pixels>, window: &Window) -> bool {
+        if !self.is_visible() {
+            return false;
+        }
+        let (w, h) = self.card;
+        let origin = self.place(window);
+        at.x >= origin.x && at.x <= origin.x + w && at.y >= origin.y && at.y <= origin.y + h
     }
 
     /// The item the card shows (tests).
@@ -346,6 +368,13 @@ impl Explorer {
             return;
         }
         self.hover.pending = None;
+        // The pointer is on the card: it keeps what it shows and the size it has. Moving inside a
+        // page or a player is not asking for another item, and a card that resized under the
+        // pointer would move the thing he is looking at.
+        if self.hover.holds_pointer(window.mouse_position(), window) {
+            log::info!("hover card: the pointer is on the card, so it keeps its item and its size");
+            return;
+        }
         if self.quick_look.open || cx.has_active_drag() {
             log::info!("hover card: kept away, the list changed while the delay ran");
             return;
@@ -371,7 +400,7 @@ impl Explorer {
         let mut card = (theme::scaled_px(w), theme::scaled_px(h));
         // A picture or a video shows at its own size, as large as the window allows, instead of
         // in a card the size of a thumbnail.
-        if hover_media(&path) {
+        if hover_media(&path) || hover_document(&path) {
             let view = window.viewport_size();
             card = (
                 (view.width * HOVER_MEDIA_SHARE).max(card.0),
@@ -461,10 +490,21 @@ impl Explorer {
         if self.video_open(cx) {
             return;
         }
+        // The pointer is on the card: whatever the list last heard, the card's own box says where
+        // the pointer is, and a page's surface or a player over it never reports to the list.
+        if self.hover.holds_pointer(window.mouse_position(), window) {
+            self.hover.on_card = true;
+            return;
+        }
         self.hover.timer = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOVER_GRACE).await;
-            let _ = this.update_in(cx, |this, _window, cx| {
-                if !this.hover.on_card && this.hover.pending.is_none() {
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Asked again when the grace ran out: the pointer may have come back onto the
+                // card, and the card does not go while it is on it.
+                if !this.hover.on_card
+                    && this.hover.pending.is_none()
+                    && !this.hover.holds_pointer(window.mouse_position(), window)
+                {
                     this.hover_close(cx);
                 }
             });

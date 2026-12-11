@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use arke_core::Entry;
 use arke_core::filetype::{FileKind, file_kind, known_kind};
@@ -70,6 +71,8 @@ impl PreviewPane {
                 .into_any_element(),
             );
         }
+        // Before the card is sized: it takes the shape of what it is about to show.
+        set_look_aspect(self.look_content_aspect(preview));
         let size = look_card(viewport);
         // What the title bar says (type, size, pages...), read after the name.
         let meta = crate::a11y::active().then(|| self.look_meta(preview));
@@ -578,6 +581,24 @@ impl PreviewPane {
     /// Quick Look title bar: kind icon, name over a details line (type, size, modified...), then
     /// Open, Open with, Show in folder (search results) and Close. A name too long for the bar
     /// shows whole on hover.
+    /// The shape of what Quick Look is showing (width / height): a page's, two pages' for a
+    /// spread, a picture's. 0 for the things that have no shape of their own.
+    fn look_content_aspect(&self, preview: &Preview) -> f32 {
+        match &preview.body {
+            PreviewBody::Pdf(view) => {
+                // The page's own shape, not the shape it was rendered at: that one is the card's.
+                let page = view.pane.aspect.map(|tall| 1. / tall.max(0.05)).unwrap_or_else(|| {
+                    view.render.width as f32 / view.render.height.max(1) as f32
+                });
+                let spread =
+                    crate::prefs::pdf_spread() && view.render.pages > 1 && self.doc_zoom() <= 1.;
+                if spread { page * 2. } else { page }
+            }
+            PreviewBody::Image { width, height, .. } => *width as f32 / (*height).max(1) as f32,
+            _ => 0.,
+        }
+    }
+
     pub(super) fn quick_look_header(
         &self,
         preview: &Preview,
@@ -1305,11 +1326,52 @@ impl PreviewPane {
     }
 }
 
+/// The shape (width / height) of what Quick Look is showing, so its card can be sized to the
+/// content instead of to the window: one page's shape for a page, two pages' for a spread. 0 when
+/// the content has no shape of its own (text, a list, a folder), and the card follows the window.
+static LOOK_ASPECT: AtomicU32 = AtomicU32::new(0);
+
+fn look_aspect() -> f32 {
+    f32::from_bits(LOOK_ASPECT.load(Ordering::Relaxed))
+}
+
+fn set_look_aspect(aspect: f32) {
+    let bits = if aspect.is_finite() && aspect > 0.05 {
+        aspect.to_bits()
+    } else {
+        0
+    };
+    LOOK_ASPECT.store(bits, Ordering::Relaxed);
+}
+
 /// Quick Look card size for a window: most of it, keeping a margin on every side, and no larger
 /// than [`theme::ql_max_w()`] × [`theme::ql_max_h()`] on big screens; or the size the user dragged
 /// it to ([`crate::prefs::look_size`]).
 pub(crate) fn look_card(viewport: gpui::Size<Pixels>) -> gpui::Size<Pixels> {
     look_card_sized(viewport, crate::prefs::look_size())
+}
+
+/// The card sized to its content: the stage takes the content's shape, as large as the window
+/// allows and no larger than the usual cap. The bars above and below the stage are part of the
+/// card but not of the stage, so they are added to the height.
+fn look_card_content(viewport: gpui::Size<Pixels>, aspect: f32) -> gpui::Size<Pixels> {
+    let bars = theme::h_bar() + theme::h_ctx() + px(2.);
+    let margin = (viewport.width * (1. - LOOK_SHARE) / 2.).max(theme::ql_margin());
+    let margin_y = (viewport.height * (1. - LOOK_SHARE) / 2.).max(theme::ql_margin());
+    let room_w = (viewport.width - margin * 2.).max(px(1.));
+    let room_h = (viewport.height - margin_y * 2. - bars).max(px(1.));
+    let max_w = theme::ql_max_w().min(room_w);
+    let max_h = (theme::ql_max_h() - bars).max(px(1.)).min(room_h);
+    let mut stage_h = max_h;
+    let mut stage_w = stage_h * aspect;
+    if stage_w > max_w {
+        stage_w = max_w;
+        stage_h = stage_w / aspect;
+    }
+    gpui::size(
+        stage_w.max(look_min().width).min(room_w),
+        (stage_h + bars).max(look_min().height),
+    )
 }
 
 /// Smallest card the user can drag Quick Look to.
@@ -1323,6 +1385,14 @@ pub(crate) fn look_card_sized(
     viewport: gpui::Size<Pixels>,
     user: (Option<Pixels>, Option<Pixels>),
 ) -> gpui::Size<Pixels> {
+    // Nothing dragged: the card takes the shape of what it shows, so a page fills it instead of
+    // sitting in a black field, and a spread is twice as wide as a single page.
+    if user.0.is_none() && user.1.is_none() {
+        let aspect = look_aspect();
+        if aspect > 0.05 {
+            return look_card_content(viewport, aspect);
+        }
+    }
     let side = |total: Pixels, max: Pixels, user: Option<Pixels>, min: Pixels| {
         let margin = (total * (1. - LOOK_SHARE) / 2.).max(theme::ql_margin());
         let room = (total - margin * 2.).max(px(1.));
