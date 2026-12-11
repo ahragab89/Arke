@@ -582,11 +582,13 @@ impl App {
     }
 
     fn show_window(&mut self) {
-        // Visibility has one owner, Slint: a Win32 hide behind its back leaves it believing the
-        // window is up, and then its own show() does nothing and the preview never comes back.
-        self.ui.show().ok();
+        // Slint owns size and position, so the rectangle the pointer test reads is the one on
+        // screen; Win32 owns whether it is visible, because Slint's own hide() ends its event loop
+        // and its show() cannot bring back a window it still believes is up.
         let (w, h) = (self.size.0, self.size.1 + BAR);
         self.place_near_cursor(w, h);
+        win::show_window(self.hwnd);
+        self.ui.window().request_redraw();
         if self.by_mpv {
             if let Some(child) = self.child {
                 unsafe {
@@ -599,7 +601,7 @@ impl App {
     fn hide(&mut self) {
         self.shown = false;
         self.stop_video();
-        self.ui.hide().ok();
+        win::hide_window(self.hwnd);
         self.current = None;
         self.kind = Kind::Other;
         self.ui.set_has_image(false);
@@ -657,7 +659,7 @@ fn start(ui: AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     // Once, when the handle first exists: the overlay style never has to be re-applied.
     win::make_overlay(hwnd);
     win::log("start: overlay made");
-    ui.hide().ok();
+    win::hide_window(hwnd);
     win::log("start: window hidden");
 
     let dir = win::data_dir();

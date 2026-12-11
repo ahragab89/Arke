@@ -121,6 +121,20 @@ pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
     }
 }
 
+/// Whether the top-level window is on screen is Win32's business, not Slint's: Slint's event loop
+/// ends as soon as its last window is hidden, and this window is hidden almost all the time.
+pub fn hide_window(hwnd: HWND) {
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_HIDE);
+    }
+}
+
+pub fn show_window(hwnd: HWND) {
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_SHOWNA);
+    }
+}
+
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
