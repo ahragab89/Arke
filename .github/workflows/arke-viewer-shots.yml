@@ -43,6 +43,14 @@ jobs:
           New-Item -ItemType Directory -Force crates/app/assets/mpv | Out-Null
           Compress-Archive -Path $dll -DestinationPath crates/app/assets/mpv/libmpv-2.zip -CompressionLevel Optimal
           Get-Item crates/app/assets/mpv/libmpv-2.zip | Select-Object Name, Length
+      # MuPDF's own objects are built with whole-program optimization, which rust-lld cannot
+      # read: the release build patches that out before it compiles, and so does this one.
+      - name: Patch MuPDF to build without whole-program optimization
+        shell: pwsh
+        run: |
+          cargo fetch
+          python scripts/patch-mupdf-wpo.py
+          cargo clean -p mupdf-sys
       - name: Build
         run: cargo build -p arke-app
       # Windows Server does not carry the WebView2 runtime, and the pane's PDF surface hands its
