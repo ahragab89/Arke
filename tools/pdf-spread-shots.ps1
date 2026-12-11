@@ -332,27 +332,6 @@ Start-Sleep 3
 Shot $g.window '10-hover-pdf-card'
 Stop-Process -Id $g.proc.Id -Force
 
-# His case, the one that shipped broken: a hover card up on a PDF, then Quick Look opened over it.
-# Nothing of the browser may be left standing over Quick Look's card - the window he could not
-# click away.
-$m = Start-Arke $pair $false
-[W]::SetForegroundWindow($m.window) | Out-Null
-Start-Sleep 3
-$mf = [W]::Frame($m.window)
-[W]::MoveTo([int]($mf.l + ($mf.r - $mf.l) * 0.85), [int]($mf.t + ($mf.b - $mf.t) * 0.45))
-Start-Sleep 1
-[W]::MoveTo([int]($mf.l + ($mf.r - $mf.l) * 0.30), [int]($mf.t + ($mf.b - $mf.t) * 0.297))
-Start-Sleep 3
-Shot $m.window '60-card-then-quicklook-card'
-ListPoint $m.window
-[W]::Key(0x20)
-Start-Sleep 3
-Shot $m.window '61-card-then-quicklook-open'
-[W]::Key(0x1B)
-Start-Sleep 2
-Shot $m.window '62-card-then-quicklook-escaped'
-Stop-Process -Id $m.proc.Id -Force
-
 # The hover card takes the pane's surface down while it is up, and the pane has to come back to it
 # when the card goes: the same document, still drawn by pdf.js with its toolbar and its spread,
 # not the single raster page the pane falls back to when the browser is not drawing.
@@ -384,6 +363,27 @@ Start-Sleep 1
 Start-Sleep 3
 Shot $h.window '13-card-pdf-next-page'
 Stop-Process -Id $h.proc.Id -Force
+
+# His case, the one that shipped broken: a hover card up on a PDF, then Quick Look opened over it.
+# Nothing of the browser may be left standing over Quick Look's card - the window he could not
+# click away.
+$m = Start-Arke $pair $false
+[W]::SetForegroundWindow($m.window) | Out-Null
+Start-Sleep 3
+$mf = [W]::Frame($m.window)
+[W]::MoveTo([int]($mf.l + ($mf.r - $mf.l) * 0.85), [int]($mf.t + ($mf.b - $mf.t) * 0.45))
+Start-Sleep 1
+[W]::MoveTo([int]($mf.l + ($mf.r - $mf.l) * 0.30), [int]($mf.t + ($mf.b - $mf.t) * 0.297))
+Start-Sleep 3
+Shot $m.window '60-card-then-quicklook-card'
+ListPoint $m.window
+[W]::Key(0x20)
+Start-Sleep 3
+Shot $m.window '61-card-then-quicklook-open'
+[W]::Key(0x1B)
+Start-Sleep 2
+Shot $m.window '62-card-then-quicklook-escaped'
+Stop-Process -Id $m.proc.Id -Force
 
 # What the app said while it drew: a page that failed to render says so here.
 foreach ($f in $script:logs) {

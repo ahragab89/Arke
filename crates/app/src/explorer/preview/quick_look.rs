@@ -689,6 +689,19 @@ impl PreviewPane {
                             .mx(theme::s_4())
                             .bg(theme::line()),
                     )
+                    // The pin: the card stays up when a click lands outside it or the list moves
+                    // on, and it shows pressed while it holds, the way the other toggles do.
+                    .child(super::super::view::buttons::ghost_button_keyed(
+                        "quick-look-pin",
+                        crate::assets::Icon::Pin,
+                        self.quick_look.held,
+                        "Keep it up when a click lands outside it".to_string(),
+                        "",
+                        cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.toggle_quick_look_pin(cx);
+                            cx.stop_propagation();
+                        }),
+                    ))
                     .child(super::super::view::buttons::ghost_button_keyed(
                         "quick-look-close",
                         crate::assets::Icon::Close,

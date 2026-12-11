@@ -444,6 +444,9 @@ pub(crate) struct QuickLook {
     /// opens by resting, which moves no cursor, so Quick Look has to show this item until the
     /// cursor moves to another one.
     pub(crate) pinned: Option<(Option<usize>, PathBuf, Entry)>,
+    /// Pinned by its own button: the card stays up when the pointer clicks outside it or the
+    /// list moves under it. Its Close, Escape and its own button still take it down.
+    pub(crate) held: bool,
 }
 
 /// How long the selection rests before the external preview program is told about it, so that
@@ -967,6 +970,7 @@ impl Explorer {
             self.quick_look.closing = None;
         } else {
             self.quick_look.pinned = None;
+            self.quick_look.held = false;
             crate::motion::Leaving::start(self, (), |this| &mut this.quick_look.closing, cx);
             if self.quick_look.closing.is_some() {
                 cx.spawn(async move |this, cx| {
@@ -1002,9 +1006,17 @@ impl Explorer {
 
     /// Closes Quick Look if it's open (navigation, window deactivation, nothing left to show).
     pub(super) fn close_quick_look(&mut self, cx: &mut Context<Self>) {
-        if self.quick_look.open {
+        // Pinned: a click outside it, or the list moving on, leaves it where it is. Its Close,
+        // Escape and its own pin still take it down.
+        if self.quick_look.open && !self.quick_look.held {
             self.toggle_quick_look(cx);
         }
+    }
+
+    /// The pin in Quick Look's bar: keeps the card up against clicks outside it, and lets go.
+    pub(super) fn toggle_quick_look_pin(&mut self, cx: &mut Context<Self>) {
+        self.quick_look.held = !self.quick_look.held;
+        cx.notify();
     }
 
     // ───────────────────────── PDF pages ─────────────────────────
