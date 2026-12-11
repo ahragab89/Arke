@@ -40,6 +40,12 @@ jobs:
       # Windows Server does not carry the WebView2 runtime, and the pane's PDF surface hands its
       # frame to it; without it the pane keeps Arke's own reader, which is the fallback these shots
       # would then be showing instead of the browser.
+      # The two behaviours that cannot be photographed on a runner (its display has no video
+      # device, so nothing decodes): the arrows seek inside the video in the hover card, and they
+      # never move the list while they do. The GPUI test drives a fake host, so it proves the keys
+      # and the card without a picture.
+      - name: Arrows seek in the card
+        run: cargo test -p arke-app --lib the_arrows_seek_a_video_in_the_card -- --nocapture
       - name: WebView2 runtime
         shell: pwsh
         run: |

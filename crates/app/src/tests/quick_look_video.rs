@@ -1,7 +1,7 @@
 //! GPUI tests for videos playing in Quick Look (#37), with a fake video host (`FakeVideoHost`):
 //! no process, no decoding, no graphics device.
 
-use gpui::px;
+use gpui::{Modifiers, point, px};
 
 use super::*;
 use crate::explorer::{PreviewBody, VideoShown};
@@ -146,6 +146,57 @@ fn player_keys_send_commands(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(shown(&view, cx), None);
     wait_for_command(cx, &view, &shell, (1, &Command::Close, 1));
+}
+
+/// The card is where he watches a video, so the arrows there seek inside it: 2 seconds plain and 5
+/// with Ctrl, the steps Settings keeps, and the list never moves while they do.
+#[gpui::test]
+fn the_arrows_seek_a_video_in_the_card(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\clips",
+        vec![file("trip.mp4", 4_000_000), file("walk.mp4", 4_000_000)],
+    );
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\clips");
+    wait_until(cx, &view, "load", loaded(r"C:\clips"));
+    cx.simulate_resize(gpui::size(px(1200.), px(800.)));
+    // The pane shows the first clip, so the card draws the one under the pointer: the second.
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    cx.simulate_mouse_move(
+        point(bounds.left() + px(60.), bounds.top() + row * 1.5),
+        None,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(900));
+    for _ in 0..3 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        view.update(cx, |v, _| v.hover_shown_for_test()),
+        Some(PathBuf::from(r"C:\clips\walk.mp4")),
+        "the card is on the clip under the pointer"
+    );
+    playing(cx, &view, &shell, 1);
+
+    cx.simulate_keystrokes("right");
+    wait_for_command(cx, &view, &shell, (1, &Command::Seek { seconds: 2. }, 1));
+    cx.simulate_keystrokes("ctrl-right");
+    wait_for_command(cx, &view, &shell, (1, &Command::Seek { seconds: 7. }, 1));
+    // The arrows sought; they did not move the list, and the card still holds the same clip.
+    assert_eq!(
+        view.update(cx, |v, _| v.hover_shown_for_test()),
+        Some(PathBuf::from(r"C:\clips\walk.mp4"))
+    );
+    assert_eq!(
+        view.update(cx, |v, cx| v.preview.read(cx).shown().map(|p| p.path.clone())),
+        Some(PathBuf::from(r"C:\clips\trip.mp4")),
+        "the pane did not follow the arrows"
+    );
 }
 
 /// An audio file plays in Quick Look as a video does: the same host and bar (play, time, sound),
