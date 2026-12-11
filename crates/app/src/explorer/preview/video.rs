@@ -1169,24 +1169,24 @@ impl PreviewPane {
             .video
             .as_ref()
             .filter(|v| v.path == preview.path)?;
-        let text = match view.status {
-            Status::Failed => t!("preview.video_cant_play").into_owned(),
-            // A file the second engine was fetched for: where the download is, or why it failed.
-            Status::Unavailable => match crate::mpv_asset::state() {
-                crate::mpv_asset::Fetch::Fetching(Some(percent)) => format!(
-                    "{} {percent}%",
-                    t!("preview.video_extra_downloading")
-                ),
-                crate::mpv_asset::Fetch::Fetching(None) => {
-                    t!("preview.video_extra_downloading").into_owned()
-                }
-                crate::mpv_asset::Fetch::Failed(detail) => {
-                    log::info!("video: the second engine could not be fetched: {detail}");
-                    t!("preview.video_extra_failed").into_owned()
-                }
-                crate::mpv_asset::Fetch::Idle => return None,
+        // A file the second engine was fetched for says where the download is, or why it could
+        // not arrive, before it says the file cannot be played: the host's refusal is what started
+        // the fetch, so both states arrive as a failure.
+        let text = match crate::mpv_asset::state() {
+            crate::mpv_asset::Fetch::Fetching(Some(percent)) => {
+                format!("{} {percent}%", t!("preview.video_extra_downloading"))
+            }
+            crate::mpv_asset::Fetch::Fetching(None) => {
+                t!("preview.video_extra_downloading").into_owned()
+            }
+            crate::mpv_asset::Fetch::Failed(detail) => {
+                log::info!("video: the second engine could not be fetched: {detail}");
+                t!("preview.video_extra_failed").into_owned()
+            }
+            crate::mpv_asset::Fetch::Idle => match view.status {
+                Status::Failed => t!("preview.video_cant_play").into_owned(),
+                _ => return None,
             },
-            _ => return None,
         };
         Some(floating(
             div()
