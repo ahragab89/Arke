@@ -71,6 +71,9 @@ mod load;
 mod office;
 mod pane;
 mod pdf_pane;
+// The card's Pin holds the card in place now, so nothing opens a pinned window by itself; the
+// module is kept for a place that offers one on purpose.
+#[allow(dead_code)]
 pub(super) mod pin;
 mod quick_look;
 mod select;

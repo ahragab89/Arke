@@ -125,6 +125,9 @@ pub(crate) struct Hover {
     looking: Option<(PathBuf, Arc<Vec<Entry>>)>,
     /// The preview the card draws in: the pane's own, since only one of them shows at a time.
     pane: Entity<PreviewPane>,
+    /// The card is pinned: it stays where it is, showing what it shows, while the cursor moves
+    /// over the list and the list changes. Only the pin (or its Close) takes it down.
+    held: bool,
     /// Why the card last stayed away from the item the pointer is on (`None`: it may open).
     /// Logged when it changes, so a log says why no card came up without a line per mouse move.
     blocked: Option<&'static str>,
@@ -146,6 +149,7 @@ impl Hover {
             looking: None,
             timer: None,
             pane,
+            held: false,
             blocked: None,
         }
     }
@@ -255,6 +259,10 @@ impl Explorer {
         } else {
             None
         };
+        // Pinned: the card stays exactly as it is, whatever the pointer does over the list.
+        if self.hover.held {
+            return;
+        }
         if blocked.is_some() {
             self.hover.blocked_by(blocked);
             self.hover_close(cx);
@@ -473,6 +481,11 @@ impl Explorer {
 
     /// Takes the card down, and the item with it.
     pub(super) fn hover_close(&mut self, cx: &mut Context<Self>) {
+        // Pinned: nothing but the pin itself, its Close, or leaving the folder takes the card
+        // down. Everything else that closes a card leaves a pinned one alone.
+        if self.hover.held {
+            return;
+        }
         self.hover.pending = None;
         self.hover.timer = None;
         self.hover.on_card = false;
@@ -489,6 +502,8 @@ impl Explorer {
     /// The card's Close: it goes, and stays away from that item while the pointer rests on it
     /// (moving to another item brings the card back for that one).
     pub(super) fn hover_dismiss(&mut self, cx: &mut Context<Self>) {
+        // Close takes a pinned card down too.
+        self.hover.held = false;
         if let Some((path, _)) = self.hover.shown.clone() {
             self.hover.dismissed = Some(path);
         }
@@ -589,16 +604,15 @@ impl Explorer {
         cx.notify();
     }
 
-    /// The card's Pin: the item opens in a window of its own that stays open.
+    /// The card's Pin: the card itself stays where it is, showing this item, while the cursor
+    /// moves over the list and the list changes - the same card, the same place, the video still
+    /// playing in it. A second click lets it follow the cursor again.
     pub(super) fn hover_pin(&mut self, cx: &mut Context<Self>) {
-        let Some((path, entry)) = self.hover.shown.clone() else {
+        if self.hover.shown.is_none() {
             return;
-        };
-        let services = self.services.clone();
-        cx.defer(move |cx| {
-            super::preview::pin::open(services, path, entry, cx);
-        });
-        self.hover_close(cx);
+        }
+        self.hover.held = !self.hover.held;
+        cx.notify();
     }
 
     /// The item the card shows, if it is up (tests).
