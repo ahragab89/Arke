@@ -240,6 +240,13 @@ impl MpvPlayer {
             ("pause", "yes"),
             // Whatever the GPU can decode, and a copy-back path when it cannot.
             ("hwdec", "auto-safe"),
+            // His files live on external drives and shares: read ahead and keep what was read, so
+            // playback doesn't stall and a seek back is instant. A seek is already `absolute+exact`
+            // (`MpvPlayer::seek`), so it lands on the frame asked for.
+            ("cache", "yes"),
+            ("demuxer-readahead-secs", "20"),
+            ("demuxer-max-bytes", "64MiB"),
+            ("demuxer-max-back-bytes", "16MiB"),
         ] {
             let (name, value) = (CString::new(name).ok(), CString::new(value).ok());
             let (Some(name), Some(value)) = (name, value) else {

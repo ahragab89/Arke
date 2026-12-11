@@ -30,7 +30,11 @@ jobs:
       # a mode where the card waits for Space, and the two hover buttons beside Cut. 5.3.0 turns
       # the page with MuPDF (PDF and EPUB, contents, in-document links, night mode, the page a book
       # was left on) and gives the video bar a step either way, a speed and a fold-away chevron.
-      ARKE_VERSION: "5.3.0"
+      # 5.3.1 fits a picture whole in its frame with a bar of its own (zoom, fit, width, 1:1, turn,
+      # drag to pan, wheel), fits PDF pages whole in the card and the pane, keeps the video's bar
+      # below the picture instead of over it, leaves the arrows to a video from the moment it
+      # opens, and gives the preview a pin of its own (pane bar button, P, set in Settings › Hover).
+      ARKE_VERSION: "5.3.1"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"

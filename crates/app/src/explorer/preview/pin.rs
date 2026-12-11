@@ -144,15 +144,24 @@ impl PinnedPreview {
         let _subscriptions = vec![cx.observe_window_bounds(window, |this, window, cx| {
             this.bounds_changed(window, cx);
         })];
-        Self {
+        let mut this = Self {
             pane,
             _subscriptions,
             _pump: pump,
-        }
+        };
+        // Where it opened is where the next one opens, even if it is never dragged: the window
+        // that forgot its place was the other half of "the pin does not stick".
+        this.remember(window, cx);
+        this
     }
 
     /// The window moved or changed size: remembered when Settings › Hover says to.
     fn bounds_changed(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.remember(window, cx);
+    }
+
+    /// Saves where the window is, when Settings › Hover says to.
+    fn remember(&mut self, window: &Window, cx: &mut Context<Self>) {
         if !SettingsStore::global(cx)
             .read(cx)
             .settings
