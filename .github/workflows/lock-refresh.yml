@@ -20,9 +20,11 @@ jobs:
         with:
           shared-key: lock-refresh
           save-if: false
+      # `cargo update --workspace`, not `generate-lockfile`: it keeps what the lock already
+      # pins (a yanked version stays, as cargo honours it) and only adds what the tree now needs.
       - name: Regenerate the lock
         run: |
-          cargo generate-lockfile
+          cargo update --workspace
           git --no-pager diff --stat Cargo.lock || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
