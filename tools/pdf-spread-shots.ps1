@@ -502,10 +502,12 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\pic-wide.png') (Join-Path $media 'b-wi
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-tall.mp4') (Join-Path $media 'c-tall.mp4') -Force
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-wide.mp4') -Force
 $m = Start-Arke $media $false
-ClickControl $m.window 'Sort' '50-sort-menu'
-ClickControl $m.window 'Dimensions' '51-sorted-by-height'
-ClickControl $m.window 'Group items' '52-group-toggle-on'
-ClickControl $m.window 'Group items' '53-group-toggle-off'
+# Grouped by kind, which is what the new icon beside the views switches on: the tall films (reels)
+# in their own section, then the wide ones, then the pictures. The icon itself is in the row of
+# this shot.
+RawShot $m.window '50-list-before-grouping'
+ClickControl $m.window 'Group items' '51-grouped-reels-then-video'
+ClickControl $m.window 'Group items' '52-grouping-off-again'
 Stop-Process -Id $m.proc.Id -Force
 Start-Sleep 2
 

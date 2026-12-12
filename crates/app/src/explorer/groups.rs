@@ -443,6 +443,9 @@ fn build(
 enum Kind {
     Folders,
     Images,
+    /// A film whose picture is taller than it is wide - a reel - in its own section before the
+    /// other films, which is what he asked for: reels on their own, then the videos.
+    Reels,
     Video,
     Audio,
     Documents,
@@ -452,9 +455,10 @@ enum Kind {
 }
 
 /// The kinds in the order their sections are shown.
-const KINDS: [Kind; 8] = [
+const KINDS: [Kind; 9] = [
     Kind::Folders,
     Kind::Images,
+    Kind::Reels,
     Kind::Video,
     Kind::Audio,
     Kind::Documents,
@@ -491,6 +495,7 @@ fn kind_label(kind: Kind) -> SharedString {
     SharedString::from(match kind {
         Kind::Folders => t!("group.kind_folders").into_owned(),
         Kind::Images => t!("group.kind_images").into_owned(),
+        Kind::Reels => t!("group.kind_reels").into_owned(),
         Kind::Video => t!("group.kind_video").into_owned(),
         Kind::Audio => t!("group.kind_audio").into_owned(),
         Kind::Documents => t!("group.kind_documents").into_owned(),
@@ -506,12 +511,17 @@ fn build_by_kind(
     entries: &[Entry],
     depth: impl Fn(usize) -> u16,
     collapsed: &HashSet<SharedString>,
+    reels: &HashSet<Arc<str>>,
 ) -> (Vec<Row>, Vec<u32>) {
     let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); KINDS.len()];
     let mut folder = Kind::Other;
     for (ix, entry) in entries.iter().enumerate() {
         if depth(ix) == 0 {
             folder = kind_of(entry);
+            // A tall film is a reel, and gets the section before the other films.
+            if folder == Kind::Video && reels.contains(&entry.name) {
+                folder = Kind::Reels;
+            }
         }
         if let Some(slot) = KINDS.iter().position(|k| *k == folder) {
             buckets[slot].push(ix);
@@ -740,7 +750,14 @@ impl Explorer {
                 .map_or(0, |r| r.depth)
         };
         let (rows, row_of) = if by_kind {
-            build_by_kind(&view, depth, &self.sections.collapsed)
+            // The tall films, read off the sizes the Dimensions reader keeps: the grouping needs
+            // every film's shape, so that reader is asked for the whole folder while it is on.
+            let reels: HashSet<Arc<str>> = view
+                .iter()
+                .filter(|e| self.dimensions.of(e).is_some_and(|(w, h)| w > 0 && h > w))
+                .map(|e| Arc::clone(&e.name))
+                .collect();
+            build_by_kind(&view, depth, &self.sections.collapsed, &reels)
         } else {
             build(
                 &view,

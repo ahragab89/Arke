@@ -139,6 +139,7 @@ pub mod service;
 pub mod sort;
 pub mod takeover;
 pub mod thumb_cache;
+pub mod video_meta;
 pub mod thumbs;
 pub mod time;
 pub mod timeline;

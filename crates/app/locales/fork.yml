@@ -100,6 +100,17 @@ group.kind_images:
   es: Imágenes
   pt-BR: Imagens
   ja: 画像
+group.kind_reels:
+  en: Reels
+  zh-TW: 短片
+  zh-CN: 短片
+  de: Reels
+  es: Reels
+  pt-BR: Reels
+  ja: リール
+  ru: "Рилсы"
+  fr: Reels
+  ko: 릴스
 group.kind_video:
   en: Video
   zh-TW: 影片

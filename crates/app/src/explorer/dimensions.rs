@@ -25,6 +25,14 @@ use gpui::{Context, SharedString};
 use super::{AppEvent, Explorer, ViewMode, spawn_thread};
 use crate::prefs::Col;
 
+/// Whether `entry` is a film, whose own header says how big its picture is.
+fn is_video(entry: &Entry) -> bool {
+    matches!(
+        arke_core::filetype::known_kind(std::path::Path::new(&entry.name), entry),
+        arke_core::filetype::FileKind::Video
+    )
+}
+
 /// Rows below the ones on screen that are read too, so a slow scroll finds them filled in.
 const READ_AHEAD_ROWS: usize = 12;
 /// Rows read before the list has been measured (no height yet).
@@ -115,7 +123,7 @@ impl Dimensions {
     /// Whether `entry` is a picture whose header is worth asking for: readable, not known, not
     /// asked for already.
     fn missing(&self, entry: &Entry) -> bool {
-        arke_core::filetype::can_read_photo_header(entry)
+        (arke_core::filetype::can_read_photo_header(entry) || is_video(entry))
             && self.of(entry).is_none()
             && !self.pending.contains(&entry.name)
     }
@@ -179,8 +187,10 @@ impl Explorer {
     /// background thread.
     pub(super) fn sync_dimensions(&mut self, cx: &mut Context<Self>) {
         let sorting = self.sort.uses(SortColumn::Dimensions);
+        // Grouping by kind needs every film's shape too: a tall film goes in the reels' section.
+        let grouping = self.display.group_by_kind;
         let shown = Col::Dimensions.shown() && self.view_mode == ViewMode::Details;
-        if self.search.mode || !(sorting || shown) {
+        if self.search.mode || !(sorting || grouping || shown) {
             self.dimensions.stop();
             return;
         }
@@ -196,11 +206,16 @@ impl Explorer {
             self.dimensions.stop();
             return;
         }
-        let mut batch: Vec<(Arc<str>, Option<SystemTime>, u64)> = Vec::new();
+        let mut batch: Vec<(Arc<str>, Option<SystemTime>, u64, bool)> = Vec::new();
         let mut ask = |dims: &mut Dimensions, entry: &Entry| {
             if dims.missing(entry) {
                 dims.pending.insert(Arc::clone(&entry.name));
-                batch.push((Arc::clone(&entry.name), entry.modified, entry.size));
+                batch.push((
+                    Arc::clone(&entry.name),
+                    entry.modified,
+                    entry.size,
+                    is_video(entry),
+                ));
             }
         };
         // The rows on screen first (and a little below them).
@@ -217,7 +232,7 @@ impl Explorer {
             }
         }
         let mut now_settled = None;
-        if sorting {
+        if sorting || grouping {
             if self.dimensions.scanned != Some(listing) {
                 for entry in all.iter() {
                     ask(&mut self.dimensions, entry);
@@ -285,7 +300,7 @@ impl Explorer {
 /// Reads the headers of `items` (name, modified, size) of `dir` in order, until done or `cancel`;
 /// `send` gets each batch and says whether anyone still listens. Background thread.
 fn read_all(
-    items: &[(Arc<str>, Option<SystemTime>, u64)],
+    items: &[(Arc<str>, Option<SystemTime>, u64, bool)],
     dir: &std::path::Path,
     fs: &dyn arke_core::Fs,
     cancel: &AtomicBool,
@@ -294,17 +309,20 @@ fn read_all(
     let cache = crate::media::thumb_cache();
     for chunk in items.chunks(BATCH) {
         let mut found: Vec<Found> = Vec::with_capacity(chunk.len());
-        for (name, modified, size) in chunk {
+        for (name, modified, size, video) in chunk {
             if cancel.load(Ordering::Relaxed) {
                 return;
             }
-            let meta = arke_core::photo_meta::load(cache, fs, &dir.join(&**name), *modified, *size);
-            found.push((
-                Arc::clone(name),
-                *modified,
-                *size,
-                (meta.width, meta.height),
-            ));
+            let path = dir.join(&**name);
+            // A film's own shape comes from its own header, which is a few kilobytes; a picture's
+            // from its header too, through the reader the photo wall uses.
+            let size_px = if *video {
+                arke_core::video_meta::frame_size(fs, &path).unwrap_or((0, 0))
+            } else {
+                let meta = arke_core::photo_meta::load(cache, fs, &path, *modified, *size);
+                (meta.width, meta.height)
+            };
+            found.push((Arc::clone(name), *modified, *size, size_px));
         }
         if !send(found) {
             return;
