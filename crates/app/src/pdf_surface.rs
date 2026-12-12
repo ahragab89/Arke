@@ -20,7 +20,7 @@
 mod surface {
     use std::io::Cursor;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
@@ -46,10 +46,22 @@ mod surface {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
         GetWindowRect, HWND_TOP, IsWindowVisible, MSG, PM_REMOVE, PeekMessageW, RegisterClassW,
-        SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SetWindowPos, ShowWindow, TranslateMessage,
+        SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SetWindowPos, ShowWindow, ShowWindowAsync,
+        TranslateMessage,
         WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
     };
     use windows::core::{BOOL, Interface, PCWSTR, PWSTR};
+
+    /// The surface's window, published so that it can be put down from the thread that owns the
+    /// window it stands over. **This is what keeps Quick Look clickable.** The surface is a window
+    /// of another thread's, and asking that thread to hide it (`Ask::Hide`) is a message it answers
+    /// only when its loop comes round — and its loop is exactly what a big document keeps busy. A
+    /// 238-page book in two facing pages is enough for the message to wait, and what the user sees
+    /// is the browser standing over Quick Look's own bar, swallowing every click on it and every
+    /// hover on the list behind it. `ShowWindow` on a window of another thread does not wait for
+    /// that thread, so the surface goes down the moment Quick Look opens whatever the browser is
+    /// doing.
+    static SURFACE_HWND: AtomicIsize = AtomicIsize::new(0);
 
     /// The viewer's own files, one zip: `viewer.html`, `viewer.js`, `viewer.css`, pdf.js and its
     /// worker, `cmaps/`, `standard_fonts/`, `iccs/` and `wasm/`.
@@ -287,6 +299,20 @@ mod surface {
     fn hide_now() {
         // Only the window goes down; the loaded page stays.
         HIDDEN.store(true, Ordering::Relaxed);
+        // **The window goes down here, not on the browser's thread.** A busy browser does not come
+        // round to `Ask::Hide` while it is loading a long document, and a surface left standing is
+        // a window over Quick Look's own bar that no click can reach (see `SURFACE_HWND`).
+        let window = SURFACE_HWND.load(Ordering::Relaxed);
+        if window != 0 {
+            // `ShowWindowAsync` rather than `ShowWindow`: the plain one can wait on the thread that
+            // owns the window, and a thread busy with a long document is exactly the case this is
+            // here for. The asynchronous one posts the hide and comes straight back.
+            //
+            // SAFETY: a window handle this module made and published.
+            unsafe {
+                let _ = ShowWindowAsync(HWND(window as _), SW_HIDE);
+            }
+        }
         if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
             let _ = ask.send(Ask::Hide);
         }
@@ -484,6 +510,7 @@ mod surface {
                     None,
                 )
             }?;
+            SURFACE_HWND.store(window.0 as isize, Ordering::Relaxed);
 
             let assets = assets_dir().ok_or_else(windows::core::Error::from_thread)?;
             let profile = profile_dir().ok_or_else(windows::core::Error::from_thread)?;
@@ -796,6 +823,11 @@ mod surface {
         wparam: windows::Win32::Foundation::WPARAM,
         lparam: windows::Win32::Foundation::LPARAM,
     ) -> windows::Win32::Foundation::LRESULT {
+        // The handle is published for the sake of putting the surface down from outside its own
+        // thread, so it is withdrawn with the window it names (see `SURFACE_HWND`).
+        if message == windows::Win32::UI::WindowsAndMessaging::WM_DESTROY {
+            SURFACE_HWND.store(0, Ordering::Relaxed);
+        }
         // SAFETY: the default procedure answers everything this window does not.
         unsafe { DefWindowProcW(window, message, wparam, lparam) }
     }
