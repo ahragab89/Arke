@@ -120,14 +120,16 @@ impl Dimensions {
             && !self.pending.contains(&entry.name)
     }
 
-    /// Pixel counts of the pictures known, by name, for a sort by Dimensions.
+    /// The pictures' own sizes, by name, for a sort by Dimensions. The height is the high half of
+    /// the number: sorted by it, tall pictures come together and then the wide ones, which is what
+    /// a sort by height is for - a phone's films (reels) on their own, then ordinary video.
     pub(super) fn pixel_counts(&self) -> HashMap<Arc<str>, u64> {
         self.known
             .iter()
             .map(|(name, k)| {
                 (
                     Arc::clone(name),
-                    u64::from(k.size_px.0) * u64::from(k.size_px.1),
+                    (u64::from(k.size_px.1) << 32) | u64::from(k.size_px.0),
                 )
             })
             .collect()

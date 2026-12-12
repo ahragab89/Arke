@@ -26,7 +26,8 @@ pub enum SortColumn {
     Extension,
     /// Read-only, Hidden, System and Archive attributes, by their letters.
     Attributes,
-    /// Pixel count (width times height) of pictures, which the caller reads from their headers
+    /// A picture's own size, packed by the caller so the order is the one asked for (Arke packs
+    /// the height first, then the width), which the caller reads from the pictures' headers
     /// ([`SortSpec::sorted_with_extras`]); anything else counts as 0.
     Dimensions,
 }
@@ -503,9 +504,10 @@ impl SortSpec {
     }
 
     /// Returns a sorted copy with the values `Entry` doesn't hold: folder sizes (`dir_sizes`: name
-    /// to bytes) for a size sort, and pixel counts (`pixels`: name to width times height) for a
-    /// Dimensions sort. A name missing from the map counts as 0 (for sizes, only folders look
-    /// there). Otherwise same as `sort`.
+    /// to bytes) for a size sort, and a picture's size (`pixels`: name to a number the caller packs
+    /// so that its order is the sort's - Arke packs height first, then width) for a Dimensions
+    /// sort. A name missing from the map counts as 0 (for sizes, only folders look there).
+    /// Otherwise same as `sort`.
     #[must_use]
     pub fn sorted_with_extras(
         &self,
@@ -1216,8 +1218,8 @@ mod tests {
         assert!(spec.toggled(SortColumn::Size).mixed, "keeps mixed");
     }
 
-    /// Dimensions order by pixel count (width times height), not by width: a picture the caller
-    /// knows nothing about counts as 0, and a size sort next to it is unaffected.
+    /// Dimensions order by the number the caller packs for a picture, not by width: a picture the
+    /// caller knows nothing about counts as 0, and a size sort next to it is unaffected.
     #[test]
     fn dimensions_order_by_pixel_count() {
         let entries = vec![

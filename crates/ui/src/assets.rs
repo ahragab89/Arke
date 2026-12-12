@@ -68,6 +68,8 @@ icons![
     ViewGrid => "view-grid",
     ViewColumns => "view-columns",
     ViewPhotos => "view-photos",
+    // The list split into its sections (by the sort column, or by kind)
+    GroupRows => "group-rows",
     Split => "split",
     Density => "density",
     Preview => "preview",

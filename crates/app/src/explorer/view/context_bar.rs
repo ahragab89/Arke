@@ -477,6 +477,20 @@ impl Explorer {
                     this.view_photos(&super::super::ViewPhotos, w, cx);
                 }),
             ))
+            // Splits the list into its sections, or puts them back together: by the sort column,
+            // or by kind when the view options ask for that. One click, right beside the views.
+            .child(segment(
+                "view-groups",
+                Icon::GroupRows,
+                self.display.group_rows,
+                t!("settings.group_rows"),
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    let on = this.display.group_rows;
+                    SettingsStore::global(cx).update(cx, |s, cx| {
+                        s.update(|st| st.group_rows = !on, cx);
+                    });
+                }),
+            ))
             .child(self.render_view_options(true, window, cx))
     }
 
