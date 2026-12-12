@@ -34,6 +34,7 @@ jobs:
         working-directory: rhp
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $url = 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8206/pdfium-win-x64.tgz'
           Invoke-WebRequest -Uri $url -OutFile pdfium.tgz
           New-Item -ItemType Directory -Force -Path pdfium | Out-Null
@@ -41,6 +42,7 @@ jobs:
           Copy-Item pdfium\bin\pdfium.dll target\release\
           Get-ChildItem target\release\pdfium.dll | Select-Object Name, Length
           # The probe: the dll loads, PDFium parses a document, and a page's size comes back.
+          if (-not (Test-Path target\release\pdfium.dll)) { throw 'pdfium.dll is not beside the exe' }
           cargo build --release --example pdfium_smoke
           .\target\release\examples\pdfium_smoke.exe .\target\release\pdfium.dll
       - name: Which upstream this is

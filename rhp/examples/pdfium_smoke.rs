@@ -43,7 +43,6 @@ trailer<</Root 1 0 R>>\n%%EOF\n";
 unsafe fn symbol<T>(library: windows::Win32::Foundation::HMODULE, name: &str) -> Result<T, String> {
     let spelling = CString::new(name).expect("a symbol name has no NUL in it");
     let address = unsafe { GetProcAddress(library, PCSTR(spelling.as_ptr() as *const u8)) }
-        .flatten()
         .ok_or_else(|| format!("pdfium.dll has no {name}"))?;
     Ok(unsafe { std::mem::transmute_copy::<unsafe extern "system" fn() -> isize, T>(&address) })
 }
