@@ -530,11 +530,9 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-w
 # Grouped by kind, which is what the new icon beside the views switches on: the tall films (reels)
 # in their own section, then the wide ones, then the pictures. The icon itself is in the row of
 # these shots, between the view buttons and the view options button.
-$m = Start-Arke $media $false @{ group_by_kind = $true }
+$m = Start-Arke $media $false @{ group_rows = $true; group_by_kind = $true }
 RawShot $m.window '51-grouped-reels-then-video'
-$plain = Start-Arke $media $false
-RawShot $plain.window '50-list-before-grouping'
-Stop-Process -Id $plain.proc.Id -Force
+Stop-Process -Id $m.proc.Id -Force
 Start-Sleep 2
 Stop-Process -Id $m.proc.Id -Force
 Start-Sleep 2
