@@ -51,7 +51,7 @@ jobs:
       # Escape to dismiss it, a visible edge to drag - and no browser surface may stand over it.
       # 5.3.7: the shots say what they are about to run, and Quick Look's pin, F5 and Escape are
       # photographed one by one.
-      ARKE_VERSION: "5.3.7"
+      ARKE_VERSION: "5.3.8"
       # The Koimsurai/Arke release this build is synced to. Shown after the version ("Arke 5.2.0 — upstream
       # 0.12.3") and in the release file and tag names. A new sync changes only this.
       ARKE_UPSTREAM: "0.12.3"
