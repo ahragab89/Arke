@@ -1437,12 +1437,12 @@ fn look_card_content(viewport: gpui::Size<Pixels>, aspect: f32) -> gpui::Size<Pi
     // A video's card is the video's own size: a small film is shown as it is, not blown up to fill
     // the screen.
     if let Some((media_w, media_h)) = look_media() {
-        if stage_w > media_w {
-            stage_w = media_w;
+        if stage_w > px(media_w) {
+            stage_w = px(media_w);
             stage_h = stage_w / aspect;
         }
-        if stage_h > media_h {
-            stage_h = media_h;
+        if stage_h > px(media_h) {
+            stage_h = px(media_h);
             stage_w = stage_h * aspect;
         }
     }

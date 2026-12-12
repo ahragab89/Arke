@@ -221,6 +221,26 @@ impl Hover {
         self.card.0
     }
 
+    /// Where the card's top-left corner goes: beside the pointer, moved so it stays in the window.
+    fn place(&self, window: &Window) -> Point<Pixels> {
+        let (w, h) = self.card;
+        let view = window.viewport_size();
+        let gap = px(16.);
+        let margin = px(8.);
+        let mut x = self.at.x + gap;
+        let mut y = self.at.y + gap;
+        if x + w + margin > view.width {
+            x = (self.at.x - w - gap).max(margin);
+        }
+        if y + h + margin > view.height {
+            y = (view.height - h - margin).max(margin);
+        }
+        point(x, y)
+    }
+}
+
+impl Explorer {
+
     /// The card takes the video's own frame and size: the picture then fills it whole instead of
     /// being fitted into a shape chosen for it. A card the user dragged keeps the size they gave
     /// it, and nothing happens for a card that is not up.
@@ -250,25 +270,6 @@ impl Hover {
         cx.notify();
     }
 
-    /// Where the card's top-left corner goes: beside the pointer, moved so it stays in the window.
-    fn place(&self, window: &Window) -> Point<Pixels> {
-        let (w, h) = self.card;
-        let view = window.viewport_size();
-        let gap = px(16.);
-        let margin = px(8.);
-        let mut x = self.at.x + gap;
-        let mut y = self.at.y + gap;
-        if x + w + margin > view.width {
-            x = (self.at.x - w - gap).max(margin);
-        }
-        if y + h + margin > view.height {
-            y = (view.height - h - margin).max(margin);
-        }
-        point(x, y)
-    }
-}
-
-impl Explorer {
     /// Whether the preview pane on screen is already showing `path`.
     fn pane_shows(&self, path: &std::path::Path, cx: &gpui::App) -> bool {
         self.preview_shown()
