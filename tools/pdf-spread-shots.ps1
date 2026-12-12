@@ -275,10 +275,17 @@ function ClickControlLike($window, [string] $name, [string] $shot) {
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
   $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
     [System.Windows.Automation.Condition]::TrueCondition)
+  # The row's buttons are named once it has been measured: a look straight after a shot can miss
+  # them, so the tree is asked again for a few seconds.
   $hit = $null
-  foreach ($el in $all) {
-    $n = $el.Current.Name
-    if ($n -and $n -like "*$name*") { $hit = $el; break }
+  for ($try = 0; $try -lt 10 -and $null -eq $hit; $try++) {
+    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+      [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($el in $all) {
+      $n = $el.Current.Name
+      if ($n -and $n -like "*$name*") { $hit = $el; break }
+    }
+    if ($null -eq $hit) { Start-Sleep -Milliseconds 400 }
   }
   if ($null -eq $hit) { Log "no control like $name"; return }
   $r = $hit.Current.BoundingRectangle
@@ -499,7 +506,7 @@ Start-Sleep 2
 Start-Sleep 4
 RawShot $v.window '42-quicklook-video-wide'
 # What the host said when the film would not open, if it would not.
-$hostLog = Join-Path $env:APPDATA '..\Local\video-host.log'
+$hostLog = Join-Path $env:APPDATA '..\..\video-host.log'
 if (Test-Path $hostLog) {
   Get-Content $hostLog -ErrorAction SilentlyContinue | Select-Object -First 30 | ForEach-Object { Log "video host says: $_" }
 } else {
