@@ -143,6 +143,12 @@ impl Dimensions {
             .collect()
     }
 
+    /// A number that changes whenever a size arrives, so what is built from the sizes (the reel
+    /// section) is built again when they do.
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// The pixel counts' version a sort by Dimensions can use for the listing (`generation`,
     /// `version`): `None` while some picture's header is still to come.
     pub(super) fn sort_revision(&self, generation: Gen, version: u64) -> Option<u64> {

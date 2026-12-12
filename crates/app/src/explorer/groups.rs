@@ -73,7 +73,7 @@ impl ListOf {
 
 pub(crate) struct Groups {
     list: ListOf,
-    key: (SortColumn, bool, i64, bool),
+    key: (SortColumn, bool, i64, bool, u64),
     pub(crate) rows: Vec<Row>,
     /// Row index of each item; an item of a collapsed section maps to the section's header.
     row_of: Vec<u32>,
@@ -728,7 +728,16 @@ impl Explorer {
         let view = self.view()?;
         let (today, folders_apart) = self.section_basis()?;
         let by_kind = self.display.group_by_kind;
-        let key = (self.sort.column, folders_apart, today.day, by_kind);
+        // The sizes the reel section is built from arrive in the background, so the number that
+        // changes with them is part of the key: the sections are built again when a film's shape
+        // is known.
+        let key = (
+            self.sort.column,
+            folders_apart,
+            today.day,
+            by_kind,
+            self.dimensions.revision(),
+        );
         if let Some(cached) = self
             .sections
             .cache
