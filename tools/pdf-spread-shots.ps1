@@ -324,6 +324,30 @@ Shot $e.window '7b-quicklook-334-end'
 Start-Sleep 2
 Stop-Process -Id $e.proc.Id -Force
 
+# ── His stuck card, the way he actually meets it: rest the mouse on the book ────────────────────
+# He never pressed space. The card opens by resting the pointer on the file, and what he photographed
+# is that card with the browser's own toolbar in it, standing there while the pointer went to other
+# files and then to empty space. So: hover the book's row, wait for the card, then take the pointer
+# off it and across empty space, and photograph what the card does at one second and at three.
+$h = Start-Arke $book $false
+$hf = [W]::Frame($h.window)
+# The first row of the list: the book, since its folder holds nothing else.
+[W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.30))
+Start-Sleep 5
+RawShot $h.window '30-hover-card-on-the-book'
+# Off the file and onto empty space, which is where it should go away by itself.
+[W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.86))
+Start-Sleep 1
+RawShot $h.window '31-one-second-after-leaving'
+Start-Sleep 2
+RawShot $h.window '32-three-seconds-after-leaving'
+# And the list takes the pointer again: Down moves the selection if the card is not holding it.
+[W]::Key(0x28)
+Start-Sleep 2
+RawShot $h.window '33-list-after-down'
+Stop-Process -Id $h.proc.Id -Force
+Start-Sleep 2
+
 # ── His stuck window: Quick Look opened while the browser is busy with a book ───────────────────
 # What he photographed: the browser standing over Quick Look's own card, every click going into it,
 # the list behind it dead, and the whole thing slow. The surface is a window of its own thread, and
