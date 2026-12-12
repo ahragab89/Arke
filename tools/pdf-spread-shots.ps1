@@ -129,15 +129,16 @@ function Probe-VideoHost {
 # %LOCALAPPDATA%\Arke\mpv\<stamp>\ and uses it when the stamp file says it is that one, so a test
 # machine plays films instead of showing the picture that stands for them. Downloaded once per run.
 $script:mpvReady = $false
-function Install-Mpv {
-  if ($script:mpvReady) { return }
+function Install-Mpv([string] $local) {
+  # Each launch is given its own LOCALAPPDATA, so the engine goes under that one, not the machine's:
+  # the app looks for it beside its own settings.
   $stamp = 'mpv-20261210'
   $url = 'https://github.com/ahragab89/Arke/releases/download/mpv-20261210/libmpv-2.zip'
-  $dir = Join-Path $env:LOCALAPPDATA "Arke\mpv\$stamp"
+  $dir = Join-Path $local "Arke\mpv\$stamp"
   New-Item -ItemType Directory -Force $dir | Out-Null
   $zip = Join-Path $env:RUNNER_TEMP 'libmpv-2.zip'
   try {
-    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+    if (-not (Test-Path $zip)) { Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing }
     $unpacked = Join-Path $env:RUNNER_TEMP 'mpv-unpacked'
     Remove-Item -Recurse -Force $unpacked -ErrorAction SilentlyContinue
     Expand-Archive -Path $zip -DestinationPath $unpacked -Force
@@ -152,8 +153,10 @@ function Install-Mpv {
   }
 }
 
-function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}) {
-  $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
+function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, [string] $profile = '') {
+  # A profile given back starts on what the last launch left there: that is how a choice is tested
+  # across a restart.
+  $dir = if ($profile -eq '') { Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N')) } else { $profile }
   # ArkeInstinct, not Arke: the app moved its folder, and settings written to the old one are
   # never read, so the app came up on its welcome page and every shot showed that instead.
   New-Item -ItemType Directory -Force "$dir\Roaming\ArkeInstinct", "$dir\Local" | Out-Null
@@ -172,8 +175,12 @@ function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}) 
   # A block that is about one setting opens with it already on, so the picture is of the behaviour
   # rather than of a click that a screen reader's names may not reach.
   foreach ($key in $extra.Keys) { $settings[$key] = $extra[$key] }
-  [IO.File]::WriteAllText("$dir\Roaming\ArkeInstinct\settings.json", ($settings | ConvertTo-Json -Depth 4))
+  $settingsPath = "$dir\Roaming\ArkeInstinct\settings.json"
+  if (-not (Test-Path $settingsPath)) {
+    [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 4))
+  }
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
+  Install-Mpv "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
   $err = Join-Path $env:RUNNER_TEMP ("arke-" + [guid]::NewGuid().ToString('N') + ".err")
   $outf = "$err.out"
@@ -424,7 +431,6 @@ Start-Sleep 2
 # a tall one and a wide one, because a card that is a fixed shape shows the difference plainly. The
 # runner has no video engine, so what the shots show is the picture that stands for the film - the
 # same shape, and the same card, as when it plays.
-Install-Mpv
 Probe-VideoHost
 $film = Join-Path $root 'film'
 New-Item -ItemType Directory -Force $film | Out-Null
@@ -556,6 +562,44 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-w
 $m = Start-Arke $media $false @{ group_rows = $true; group_by_kind = $true }
 RawShot $m.window '51-grouped-reels-then-video'
 Stop-Process -Id $m.proc.Id -Force -ErrorAction SilentlyContinue
+Start-Sleep 2
+
+# ── His PDF choices, across a restart ──────────────────────────────────────────────────────────
+# He asked for whatever he last set to come back the same way next time: one or two pages, the
+# direction, the card's size and where it sits. This drives it: a fresh profile, one page, then two
+# pages and the other direction and a bigger card, then the app is killed and started again on the
+# same profile, and the same PDF is opened.
+$keep = Join-Path $env:RUNNER_TEMP ("arke-keep-" + [guid]::NewGuid().ToString('N'))
+$k = Start-Arke $twelve $false @{} $keep
+ListPoint $k.window
+[W]::Key(0x20)
+Start-Sleep 4
+RawShot $k.window '60-fresh-quicklook-one-page'
+ClickControl $k.window 'Two pages' '61-two-pages-chosen'
+ClickControl $k.window 'Reading direction' '62-direction-flipped'
+# The card's bottom edge, dragged down: the size he set.
+$kf = [W]::Frame($k.window)
+$x = [int]($kf.l + ($kf.r - $kf.l) * 0.5)
+$y = [int]($kf.t + ($kf.b - $kf.t) * 0.72)
+[W]::MoveTo($x, $y)
+Start-Sleep 1
+[W]::Down()
+for ($step = 1; $step -le 8; $step++) {
+  [W]::MoveTo($x, $y + $step * 6)
+  Start-Sleep -Milliseconds 60
+}
+[W]::Up()
+Start-Sleep 2
+RawShot $k.window '63-card-dragged-bigger'
+Stop-Process -Id $k.proc.Id -Force -ErrorAction SilentlyContinue
+Start-Sleep 3
+# The same profile again: nothing set in this launch.
+$k2 = Start-Arke $twelve $false @{} $keep
+ListPoint $k2.window
+[W]::Key(0x20)
+Start-Sleep 5
+RawShot $k2.window '64-after-restart-his-choices-back'
+Stop-Process -Id $k2.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
 Log 'done'
