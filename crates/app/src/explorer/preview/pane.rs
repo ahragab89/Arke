@@ -107,6 +107,10 @@ pub(crate) enum PreviewEvent {
     HoverChildLeft,
     /// The hover card's Enlarge: the item it shows fills the Quick Look card.
     EnlargeHover,
+    /// The video's own frame size in pixels, once the host reports it: a card showing a video takes
+    /// the video's own frame and size, so the picture shows whole rather than fitted into a shape
+    /// chosen for it.
+    VideoShape { width: u32, height: u32 },
     /// A press on the boundary under the preview's frame, which goes no further: what a press
     /// anywhere in the preview does (it leaves the path and filter boxes, and in split view the
     /// side becomes the active one).

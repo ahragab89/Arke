@@ -41,7 +41,7 @@ use rust_i18n::t;
 
 use super::super::kind_icon;
 use super::Preview;
-use super::pane::PreviewPane;
+use super::pane::{PreviewEvent, PreviewPane};
 use super::quick_look::{floating, open_button};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -93,6 +93,30 @@ pub(super) struct VideoView {
     volume: Rc<Track>,
     /// The pointer is over the sound button: its volume slider shows.
     sound_hover: bool,
+}
+
+impl VideoView {
+    /// The picture's own shape (width over height): what the card it plays in is sized to, so the
+    /// video shows whole instead of fitted into a shape of someone else's choosing. 0 before the
+    /// host reports a size, and for an audio file, which has no picture.
+    pub(super) fn frame_aspect(&self) -> f32 {
+        match &self.status {
+            Status::Ready(play) if !play.audio_only && play.texture.height > 0 => {
+                play.texture.width as f32 / play.texture.height as f32
+            }
+            _ => 0.,
+        }
+    }
+
+    /// The picture's own size in pixels, when the host has reported one.
+    pub(super) fn frame_size(&self) -> Option<(u32, u32)> {
+        match &self.status {
+            Status::Ready(play) if !play.audio_only && play.texture.height > 0 => {
+                Some((play.texture.width, play.texture.height))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Whether the controls show, and what keeps them up.
@@ -426,6 +450,9 @@ impl PreviewPane {
         };
         let visible = view.controls.shown;
         let (mut notify, mut present, mut failed) = (false, false, false);
+        // The picture's own size, told once when the host reports it: a card showing a video takes
+        // the video's own frame and size rather than one chosen for it.
+        let mut shape = None;
         for report in reports {
             match (report, &mut view.status) {
                 (
@@ -453,6 +480,9 @@ impl PreviewPane {
                     }
                     // The host's answer for a file with sound and no picture: no size.
                     let audio_only = width == 0 && height == 0 && has_audio;
+                    if !audio_only {
+                        shape = Some((width, height));
+                    }
                     *status = Status::Ready(Playback {
                         texture: ring(handles, width, height),
                         next_ring: None,
@@ -570,6 +600,9 @@ impl PreviewPane {
                 play.drawn_position = play.position;
             }
             cx.notify();
+        }
+        if let Some((width, height)) = shape {
+            cx.emit(PreviewEvent::VideoShape { width, height });
         }
         if failed {
             // The host refused the file: the second engine is asked for here, and the pane plays

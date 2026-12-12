@@ -684,6 +684,9 @@ impl Explorer {
             }
             PreviewEvent::HoverChildLeft => self.hover_child_left(cx),
             PreviewEvent::EnlargeHover => self.hover_enlarge(cx),
+            PreviewEvent::VideoShape { width, height } => {
+                self.hover_video_shape(*width, *height, window, cx);
+            }
             PreviewEvent::Pressed => self.pressed_preview(window, cx),
             PreviewEvent::SplitMoved => Self::save_preview_split(cx),
             PreviewEvent::TextMenu { position } => {

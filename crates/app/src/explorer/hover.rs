@@ -221,6 +221,35 @@ impl Hover {
         self.card.0
     }
 
+    /// The card takes the video's own frame and size: the picture then fills it whole instead of
+    /// being fitted into a shape chosen for it. A card the user dragged keeps the size they gave
+    /// it, and nothing happens for a card that is not up.
+    pub(in crate::explorer) fn hover_video_shape(
+        &mut self,
+        width: u32,
+        height: u32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.hover.is_visible() || self.hover.resized.is_some() || width == 0 || height == 0 {
+            return;
+        }
+        let scale = f32::from(window.scale_factor());
+        let scale = if scale > 0.1 { scale } else { 1. };
+        let view = window.viewport_size();
+        // The card's own chrome: the title bar above the picture and the padding around it.
+        let chrome_w = theme::s_12() * 2.;
+        let chrome_h = theme::h_bar() + theme::s_12();
+        let room_w = (view.width * 0.9 - chrome_w).max(px(1.));
+        let room_h = (view.height * 0.9 - chrome_h).max(px(1.));
+        let picture_w = px(width as f32 / scale).min(room_w);
+        let picture_h = px(height as f32 / scale).min(room_h);
+        self.hover.card = (picture_w + chrome_w, picture_h + chrome_h);
+        // The pane draws its content from the card's width, so it is told before the next frame.
+        self.push_preview_props(cx);
+        cx.notify();
+    }
+
     /// Where the card's top-left corner goes: beside the pointer, moved so it stays in the window.
     fn place(&self, window: &Window) -> Point<Pixels> {
         let (w, h) = self.card;

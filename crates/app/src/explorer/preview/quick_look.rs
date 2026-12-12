@@ -73,6 +73,7 @@ impl PreviewPane {
         }
         // Before the card is sized: it takes the shape of what it is about to show.
         set_look_aspect(self.look_content_aspect(preview));
+        set_look_media(self.look_media_size(preview, f32::from(window.scale_factor())));
         let size = look_card(viewport);
         // What the title bar says (type, size, pages...), read after the name.
         let meta = crate::a11y::active().then(|| self.look_meta(preview));
@@ -578,12 +579,41 @@ impl PreviewPane {
         )
     }
 
+    /// The video's own size in logical pixels, when Quick Look is playing one: its card takes the
+    /// video's own frame and size rather than a shape chosen for it.
+    fn look_media_size(&self, preview: &Preview, scale: f32) -> Option<(f32, f32)> {
+        let view = self
+            .previewer
+            .video
+            .as_ref()
+            .filter(|v| v.path == preview.path)?;
+        let (width, height) = view.frame_size()?;
+        let scale = if scale > 0.1 { scale } else { 1. };
+        Some((width as f32 / scale, height as f32 / scale))
+    }
+
     /// Quick Look title bar: kind icon, name over a details line (type, size, modified...), then
     /// Open, Open with, Show in folder (search results) and Close. A name too long for the bar
     /// shows whole on hover.
     /// The shape of what Quick Look is showing (width / height): a page's, two pages' for a
     /// spread, a picture's. 0 for the things that have no shape of their own.
     fn look_content_aspect(&self, preview: &Preview) -> f32 {
+        // A video takes the card: the card is the video's own frame, so the picture fills it whole
+        // instead of being fitted into a shape chosen for it. Before the host reports a size, a
+        // video's usual shape, so the card does not open at the wrong one and then jump.
+        if self
+            .previewer
+            .video
+            .as_ref()
+            .is_some_and(|v| v.path == preview.path)
+        {
+            if let Some((width, height)) = self.look_media_size(preview, 1.) {
+                return width / height.max(1.);
+            }
+            if matches!(known_kind(&preview.path, &preview.entry), FileKind::Video) {
+                return 16. / 9.;
+            }
+        }
         match &preview.body {
             PreviewBody::Pdf(view) => {
                 // The page's own shape, not the shape it was rendered at: that one is the card's.
@@ -1360,6 +1390,26 @@ fn set_look_aspect(aspect: f32) {
     LOOK_ASPECT.store(bits, Ordering::Relaxed);
 }
 
+/// The size of the video Quick Look plays, in logical pixels: its card is the video's own frame and
+/// size, so a small film shows as it is rather than blown up to fill the screen. 0 when nothing on
+/// screen has a size of its own, and the card follows the window.
+static LOOK_MEDIA_W: AtomicU32 = AtomicU32::new(0);
+static LOOK_MEDIA_H: AtomicU32 = AtomicU32::new(0);
+
+fn look_media() -> Option<(f32, f32)> {
+    let w = f32::from_bits(LOOK_MEDIA_W.load(Ordering::Relaxed));
+    let h = f32::from_bits(LOOK_MEDIA_H.load(Ordering::Relaxed));
+    (w > 1. && h > 1.).then_some((w, h))
+}
+
+fn set_look_media(size: Option<(f32, f32)>) {
+    let (w, h) = size
+        .filter(|(w, h)| w.is_finite() && h.is_finite() && *w > 1. && *h > 1.)
+        .unwrap_or((0., 0.));
+    LOOK_MEDIA_W.store(w.to_bits(), Ordering::Relaxed);
+    LOOK_MEDIA_H.store(h.to_bits(), Ordering::Relaxed);
+}
+
 /// Quick Look card size for a window: most of it, keeping a margin on every side, and no larger
 /// than [`theme::ql_max_w()`] × [`theme::ql_max_h()`] on big screens; or the size the user dragged
 /// it to ([`crate::prefs::look_size`]).
@@ -1383,6 +1433,18 @@ fn look_card_content(viewport: gpui::Size<Pixels>, aspect: f32) -> gpui::Size<Pi
     if stage_w > max_w {
         stage_w = max_w;
         stage_h = stage_w / aspect;
+    }
+    // A video's card is the video's own size: a small film is shown as it is, not blown up to fill
+    // the screen.
+    if let Some((media_w, media_h)) = look_media() {
+        if stage_w > media_w {
+            stage_w = media_w;
+            stage_h = stage_w / aspect;
+        }
+        if stage_h > media_h {
+            stage_h = media_h;
+            stage_w = stage_h * aspect;
+        }
     }
     gpui::size(
         stage_w.max(look_min().width).min(room_w),
