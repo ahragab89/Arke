@@ -76,7 +76,17 @@ function Save-TheWindow([string]$name, $process) {
         }
     }
     if ($hwnd -eq [IntPtr]::Zero) {
-        Write-Host "the process is running but has no window of our class; its main window handle is $($process.MainWindowHandle)"
+        # The class lookup can come up empty on a window that is there — it is asked for by name
+        # against a window that may still be in its first message — so the process's own main
+        # window is taken instead, and which of the two answered is said out loud rather than
+        # assumed.
+        $process.Refresh()
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            Write-Host "no window of our class by name; the process's main window is $($process.MainWindowHandle), and that is what is photographed"
+            $hwnd = $process.MainWindowHandle
+        }
+    }
+    if ($hwnd -eq [IntPtr]::Zero) {
         throw "the viewer window never appeared for $name"
     }
     # A moment for the first paint: the pages are rasterised on the window's own thread, and a
