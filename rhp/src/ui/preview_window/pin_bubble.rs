@@ -141,6 +141,15 @@ pub(super) enum BubbleMenuRow {
     /// the row (see `bubble_menu_rows`). It is named for the mode a press switches to, the way
     /// the maximize is named for what it will do (see `bubble_menu_row_label`).
     FullMode,
+    /// Which road this document is read on, turned over from the pin's own menu: theirs,
+    /// Chromium's viewer, or ours over PDFium (see `engines::pdfium_viewer`).
+    ///
+    /// It stands under the mode above it and on the same menus, because a road is a choice only
+    /// where a viewer is asked for at all: with Full Mode off the band is the single page this app
+    /// draws itself, and there is no road on it to choose (see `bubble_menu_rows`). It is named
+    /// for the road a press switches to, the way the mode above it is named for the mode a press
+    /// switches to.
+    Viewer,
     /// Maximize the window, or restore one that is maximized — one row the way the caption carries
     /// one button: it leaves the same ask with the loop the caption's own maximize button does, so
     /// the two roads reach the same box (see `toggle_pin_maximized`). A collapsed pin has no window
@@ -220,6 +229,11 @@ pub(super) fn bubble_menu_rows(
     // again here, so its row is drawn faded there (see `bubble_menu_chrome_rows`).
     if standing && a_document_kind(kind) {
         rows.push(BubbleMenuRow::FullMode);
+        // The road is a choice only where a viewer is asked for: with Full Mode off the band is
+        // the single page this app draws itself, and neither road stands in it.
+        if the_pinned_document_is_full() {
+            rows.push(BubbleMenuRow::Viewer);
+        }
         rows.push(BubbleMenuRow::Separator);
     }
     // The walk tops every standing window's menu, so the file after this one is one row off the top
@@ -347,6 +361,31 @@ fn switch_document_mode() {
     crate::app::seam::ask_for_a_repin(path, !the_pinned_document_is_full());
 }
 
+/// Which road this document is read on, as the configuration has it.
+fn the_road_is_ours() -> bool {
+    CONFIG
+        .lock()
+        .map(|config| config.pdf_road == crate::config::config::PdfRoad::Ours)
+        .unwrap_or(false)
+}
+
+/// Turn this pin's document over from one road to the other, the way the mode above it is turned
+/// over: the setting is written, and the pin is taken up again on its file so the window standing
+/// in its band is the road the setting now names (see `switch_document_mode`).
+fn switch_document_road() {
+    let Some(path) = pinned_path() else {
+        return;
+    };
+    if let Ok(mut config) = CONFIG.lock() {
+        config.pdf_road = match config.pdf_road {
+            crate::config::config::PdfRoad::Chromium => crate::config::config::PdfRoad::Ours,
+            crate::config::config::PdfRoad::Ours => crate::config::config::PdfRoad::Chromium,
+        };
+        config.save();
+    }
+    crate::app::seam::ask_for_a_repin(path, the_pinned_document_is_full());
+}
+
 /// What a press on one of the rows a bubble's menu and a pinned window's menu answer does, where
 /// the two answer it the same way — which is every row they both hold but `ToBubble` and `ToTaskbar`,
 /// whose roads are handed in because the two menus walk them differently: a pin already collapsed
@@ -388,6 +427,11 @@ pub(super) fn shared_menu_row_press(
         BubbleMenuRow::FullMode if crate::app::detach::is_detached() => true,
         BubbleMenuRow::FullMode => {
             switch_document_mode();
+            false
+        }
+        BubbleMenuRow::Viewer if crate::app::detach::is_detached() => true,
+        BubbleMenuRow::Viewer => {
+            switch_document_road();
             false
         }
         BubbleMenuRow::PreviousFile => {
@@ -454,6 +498,8 @@ pub(super) fn bubble_menu_row_label(
         // while it stands as that page, so the row says what a press will do (see `FullMode`).
         BubbleMenuRow::FullMode if the_pinned_document_is_full() => "Preview Mode",
         BubbleMenuRow::FullMode => "Full Mode",
+        BubbleMenuRow::Viewer if the_road_is_ours() => "Read in Chromium",
+        BubbleMenuRow::Viewer => "Read in Our Viewer",
         BubbleMenuRow::NextFile => "Next File",
         BubbleMenuRow::PreviousFile => "Previous File",
         BubbleMenuRow::Separator => "",
@@ -515,7 +561,9 @@ pub(super) fn bubble_menu_chrome_rows(
         .map(|row| pin_chrome::MenuRow {
             label: bubble_menu_row_label(*row, playing, maximized).to_string(),
             mark: bubble_menu_row_mark(*row, pause_on_minimize, minimize_to),
-            disabled: (*row == BubbleMenuRow::Detach || *row == BubbleMenuRow::FullMode)
+            disabled: (*row == BubbleMenuRow::Detach
+                || *row == BubbleMenuRow::FullMode
+                || *row == BubbleMenuRow::Viewer)
                 && detached,
         })
         .collect()
