@@ -641,8 +641,10 @@ RawShot $k.window '60-fresh-quicklook-one-page'
 Start-Sleep 2
 ClickControl $k.window 'Two pages' '61-two-pages-chosen-in-pane'
 [W]::Key(0x20)
-Start-Sleep 3
-ClickControl $k.window 'Reading direction' '62-direction-flipped'
+Start-Sleep 4
+# The card itself, reopened on the same document: it must draw the two pages the pane was set to.
+RawShot $k.window '62-card-shows-two-pages'
+ClickControl $k.window 'Reading direction' '63-direction-flipped'
 # The card's bottom edge, dragged down: the size he set.
 $kf = [W]::Frame($k.window)
 $x = [int]($kf.l + ($kf.r - $kf.l) * 0.5)
@@ -656,7 +658,7 @@ for ($step = 1; $step -le 8; $step++) {
 }
 [W]::Up()
 Start-Sleep 2
-RawShot $k.window '63-card-dragged-bigger'
+RawShot $k.window '63b-card-dragged-bigger'
 # Closed the way he closes it, so the app writes what he set before it goes.
 [W]::CloseWindow($k.window)
 Start-Sleep 6

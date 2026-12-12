@@ -268,10 +268,11 @@ impl PreviewPane {
         frame: gpui::Size<Pixels>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        // The hover card shows one page filling the card's box: no spread, and the page covers the
-        // box instead of sitting in a dark band inside it.
+        // The card follows the same page choice the pane does: he sets one page or two and the
+        // card he pins draws that way, which is what he asked for. (It used to force one page in
+        // the card, so the pane said two and the card still drew one.)
         let card = self.props.card;
-        let spread = crate::prefs::pdf_spread() && !card;
+        let spread = crate::prefs::pdf_spread();
         let aspect = view.pane.aspect.unwrap_or_else(|| aspect_of(&view.render));
         log::info!("pane pdf frame {frame:?} aspect {aspect} card {card}");
         // A spread puts two pages in a row: each one half of the room the frame gives its content. The frame's own
