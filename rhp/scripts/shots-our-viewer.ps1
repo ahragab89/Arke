@@ -54,6 +54,10 @@ public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
 public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 [DllImport("user32.dll")]
 public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+[DllImport("user32.dll")]
+public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+[DllImport("user32.dll")]
+public static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, bool bErase);
 [StructLayout(LayoutKind.Sequential)]
 public struct POINT { public int X; public int Y; }
 [StructLayout(LayoutKind.Sequential)]
@@ -99,6 +103,22 @@ function Save-TheWindow([string]$name, $process) {
     # The client area is what the window paints, so it is what is photographed: the window rect of
     # a popup can be a few pixels wider than the strip it has drawn, and a picture of that is a
     # picture with a black edge in it.
+    # The window is asked to change size by one pixel and back, which is a resize and so a full
+    # repaint: a window whose first paint ran before it had its size keeps whatever it drew then,
+    # and a picture of that is a picture of a half-drawn window.
+    $window = New-Object RhpShots.Native+RECT
+    [void][RhpShots.Native]::GetWindowRect($hwnd, [ref]$window)
+    $wide = $window.Right - $window.Left
+    $tall = $window.Bottom - $window.Top
+    $flags = 0x0002 -bor 0x0004 -bor 0x0010
+    [void][RhpShots.Native]::SetWindowPos($hwnd, [IntPtr]::Zero, 0, 0, $wide - 1, $tall, $flags)
+    Start-Sleep -Milliseconds 400
+    [void][RhpShots.Native]::SetWindowPos($hwnd, [IntPtr]::Zero, 0, 0, $wide, $tall, $flags)
+    [void][RhpShots.Native]::InvalidateRect($hwnd, [IntPtr]::Zero, $true)
+    Start-Sleep -Seconds 1
+    $client = New-Object RhpShots.Native+RECT
+    [void][RhpShots.Native]::GetClientRect($hwnd, [ref]$client)
+    Write-Host "window $wide x $tall, client $($client.Right - $client.Left) x $($client.Bottom - $client.Top)"
     $rect = New-Object RhpShots.Native+RECT
     [void][RhpShots.Native]::GetClientRect($hwnd, [ref]$rect)
     $width = $rect.Right - $rect.Left
