@@ -491,4 +491,22 @@ Start-Sleep 3
 Shot $h.window '13-card-pdf-next-page'
 Stop-Process -Id $h.proc.Id -Force
 
+# ── Sorting by height, and the group toggle ────────────────────────────────────────────────────
+# He asked for sorting by height so tall media (reels) come out together, and for an icon that
+# splits the group. Four items of two shapes: sorted by Dimensions the tall pair comes first and
+# the wide pair after it, and the group toggle beside the views cuts the list into its sections.
+$media = Join-Path $root 'media'
+New-Item -ItemType Directory -Force $media | Out-Null
+Copy-Item (Join-Path $PWD 'tools\fixtures\pic-tall.png') (Join-Path $media 'a-tall.png') -Force
+Copy-Item (Join-Path $PWD 'tools\fixtures\pic-wide.png') (Join-Path $media 'b-wide.png') -Force
+Copy-Item (Join-Path $PWD 'tools\fixtures\film-tall.mp4') (Join-Path $media 'c-tall.mp4') -Force
+Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-wide.mp4') -Force
+$m = Start-Arke $media $false
+ClickControl $m.window 'Sort' '50-sort-menu'
+ClickControl $m.window 'Dimensions' '51-sorted-by-height'
+ClickControl $m.window 'Group items' '52-group-toggle-on'
+ClickControl $m.window 'Group items' '53-group-toggle-off'
+Stop-Process -Id $m.proc.Id -Force
+Start-Sleep 2
+
 Log 'done'
