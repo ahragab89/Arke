@@ -78,19 +78,42 @@ const BUTTON_ON: COLORREF = COLORREF(0x004A_4A4A);
 /// here, before a window exists, rather than at the first page that would have drawn.
 struct Pdfium {
     library: HMODULE,
-    init: unsafe extern "C" fn(),
-    destroy: unsafe extern "C" fn(),
-    load_document: unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_void,
-    get_page_count: unsafe extern "C" fn(*mut c_void) -> c_int,
-    load_page: unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void,
-    page_width: unsafe extern "C" fn(*mut c_void) -> f32,
-    page_height: unsafe extern "C" fn(*mut c_void) -> f32,
-    render_bitmap: unsafe extern "C" fn(*mut c_void, *mut c_void, c_int, c_int, c_int, c_int, c_int, c_int),
-    bitmap_create_ex: unsafe extern "C" fn(c_int, c_int, c_int, *mut c_void, c_int) -> *mut c_void,
-    bitmap_destroy: unsafe extern "C" fn(*mut c_void),
-    close_page: unsafe extern "C" fn(*mut c_void),
-    close_document: unsafe extern "C" fn(*mut c_void),
+    init: FpdfInitLibrary,
+    destroy: FpdfDestroyLibrary,
+    load_document: FpdfLoadDocument,
+    get_page_count: FpdfGetPageCount,
+    load_page: FpdfLoadPage,
+    page_width: FpdfPageWidth,
+    page_height: FpdfPageHeight,
+    render_bitmap: FpdfRenderBitmap,
+    bitmap_create_ex: FpdfBitmapCreateEx,
+    bitmap_destroy: FpdfBitmapDestroy,
+    close_page: FpdfClosePage,
+    close_document: FpdfCloseDocument,
 }
+
+type FpdfInitLibrary = unsafe extern "C" fn();
+type FpdfDestroyLibrary = unsafe extern "C" fn();
+type FpdfLoadDocument = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_void;
+type FpdfGetPageCount = unsafe extern "C" fn(*mut c_void) -> c_int;
+type FpdfLoadPage = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
+type FpdfPageWidth = unsafe extern "C" fn(*mut c_void) -> f32;
+type FpdfPageHeight = unsafe extern "C" fn(*mut c_void) -> f32;
+type FpdfRenderBitmap = unsafe extern "C" fn(
+    *mut c_void,
+    *mut c_void,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+);
+type FpdfBitmapCreateEx =
+    unsafe extern "C" fn(c_int, c_int, c_int, *mut c_void, c_int) -> *mut c_void;
+type FpdfBitmapDestroy = unsafe extern "C" fn(*mut c_void);
+type FpdfClosePage = unsafe extern "C" fn(*mut c_void);
+type FpdfCloseDocument = unsafe extern "C" fn(*mut c_void);
 
 /// `FPDFBitmap_BGRA`: the order PDFium writes when asked for four bytes a pixel, which is the
 /// order a 32-bit `BI_RGB` bitmap keeps them in, so the raster needs no conversion on the way out.
@@ -109,18 +132,18 @@ impl Pdfium {
             .collect();
         let library = unsafe { LoadLibraryW(PCWSTR(wide.as_ptr())) }.ok()?;
         unsafe {
-            let init = symbol(library, "FPDF_InitLibrary")?;
-            let destroy = symbol(library, "FPDF_DestroyLibrary")?;
-            let load_document = symbol(library, "FPDF_LoadDocument")?;
-            let get_page_count = symbol(library, "FPDF_GetPageCount")?;
-            let load_page = symbol(library, "FPDF_LoadPage")?;
-            let page_width = symbol(library, "FPDF_GetPageWidthF")?;
-            let page_height = symbol(library, "FPDF_GetPageHeightF")?;
-            let render_bitmap = symbol(library, "FPDF_RenderPageBitmap")?;
-            let bitmap_create_ex = symbol(library, "FPDFBitmap_CreateEx")?;
-            let bitmap_destroy = symbol(library, "FPDFBitmap_Destroy")?;
-            let close_page = symbol(library, "FPDF_ClosePage")?;
-            let close_document = symbol(library, "FPDF_CloseDocument")?;
+            let init = symbol::<FpdfInitLibrary>(library, "FPDF_InitLibrary")?;
+            let destroy = symbol::<FpdfDestroyLibrary>(library, "FPDF_DestroyLibrary")?;
+            let load_document = symbol::<FpdfLoadDocument>(library, "FPDF_LoadDocument")?;
+            let get_page_count = symbol::<FpdfGetPageCount>(library, "FPDF_GetPageCount")?;
+            let load_page = symbol::<FpdfLoadPage>(library, "FPDF_LoadPage")?;
+            let page_width = symbol::<FpdfPageWidth>(library, "FPDF_GetPageWidthF")?;
+            let page_height = symbol::<FpdfPageHeight>(library, "FPDF_GetPageHeightF")?;
+            let render_bitmap = symbol::<FpdfRenderBitmap>(library, "FPDF_RenderPageBitmap")?;
+            let bitmap_create_ex = symbol::<FpdfBitmapCreateEx>(library, "FPDFBitmap_CreateEx")?;
+            let bitmap_destroy = symbol::<FpdfBitmapDestroy>(library, "FPDFBitmap_Destroy")?;
+            let close_page = symbol::<FpdfClosePage>(library, "FPDF_ClosePage")?;
+            let close_document = symbol::<FpdfCloseDocument>(library, "FPDF_CloseDocument")?;
             init();
             Some(Self {
                 library,
@@ -496,7 +519,7 @@ impl Viewer {
         let dc = unsafe { CreateCompatibleDC(None) };
         let was = unsafe { SelectObject(dc, HGDIOBJ(dib.0)) };
         let desk = unsafe { CreateSolidBrush(DESK) };
-        let mut whole = RECT {
+        let whole = RECT {
             left: 0,
             top: 0,
             right: width,
@@ -511,7 +534,7 @@ impl Viewer {
         let bitmap =
             unsafe { (self.pdfium.bitmap_create_ex)(width, height, BITMAP_BGRA, bits, width * 4) };
         for (page, slot) in self.page_slots(client) {
-            let mut local = RECT {
+            let local = RECT {
                 left: slot.left - client.left,
                 top: slot.top - (client.top + BAR),
                 right: slot.right - client.left,
@@ -634,7 +657,7 @@ fn viewer_thread(
             area.height,
             None,
             None,
-            Some(HINSTANCE(module.0)),
+            HINSTANCE(module.0),
             Some(state as *const c_void),
         )
     }) else {
@@ -661,7 +684,7 @@ fn viewer_thread(
             viewer.document = std::ptr::null_mut();
         }
         (viewer.pdfium.destroy)();
-        let _ = windows::Win32::System::LibraryLoader::FreeLibrary(viewer.pdfium.library);
+        let _ = windows::Win32::Foundation::FreeLibrary(viewer.pdfium.library);
     }
     viewer.let_go_of_sheet();
     seat_cleared(id);
@@ -735,7 +758,7 @@ impl Viewer {
                     unsafe {
                         let _ = SetWindowPos(
                             self.hwnd,
-                            None,
+                            HWND::default(),
                             area.x,
                             area.y,
                             area.width,
@@ -822,7 +845,7 @@ impl Viewer {
                 unsafe {
                     let _ = SetWindowPos(
                         self.hwnd,
-                        if self.pinned { Some(HWND_TOPMOST) } else { Some(HWND_NOTOPMOST) },
+                        if self.pinned { HWND_TOPMOST } else { HWND_NOTOPMOST },
                         0,
                         0,
                         0,
@@ -881,7 +904,7 @@ impl Viewer {
     /// The bar: what the document is, what is in view, and the controls, laid out left to right
     /// whatever the reading is.
     fn paint_bar(&mut self, hdc: HDC, client: RECT) {
-        let mut bar = RECT {
+        let bar = RECT {
             left: client.left,
             top: client.top,
             right: client.right,
