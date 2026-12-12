@@ -336,8 +336,14 @@ New-Item -ItemType Directory -Force $hoverdir | Out-Null
 python tools/make-test-pdf.py 334 (Join-Path $hoverdir 'a-book.pdf') | Out-Null
 python tools/make-test-pdf.py 2 (Join-Path $hoverdir 'b-small.pdf') | Out-Null
 $h = Start-Arke $hoverdir $false
+# The card refuses the item that is selected, and opening a folder selects the first one: Down
+# again puts the selection on the small file, which leaves the book free to be hovered.
+[W]::SetForegroundWindow($h.window) | Out-Null
+Start-Sleep 1
+[W]::Key(0x28)
+Start-Sleep 2
 $hf = [W]::Frame($h.window)
-# The book's row: the first of the two, a row above the one the folder selected.
+# The book's row: the first of the two, a row above the selected one.
 [W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.29))
 Start-Sleep 5
 RawShot $h.window '30-hover-card-on-the-book'
