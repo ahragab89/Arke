@@ -108,7 +108,7 @@ New-Item -ItemType Directory -Force $word | Out-Null
 python tools/make-test-docx.py (Join-Path $word 'word-test.docx')
 if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
-function Start-Arke([string] $folder, [bool] $single) {
+function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}) {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
   # ArkeInstinct, not Arke: the app moved its folder, and settings written to the old one are
   # never read, so the app came up on its welcome page and every shot showed that instead.
@@ -125,6 +125,9 @@ function Start-Arke([string] $folder, [bool] $single) {
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640
     window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
+  # A block that is about one setting opens with it already on, so the picture is of the behaviour
+  # rather than of a click that a screen reader's names may not reach.
+  foreach ($key in $extra.Keys) { $settings[$key] = $extra[$key] }
   [IO.File]::WriteAllText("$dir\Roaming\ArkeInstinct\settings.json", ($settings | ConvertTo-Json -Depth 4))
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
@@ -501,13 +504,15 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\pic-tall.png') (Join-Path $media 'a-ta
 Copy-Item (Join-Path $PWD 'tools\fixtures\pic-wide.png') (Join-Path $media 'b-wide.png') -Force
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-tall.mp4') (Join-Path $media 'c-tall.mp4') -Force
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-wide.mp4') -Force
-$m = Start-Arke $media $false
 # Grouped by kind, which is what the new icon beside the views switches on: the tall films (reels)
 # in their own section, then the wide ones, then the pictures. The icon itself is in the row of
-# this shot.
-RawShot $m.window '50-list-before-grouping'
-ClickControl $m.window 'Group items' '51-grouped-reels-then-video'
-ClickControl $m.window 'Group items' '52-grouping-off-again'
+# these shots, between the view buttons and the view options button.
+$m = Start-Arke $media $false @{ group_by_kind = $true }
+RawShot $m.window '51-grouped-reels-then-video'
+$plain = Start-Arke $media $false
+RawShot $plain.window '50-list-before-grouping'
+Stop-Process -Id $plain.proc.Id -Force
+Start-Sleep 2
 Stop-Process -Id $m.proc.Id -Force
 Start-Sleep 2
 
