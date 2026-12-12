@@ -56,13 +56,27 @@ public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 '@
 
-function Save-TheWindow([string]$name) {
+function Save-TheWindow([string]$name, $process) {
     $hwnd = [IntPtr]::Zero
     for ($try = 0; $try -lt 40 -and $hwnd -eq [IntPtr]::Zero; $try++) {
         Start-Sleep -Milliseconds 250
         $hwnd = [RhpShots.Native]::FindWindowW('RustHoverPreviewPdfiumViewer', $null)
+        if ($hwnd -eq [IntPtr]::Zero) {
+            # A window that never comes is either a process that has gone or one that never made
+            # one: the two are told apart here, because the second is a bug and the first is a
+            # build that cannot find its dll.
+            $process.Refresh()
+            if ($process.HasExited) {
+                Write-Host "the process exited with $($process.ExitCode) before a window appeared"
+                foreach ($log in @("$Out\$name.out", "$Out\$name.err")) {
+                    if (Test-Path $log) { Write-Host "--- $log"; Get-Content $log | Select-Object -Last 40 }
+                }
+                throw "the viewer process exited for $name"
+            }
+        }
     }
     if ($hwnd -eq [IntPtr]::Zero) {
+        Write-Host "the process is running but has no window of our class; its main window handle is $($process.MainWindowHandle)"
         throw "the viewer window never appeared for $name"
     }
     # A moment for the first paint: the pages are rasterised on the window's own thread, and a
@@ -92,9 +106,9 @@ Write-ThreePagePdf $pdf
 # One page, right to left, which is what a user gets first.
 $env:RHP_SHOTS_VIEWER = $pdf
 $env:RHP_SHOTS_TWO = $null
-$one = Start-Process -FilePath $Exe -PassThru
+$one = Start-Process -FilePath $Exe -PassThru -RedirectStandardOutput "$Out\one.out" -RedirectStandardError "$Out\one.err"
 try {
-    Save-TheWindow 'our-viewer-one-page-rtl'
+    Save-TheWindow 'our-viewer-one-page-rtl' $one
 } finally {
     if (-not $one.HasExited) { $one.Kill() }
     $one.WaitForExit()
@@ -103,9 +117,9 @@ try {
 # Two facing pages: page one stands on the right, and the pair is the reading.
 $env:RHP_SHOTS_VIEWER = $pdf
 $env:RHP_SHOTS_TWO = '1'
-$two = Start-Process -FilePath $Exe -PassThru
+$two = Start-Process -FilePath $Exe -PassThru -RedirectStandardOutput "$Out\two.out" -RedirectStandardError "$Out\two.err"
 try {
-    Save-TheWindow 'our-viewer-two-page-rtl'
+    Save-TheWindow 'our-viewer-two-page-rtl' $two
 } finally {
     if (-not $two.HasExited) { $two.Kill() }
     $two.WaitForExit()
