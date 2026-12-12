@@ -329,10 +329,16 @@ Stop-Process -Id $e.proc.Id -Force
 # is that card with the browser's own toolbar in it, standing there while the pointer went to other
 # files and then to empty space. So: hover the book's row, wait for the card, then take the pointer
 # off it and across empty space, and photograph what the card does at one second and at three.
-$h = Start-Arke $book $false
+# Two files in the folder, because the card refuses the item that is already selected: the small
+# one is selected when the folder opens, and the book is the row the pointer rests on.
+$hoverdir = Join-Path $root 'hover'
+New-Item -ItemType Directory -Force $hoverdir | Out-Null
+python tools/make-test-pdf.py 334 (Join-Path $hoverdir 'a-book.pdf') | Out-Null
+python tools/make-test-pdf.py 2 (Join-Path $hoverdir 'b-small.pdf') | Out-Null
+$h = Start-Arke $hoverdir $false
 $hf = [W]::Frame($h.window)
-# The first row of the list: the book, since its folder holds nothing else.
-[W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.30))
+# The book's row: the first of the two, a row above the one the folder selected.
+[W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.29))
 Start-Sleep 5
 RawShot $h.window '30-hover-card-on-the-book'
 # Off the file and onto empty space, which is where it should go away by itself.
