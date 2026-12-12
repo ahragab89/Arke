@@ -121,7 +121,12 @@ function Install-Mpv {
   $zip = Join-Path $env:RUNNER_TEMP 'libmpv-2.zip'
   try {
     Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-    Expand-Archive -Path $zip -DestinationPath $dir -Force
+    $unpacked = Join-Path $env:RUNNER_TEMP 'mpv-unpacked'
+    Remove-Item -Recurse -Force $unpacked -ErrorAction SilentlyContinue
+    Expand-Archive -Path $zip -DestinationPath $unpacked -Force
+    # The archive may keep the DLL in a folder of its own: it goes where the app looks for it.
+    $dll = Get-ChildItem -Path $unpacked -Recurse -Filter 'mpv-2.dll' | Select-Object -First 1
+    if ($null -ne $dll) { Copy-Item $dll.FullName (Join-Path $dir 'mpv-2.dll') -Force }
     [IO.File]::WriteAllText((Join-Path $dir 'stamp.txt'), $stamp)
     $script:mpvReady = (Test-Path (Join-Path $dir 'mpv-2.dll'))
     Log "video engine in place: $script:mpvReady"
@@ -532,7 +537,7 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-w
 # these shots, between the view buttons and the view options button.
 $m = Start-Arke $media $false @{ group_rows = $true; group_by_kind = $true }
 RawShot $m.window '51-grouped-reels-then-video'
-Stop-Process -Id $m.proc.Id -Force
+Stop-Process -Id $m.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 Stop-Process -Id $m.proc.Id -Force
 Start-Sleep 2
