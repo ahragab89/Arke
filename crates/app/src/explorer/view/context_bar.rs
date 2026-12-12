@@ -486,7 +486,7 @@ impl Explorer {
                 t!("settings.group_rows"),
                 cx.listener(|this, _: &ClickEvent, _, cx| {
                     let on = this.display.group_rows;
-                    SettingsStore::global(cx).update(cx, |s, cx| {
+                    crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
                         s.update(|st| st.group_rows = !on, cx);
                     });
                 }),
