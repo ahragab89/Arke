@@ -114,13 +114,14 @@ if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 function Probe-VideoHost {
   $exe = Join-Path $PWD 'target\debug\arke.exe'
   if (-not (Test-Path $exe)) { Log 'video host probe: no exe'; return }
-  $out = Join-Path $env:RUNNER_TEMP 'host-probe.out'
-  $err = Join-Path $env:RUNNER_TEMP 'host-probe.err'
-  $p = Start-Process $exe -ArgumentList '--video-host' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  # Not `$out`: that is the shots folder the log writes into.
+  $hostOut = Join-Path $env:RUNNER_TEMP 'host-probe.out'
+  $hostErr = Join-Path $env:RUNNER_TEMP 'host-probe.err'
+  $p = Start-Process $exe -ArgumentList '--video-host' -PassThru -RedirectStandardOutput $hostOut -RedirectStandardError $hostErr
   Start-Sleep 4
   if (-not $p.HasExited) { try { $p.Kill() } catch { } }
   Log "video host probe: exited=$($p.HasExited) code=$($p.ExitCode)"
-  foreach ($f in @($out, $err)) {
+  foreach ($f in @($hostOut, $hostErr)) {
     if (Test-Path $f) { Get-Content $f -ErrorAction SilentlyContinue | Select-Object -First 25 | ForEach-Object { Log "host says: $_" } }
   }
 }
