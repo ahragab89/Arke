@@ -220,6 +220,33 @@ fn seat_cleared(id: u64) {
     }
 }
 
+/// Open our window over `path` for a photograph, and nothing else: no pin, no tray, no hook.
+///
+/// This is how the window is seen at all on a machine with nobody in front of it, which is where
+/// every claim about the bar, the facing pages and the reading order has to be proved before a
+/// user is shown it. `RHP_SHOTS_TWO` opens it as two facing pages rather than one; the reading is
+/// right to left either way, which is the default a user gets.
+pub(crate) fn run_for_shots(path: &Path) {
+    let two_page = std::env::var_os("RHP_SHOTS_TWO").is_some();
+    let area = Area {
+        x: 80,
+        y: 80,
+        width: 980,
+        height: 720,
+    };
+    let (commands, receiving) = channel();
+    let id = SEAT_IDS.fetch_add(1, Ordering::SeqCst);
+    if let Ok(mut seat) = SEAT.lock() {
+        *seat = Some(Seat {
+            id,
+            owner: 0,
+            path: path.to_path_buf(),
+            commands,
+        });
+    }
+    viewer_thread(path.to_path_buf(), 0, area, id, two_page, receiving);
+}
+
 /// Stand a window over `area` showing `path`, as the road this pin opens a document on.
 pub(crate) fn open(path: &Path, owner: isize, area: Area, _full: bool) -> bool {
     close_all();
@@ -238,7 +265,7 @@ pub(crate) fn open(path: &Path, owner: isize, area: Area, _full: bool) -> bool {
     let path = path.to_path_buf();
     let spawned = std::thread::Builder::new()
         .name("pdfium-viewer".to_string())
-        .spawn(move || viewer_thread(path, owner, area, id, receiving));
+        .spawn(move || viewer_thread(path, owner, area, id, false, receiving));
     if spawned.is_err() {
         seat_cleared(id);
         return false;
@@ -621,6 +648,7 @@ fn viewer_thread(
     owner: isize,
     area: Area,
     id: u64,
+    two_page: bool,
     commands: Receiver<Command>,
 ) {
     let Some(pdfium) = Pdfium::load() else {
@@ -634,7 +662,7 @@ fn viewer_thread(
         document: std::ptr::null_mut(),
         pages: 0,
         first: 0,
-        two_page: false,
+        two_page,
         rtl: true,
         pinned: false,
         font: HFONT(unsafe { GetStockObject(DEFAULT_GUI_FONT) }.0),

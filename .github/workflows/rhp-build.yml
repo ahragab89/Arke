@@ -45,6 +45,15 @@ jobs:
           if (-not (Test-Path target\release\pdfium.dll)) { throw 'pdfium.dll is not beside the exe' }
           cargo build --release --example pdfium_smoke
           .\target\release\examples\pdfium_smoke.exe .\target\release\pdfium.dll
+      # The photographs. A window that has never been seen is a claim rather than a fact, so the
+      # viewer is opened over a three page document twice — one page and two facing pages, right to
+      # left on both — and each is photographed by the window itself.
+      - name: Photographs of our own window
+        working-directory: rhp
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\scripts\shots-our-viewer.ps1 -Exe .\target\release\rust-hover-preview.exe -Out .\shots
       - name: Which upstream this is
         working-directory: rhp
         shell: pwsh
@@ -57,4 +66,5 @@ jobs:
           path: |
             rhp/target/release/*.exe
             rhp/target/release/pdfium.dll
+            rhp/shots/*.png
           if-no-files-found: error

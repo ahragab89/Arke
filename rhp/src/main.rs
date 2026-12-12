@@ -104,6 +104,17 @@ fn write_startup_step(path: &Path, line: &str) {
 }
 
 fn main() {
+    // **A shots harness's way in.** With `RHP_SHOTS_VIEWER` naming a document, this process opens
+    // our own viewer over it and does nothing else: no tray, no hook, no instance, no hook into
+    // Explorer. It exists because the only way this window is ever seen before a user sees it is on
+    // a machine with nobody in front of it, and a window that has never been photographed is a
+    // claim rather than a fact. It is an environment variable rather than an argument so that
+    // nothing a user can type reaches it (see `engines::pdfium_viewer::run_for_shots`).
+    if let Some(path) = std::env::var_os("RHP_SHOTS_VIEWER") {
+        engines::pdfium_viewer::run_for_shots(std::path::Path::new(&path));
+        return;
+    }
+
     app::local_env::load();
 
     // Taken first, so that what the steps below are measured from is the process's own start
