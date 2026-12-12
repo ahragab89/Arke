@@ -66,6 +66,8 @@ public static class W {
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
   // The pointer onto a spot, so the pane under it takes the focus and the wheel.
   public static void MoveTo(int x, int y) { SetCursorPos(x, y); }
+  public static void Down() { mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); }
+  public static void Up() { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
   public static void Click() {
     mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
     System.Threading.Thread.Sleep(60);
@@ -576,7 +578,13 @@ ListPoint $k.window
 [W]::Key(0x20)
 Start-Sleep 4
 RawShot $k.window '60-fresh-quicklook-one-page'
-ClickControl $k.window 'Two pages' '61-two-pages-chosen'
+# The one/two pages control is the side pane's, not the card's: the card is closed, the pane sets
+# it, and the card is opened again on the same document.
+[W]::Key(0x1B)
+Start-Sleep 2
+ClickControl $k.window 'Two pages' '61-two-pages-chosen-in-pane'
+[W]::Key(0x20)
+Start-Sleep 3
 ClickControl $k.window 'Reading direction' '62-direction-flipped'
 # The card's bottom edge, dragged down: the size he set.
 $kf = [W]::Frame($k.window)
