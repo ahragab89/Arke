@@ -1224,6 +1224,18 @@ impl Explorer {
                         .justify_end()
                         .px(theme::s_8())
                         .pt(theme::s_8())
+                        // Quick Look from the pane itself, where the other preview controls
+                        // are: it opens on the item the pane shows, and shows pressed while it is
+                        // up. X, Escape and F5 in the card close it again.
+                        .child(super::ghost_button(
+                            "pane-quick-look",
+                            crate::assets::Icon::Preview,
+                            self.quick_look.open,
+                            "Quick Look (Space)".to_string(),
+                            cx.listener(|this, _: &gpui::ClickEvent, _, cx| {
+                                this.toggle_quick_look(cx);
+                            }),
+                        ))
                         .child(super::ghost_button(
                             "pane-close",
                             crate::assets::Icon::Close,
