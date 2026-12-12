@@ -228,11 +228,14 @@ fn seat_cleared(id: u64) {
 /// right to left either way, which is the default a user gets.
 pub(crate) fn run_for_shots(path: &Path) {
     let two_page = std::env::var_os("RHP_SHOTS_TWO").is_some();
+    // A window bigger than the screen is a window the desktop clamps, and a picture of it is a
+    // picture with a black edge where the screen ended: this size and this corner fit even a
+    // runner's smallest desktop.
     let area = Area {
-        x: 80,
-        y: 80,
-        width: 980,
-        height: 720,
+        x: 0,
+        y: 0,
+        width: 900,
+        height: 680,
     };
     let (commands, receiving) = channel();
     let id = SEAT_IDS.fetch_add(1, Ordering::SeqCst);
