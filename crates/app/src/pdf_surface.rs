@@ -209,6 +209,11 @@ mod surface {
     pub(crate) fn hide_card() {
         CARD_AT.store(0, Ordering::Relaxed);
         HIDDEN.store(true, Ordering::Relaxed);
+        // **The card's surface goes down by handle too.** This is the path the user's stuck card
+        // took: the card was showing a book through the browser, the browser's thread was busy with
+        // it, and the window that should have gone with the card stayed where the card had put it —
+        // over the list, with its own toolbar in it, taking every click and every hover.
+        put_the_window_down();
         if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
             let _ = ask.send(Ask::Hide);
         }
@@ -299,22 +304,29 @@ mod surface {
     fn hide_now() {
         // Only the window goes down; the loaded page stays.
         HIDDEN.store(true, Ordering::Relaxed);
-        // **The window goes down here, not on the browser's thread.** A busy browser does not come
-        // round to `Ask::Hide` while it is loading a long document, and a surface left standing is
-        // a window over Quick Look's own bar that no click can reach (see `SURFACE_HWND`).
+        put_the_window_down();
+        if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
+            let _ = ask.send(Ask::Hide);
+        }
+    }
+
+    /// Puts the surface's window down **from the caller's thread**, and tells the browser's thread
+    /// afterwards so its own idea of the window agrees.
+    ///
+    /// A busy browser does not come round to `Ask::Hide` while it is loading a long document, and a
+    /// surface left standing is a window over the card or over Quick Look's bar that no click can
+    /// reach — which is the stuck preview the user photographed: the toolbar still there, the list
+    /// behind it dead. So the window is shown down by handle first (see `SURFACE_HWND`), with the
+    /// asynchronous call, which does not wait on the thread that owns it.
+    fn put_the_window_down() {
         let window = SURFACE_HWND.load(Ordering::Relaxed);
         if window != 0 {
-            // `ShowWindowAsync` rather than `ShowWindow`: the plain one can wait on the thread that
-            // owns the window, and a thread busy with a long document is exactly the case this is
-            // here for. The asynchronous one posts the hide and comes straight back.
-            //
-            // SAFETY: a window handle this module made and published.
+            // SAFETY: a window handle this module made and published. `ShowWindowAsync` rather
+            // than `ShowWindow`: the plain one can wait on the owning thread, which is exactly the
+            // busy case this is for.
             unsafe {
                 let _ = ShowWindowAsync(HWND(window as _), SW_HIDE);
             }
-        }
-        if let Some(ask) = ASK.lock().ok().and_then(|slot| slot.clone()) {
-            let _ = ask.send(Ask::Hide);
         }
     }
 
