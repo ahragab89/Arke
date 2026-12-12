@@ -108,6 +108,28 @@ New-Item -ItemType Directory -Force $word | Out-Null
 python tools/make-test-docx.py (Join-Path $word 'word-test.docx')
 if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
+# The second video engine, put in place before the app starts: the app keeps it under
+# %LOCALAPPDATA%\Arke\mpv\<stamp>\ and uses it when the stamp file says it is that one, so a test
+# machine plays films instead of showing the picture that stands for them. Downloaded once per run.
+$script:mpvReady = $false
+function Install-Mpv {
+  if ($script:mpvReady) { return }
+  $stamp = 'mpv-20261210'
+  $url = 'https://github.com/ahragab89/Arke/releases/download/mpv-20261210/libmpv-2.zip'
+  $dir = Join-Path $env:LOCALAPPDATA "Arke\mpv\$stamp"
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  $zip = Join-Path $env:RUNNER_TEMP 'libmpv-2.zip'
+  try {
+    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+    Expand-Archive -Path $zip -DestinationPath $dir -Force
+    [IO.File]::WriteAllText((Join-Path $dir 'stamp.txt'), $stamp)
+    $script:mpvReady = (Test-Path (Join-Path $dir 'mpv-2.dll'))
+    Log "video engine in place: $script:mpvReady"
+  } catch {
+    Log "the video engine could not be fetched: $_"
+  }
+}
+
 function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}) {
   $dir = Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N'))
   # ArkeInstinct, not Arke: the app moved its folder, and settings written to the old one are
@@ -380,6 +402,7 @@ Start-Sleep 2
 # a tall one and a wide one, because a card that is a fixed shape shows the difference plainly. The
 # runner has no video engine, so what the shots show is the picture that stands for the film - the
 # same shape, and the same card, as when it plays.
+Install-Mpv
 $film = Join-Path $root 'film'
 New-Item -ItemType Directory -Force $film | Out-Null
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-tall.mp4') (Join-Path $film 'a-tall.mp4') -Force
