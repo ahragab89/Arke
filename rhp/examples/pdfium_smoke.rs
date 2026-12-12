@@ -27,6 +27,21 @@ type FpdfLoadDocument = unsafe extern "C" fn(*const c_char, *const c_char, *mut 
 type FpdfGetPageCount = unsafe extern "C" fn(*mut c_void) -> c_int;
 type FpdfGetPageSizeByIndex = unsafe extern "C" fn(*mut c_void, c_int, *mut f64, *mut f64) -> c_int;
 type FpdfCloseDocument = unsafe extern "C" fn(*mut c_void);
+type FpdfLoadPage = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
+type FpdfClosePage = unsafe extern "C" fn(*mut c_void);
+type FpdfBitmapCreateEx =
+    unsafe extern "C" fn(c_int, c_int, c_int, *mut c_void, c_int) -> *mut c_void;
+type FpdfBitmapFillRect =
+    unsafe extern "C" fn(*mut c_void, c_int, c_int, c_int, c_int, u32);
+type FpdfRenderPageBitmap =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, c_int, c_int, c_int, c_int, c_int, c_int);
+type FpdfBitmapBuffer = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+type FpdfBitmapDestroy = unsafe extern "C" fn(*mut c_void);
+
+/// The same rectangle the viewer draws a page into, at the size a pin's band is: the probe renders
+/// at a real size rather than at a page's own points, because scaling is where a raster goes wrong.
+const SHEET_WIDTH: c_int = 300;
+const SHEET_HEIGHT: c_int = 388;
 
 /// One page of Letter, written by hand, so the probe carries its document inside itself: a
 /// checked-in sample file could go missing or be replaced and the probe would still pass on an
@@ -68,7 +83,14 @@ fn main() -> Result<(), String> {
         let page_count: FpdfGetPageCount = symbol(library, "FPDF_GetPageCount")?;
         let page_size: FpdfGetPageSizeByIndex = symbol(library, "FPDF_GetPageSizeByIndex")?;
         let close: FpdfCloseDocument = symbol(library, "FPDF_CloseDocument")?;
-        println!("six symbols bound");
+        let load_page: FpdfLoadPage = symbol(library, "FPDF_LoadPage")?;
+        let close_page: FpdfClosePage = symbol(library, "FPDF_ClosePage")?;
+        let bitmap_create: FpdfBitmapCreateEx = symbol(library, "FPDFBitmap_CreateEx")?;
+        let bitmap_fill: FpdfBitmapFillRect = symbol(library, "FPDFBitmap_FillRect")?;
+        let render: FpdfRenderPageBitmap = symbol(library, "FPDF_RenderPageBitmap")?;
+        let bitmap_buffer: FpdfBitmapBuffer = symbol(library, "FPDFBitmap_GetBuffer")?;
+        let bitmap_destroy: FpdfBitmapDestroy = symbol(library, "FPDFBitmap_Destroy")?;
+        println!("thirteen symbols bound");
 
         init();
         let sample = std::env::temp_dir().join("rhp-pdfium-smoke.pdf");
@@ -83,11 +105,66 @@ fn main() -> Result<(), String> {
         let pages = page_count(document);
         let (mut width, mut height) = (0f64, 0f64);
         let sized = page_size(document, 0, &mut width, &mut height);
-        close(document);
-        destroy();
         println!("pages {pages}, page one {width} x {height} points (sized {sized})");
         if pages != 1 || sized == 0 || width <= 0.0 || height <= 0.0 {
+            close(document);
+            destroy();
             return Err("pdfium read the document but not its geometry".to_string());
+        }
+
+        // The page itself, drawn into a sheet of the viewer's own shape. A page that parses but
+        // draws nothing is the failure this is looking for, so what is counted is ink: the sheet is
+        // laid down white, the page is rendered over it, and the bytes are read back.
+        let mut sheet = vec![0u8; (SHEET_WIDTH * SHEET_HEIGHT * 4) as usize];
+        let bitmap = bitmap_create(
+            SHEET_WIDTH,
+            SHEET_HEIGHT,
+            4, // FPDFBitmap_BGRA
+            sheet.as_mut_ptr() as *mut c_void,
+            SHEET_WIDTH * 4,
+        );
+        if bitmap.is_null() {
+            close(document);
+            destroy();
+            return Err("pdfium would not make a bitmap".to_string());
+        }
+        bitmap_fill(bitmap, 0, 0, SHEET_WIDTH, SHEET_HEIGHT, 0xFFFF_FFFF);
+        let page = load_page(document, 0);
+        if page.is_null() {
+            bitmap_destroy(bitmap);
+            close(document);
+            destroy();
+            return Err("pdfium would not load page one".to_string());
+        }
+        render(
+            bitmap,
+            page,
+            0,
+            0,
+            SHEET_WIDTH,
+            SHEET_HEIGHT,
+            0,
+            1 | 2, // FPDF_ANNOT | FPDF_LCD_TEXT, the flags the viewer draws a page with
+        );
+        close_page(page);
+        let drawn = bitmap_buffer(bitmap) as *const u8;
+        let mut inked = 0usize;
+        for pixel in 0..(SHEET_WIDTH * SHEET_HEIGHT) as usize {
+            let at = drawn.add(pixel * 4);
+            let (b, g, r) = (*at, *at.add(1), *at.add(2));
+            if r != 255 || g != 255 || b != 255 {
+                inked += 1;
+            }
+        }
+        bitmap_destroy(bitmap);
+        close(document);
+        destroy();
+        println!(
+            "page drawn at {SHEET_WIDTH} x {SHEET_HEIGHT}: {inked} pixels inked of {}",
+            SHEET_WIDTH * SHEET_HEIGHT
+        );
+        if inked == 0 {
+            return Err("the page rendered as a blank sheet".to_string());
         }
     }
 
