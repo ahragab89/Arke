@@ -280,6 +280,18 @@ pub(crate) fn close(path: &Path, owner: isize) {
     }
 }
 
+/// Take down whatever window this pin has of this road, whichever document is in it: what the pin
+/// asks when it closes, and when the row that chose the road is turned back.
+pub(crate) fn close_for(owner: isize) {
+    if let Ok(seat) = SEAT.lock() {
+        if let Some(seat) = seat.as_ref() {
+            if seat.owner == owner {
+                let _ = seat.commands.send(Command::Close);
+            }
+        }
+    }
+}
+
 /// Take every window of this road down, which is what a pin letting go of a document does.
 pub(crate) fn close_all() {
     if let Ok(seat) = SEAT.lock() {

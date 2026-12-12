@@ -1489,7 +1489,7 @@ pub(super) fn pin_screen_is_settled(media: Option<MediaType>, engine_draws: bool
 pub(super) fn end_pin_state(reason: Reason) -> PreviewMessage {
     // A pin's PDF viewer is a browser of its own and outlives no pin: one left running behind a
     // window that has gone is a document nobody can reach (see `engines::pdf_viewer`).
-    crate::engines::pdf_viewer::close_all();
+    crate::engines::document_road::close_all();
 
     let owed = end_pin(reason, &Win32PinWindow);
 
@@ -3951,12 +3951,21 @@ pub(super) fn open_the_pins_pdf_viewer(
         return;
     }
 
-    crate::engines::pdf_viewer::open(
-        path,
-        window.0 as isize,
-        the_documents_area(content, dpi),
-        the_pinned_document_is_full(),
-    );
+    let full = the_pinned_document_is_full();
+    let area = the_documents_area(content, dpi);
+    let owner = window.0 as isize;
+    // Which road the document is read on: theirs, Chromium's own viewer, or ours over PDFium
+    // (see `engines::pdfium_viewer`). Full Mode off asks for neither, on either road.
+    match crate::engines::pdf_viewer::pdf_road() {
+        crate::config::config::PdfRoad::Chromium => {
+            crate::engines::pdf_viewer::open(path, owner, area, full);
+        }
+        crate::config::config::PdfRoad::Ours => {
+            if full {
+                crate::engines::pdfium_viewer::open(path, owner, area, full);
+            }
+        }
+    }
 }
 
 /// Whether the pair — the pin's band and the document that belongs in it — has come apart, which is a
@@ -4053,7 +4062,7 @@ pub(super) fn place_pinned_siblings() {
         let pin = pinned_window();
 
         if !pin.is_invalid() {
-            crate::engines::pdf_viewer::close_the_pin(pin.0 as isize);
+            crate::engines::document_road::close_the_pin(pin.0 as isize);
         }
     }
 
@@ -4061,7 +4070,7 @@ pub(super) fn place_pinned_siblings() {
     // one pin is no box of another (see `engines::pdf_viewer::Place`).
     let owner = pinned_window();
     if !owner.is_invalid() {
-        crate::engines::pdf_viewer::place(
+        crate::engines::document_road::place(
             owner.0 as isize,
             the_documents_area(content, document_dpi),
         );

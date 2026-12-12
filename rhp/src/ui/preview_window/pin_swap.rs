@@ -926,9 +926,9 @@ pub(super) fn take_down_pinned_media(showing: &Path, coming: &Path) {
         // this road is about the one the media on screen belongs to (see `engines::pdf_viewer`).
         let owner = pinned_window();
         if owner.is_invalid() {
-            crate::engines::pdf_viewer::close_all();
+            crate::engines::document_road::close_all();
         } else {
-            crate::engines::pdf_viewer::close(showing, owner.0 as isize);
+            crate::engines::document_road::close(showing, owner.0 as isize);
         }
     }
 

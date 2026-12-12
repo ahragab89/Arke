@@ -23,8 +23,9 @@ use super::migrate;
 use super::setting_types::{
     sanitize_afk_timer_secs, sanitize_dds_background, sanitize_html_background,
     sanitize_zoom_background, AudioSeek, AvoidMode, BeatHz, EngineIdle, MarkdownMode, OfficeEngine,
-    OfficeFallback, PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode, PreviewMode,
-    PreviewScale, TextTheme, ToggleKeyTarget, TransparentBackground, TriggerKeyMode, VideoEngine,
+    OfficeFallback, PdfRoad, PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode,
+    PreviewMode, PreviewScale, TextTheme, ToggleKeyTarget, TransparentBackground, TriggerKeyMode,
+    VideoEngine,
 };
 
 impl AppConfig {
@@ -717,6 +718,11 @@ impl AppConfig {
             CONFIG_SECTION,
             "pdf_full_mode",
             Some(self.pdf_full_mode.to_string()),
+        );
+        ini.set(
+            CONFIG_SECTION,
+            "pdf_road",
+            Some(self.pdf_road.as_str().to_string()),
         );
         ini.set(
             CONFIG_SECTION,
@@ -1588,6 +1594,14 @@ impl AppConfig {
         }
         if let Ok(Some(value)) = ini.getboolcoerce(CONFIG_SECTION, "pdf_full_mode") {
             self.pdf_full_mode = value;
+        }
+        // Which road a pinned document is read on, read the way every named choice is: a file
+        // written before the key existed has no value for it and leaves the setting where this
+        // build starts — their road — and a value that names neither road is left there too.
+        if let Some(value) = ini.get(CONFIG_SECTION, "pdf_road") {
+            if let Some(road) = PdfRoad::from_str(&value) {
+                self.pdf_road = road;
+            }
         }
         if let Ok(Some(value)) = ini.getboolcoerce(CONFIG_SECTION, "custom_preview_enabled") {
             self.custom_preview_enabled = value;

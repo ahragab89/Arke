@@ -31,7 +31,7 @@ use super::defaults::{
 };
 use super::setting_types::{
     AudioSeek, AvoidMode, BeatHz, EngineIdle, MarkdownMode, OfficeEngine, OfficeFallback,
-    PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode, PreviewMode, PreviewScale,
+    PdfRoad, PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode, PreviewMode, PreviewScale,
     TextTheme, ToggleKeyTarget, TransparentBackground, TriggerKeyMode, VideoEngine,
     DEFAULT_AUDIO_LOOP, DEFAULT_AUDIO_SCALE, DEFAULT_AUDIO_SEEK, DEFAULT_AVOID_MODE,
     DEFAULT_BEAT_HZ, DEFAULT_BYPASS_PLACEMENT, DEFAULT_DDS_BACKGROUND, DEFAULT_DESIGN_BACKGROUND,
@@ -855,6 +855,19 @@ pub struct AppConfig {
     /// `the_bands_pdf_viewer_is_owed`), so a row moved under a pin that is up takes effect on the
     /// tick that follows it rather than at the next take-up.
     pub pdf_full_mode: bool,
+    /// Which road a pinned document is read on — `Preview Settings → Document → Pin Mode → Viewer`,
+    /// and it is about the *pin* rather than about the hover: a hovered document is always the
+    /// single page this app reads and draws itself, and the row decides only which viewer a pin
+    /// asks for when Full Mode is on (see `DEFAULT_PDF_ROAD`).
+    ///
+    /// **Chromium, the way this app has always done it**: the page scrolls, searches, selects,
+    /// zooms and follows its links, because a browser is drawing it. **Ours**: `engines::pdfium_viewer`
+    /// draws the pages with PDFium in a window of our own, right to left by default and one or two
+    /// facing pages, and gives up selection, search, zoom and links for it.
+    ///
+    /// Read where a viewer would be asked for, so a row moved under a pin that is up takes effect
+    /// the next time a viewer is asked for rather than at the next take-up.
+    pub pdf_road: PdfRoad,
     /// Master switch for custom preview presets; false bypasses all presets so built-in previewers handle files.
     pub custom_preview_enabled: bool,
     /// Extensions previewed as images, already normalized for lookup.
@@ -1081,6 +1094,7 @@ impl Default for AppConfig {
             text_dont_preview_secrets: DEFAULT_TEXT_DONT_PREVIEW_SECRETS,
             pdf_autofocus: DEFAULT_PDF_AUTOFOCUS,
             pdf_full_mode: DEFAULT_PDF_FULL_MODE,
+            pdf_road: DEFAULT_PDF_ROAD,
             custom_preview_enabled: DEFAULT_CUSTOM_PREVIEW_ENABLED,
             custom_presets: Vec::new(),
             image_extensions: Vec::new(),

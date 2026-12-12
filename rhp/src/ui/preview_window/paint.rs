@@ -228,7 +228,7 @@ pub(super) fn a_pages_band_is_hit_testable(media: MediaType, runs: bool) -> bool
 /// viewer that never came up leaves the band this app's, and a pin whose viewer failed keeps
 /// painting the raster it was taken up with (see `engines::pdf_viewer::is_up_for`).
 pub(super) fn a_documents_band_is_the_viewers(media: MediaType, owner: isize) -> bool {
-    media == MediaType::Pdf && crate::engines::pdf_viewer::is_up_for(owner)
+    media == MediaType::Pdf && crate::engines::document_road::is_up_for(owner)
 }
 
 /// Whether the pin's band is a document's to fill on every road this window draws it.

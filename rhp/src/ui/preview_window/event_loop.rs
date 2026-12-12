@@ -3178,7 +3178,7 @@ pub fn run_preview_window() {
                         apply_config_reload_diff(diff, hwnd, &mut latest_preview_msg, &mut session);
                     }
                     PreviewMessage::ClosePdfPins => {
-                        crate::engines::pdf_viewer::close_the_pins();
+                        crate::engines::document_road::close_the_pins();
                         // Defence beside the reload's own turn-off road
                         // (`apply_config_reload_diff`): this message is sent only where
                         // Full Mode was turned off, so the pin's document fact goes back
@@ -6307,7 +6307,7 @@ unsafe fn apply_config_reload_diff(
         apply_pin_topmost_change(hwnd);
     }
     if diff.pdf_full_mode_turned_off {
-        crate::engines::pdf_viewer::close_the_pins();
+        crate::engines::document_road::close_the_pins();
         // The setting turned off under a standing pin puts the pin itself back to the page
         // it draws itself, however its own menu had turned it whole: a pin whose mode is
         // whole again at the next placement would ask for a viewer the setting just let go

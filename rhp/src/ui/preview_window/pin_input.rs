@@ -1665,7 +1665,7 @@ pub(super) unsafe fn press_the_pin(
 /// A pin with no viewer up answers no: with nothing of Chromium's in the band, the band is the pin's
 /// raster, and a press on it is the handle every other picture's band is.
 unsafe fn a_documents_press(hwnd: HWND, x: i32, y: i32) -> bool {
-    if !crate::engines::pdf_viewer::is_up_for(pinned_window().0 as isize) {
+    if !crate::engines::document_road::is_up_for(pinned_window().0 as isize) {
         return false;
     }
 

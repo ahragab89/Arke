@@ -1252,6 +1252,20 @@ pub(crate) fn pdf_full_mode() -> bool {
         .unwrap_or(true)
 }
 
+/// Which road a pinned document is read on — `Preview Settings → Document → Pin Mode → Viewer`, on
+/// their road where the app starts (see `DEFAULT_PDF_ROAD`).
+///
+/// Read where a viewer would be asked for, and nowhere else, so the row is answered by the next
+/// document pinned rather than by one already standing: swapping the road under a document that is
+/// up would be a window taken down and another put in its place for a setting the user did not
+/// move about that document.
+pub(crate) fn pdf_road() -> crate::config::config::PdfRoad {
+    crate::CONFIG
+        .lock()
+        .map(|config| config.pdf_road)
+        .unwrap_or(crate::config::config::DEFAULT_PDF_ROAD)
+}
+
 /// Whether a walk from the document a pin is showing to the document it is about to show is a
 /// navigation of the browser standing in the band rather than a browser taken down and another
 /// begun — which is the whole of what makes a step of a walk read as one document replacing another

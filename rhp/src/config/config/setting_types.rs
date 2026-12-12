@@ -1546,3 +1546,46 @@ mod tests {
         );
     }
 }
+
+/// Which road a pinned document is read on: theirs or ours.
+///
+/// Their road is Chromium's own viewer, and it is what this app has always done — a page that
+/// scrolls, searches, selects and zooms, because a browser is doing it. Our road draws the pages
+/// with PDFium in a window of our own (see `engines::pdfium_viewer`), and what it buys is the way
+/// this user reads a document: right to left by default, one or two facing pages, and a wheel or
+/// an arrow that steps through the document in reading order. What it costs is everything a
+/// browser gave for free — no selection, no search, no zoom, no links — and about 8 MB of dll
+/// beside the program.
+///
+/// The two are not a quality scale: a document with text to copy belongs on Chromium's road, and a
+/// document to be read belongs on ours.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfRoad {
+    /// Chromium's viewer, theirs, and the way this app has always opened a pinned document.
+    Chromium,
+    /// Our own window over PDFium.
+    Ours,
+}
+
+impl PdfRoad {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Chromium => "chromium",
+            Self::Ours => "ours",
+        }
+    }
+
+    /// The road a `config.ini` value names, or `None` for one that names neither road.
+    pub(super) fn from_str(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "chromium" | "browser" | "webview" | "webview2" => Some(Self::Chromium),
+            "ours" | "pdfium" | "own" | "built in" | "builtin" => Some(Self::Ours),
+            _ => None,
+        }
+    }
+}
+
+/// The road a pinned document is read on unless the configuration says otherwise: theirs, which is
+/// what every version before this one did, so a file written by one of those opens the same way it
+/// always has.
+pub const DEFAULT_PDF_ROAD: PdfRoad = PdfRoad::Chromium;

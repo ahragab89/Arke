@@ -865,7 +865,7 @@ pub(in super::super) fn toggle_pdf_full_mode() {
         // In-process mode closes local PDF pins immediately; two-process mode propagates across
         // the seam (serving viewer receives ClosePdfPins; detached viewers observe config_generation).
         if !the_rings_are_the_road() {
-            crate::engines::pdf_viewer::close_the_pins();
+            crate::engines::document_road::close_the_pins();
         }
         send_preview(PreviewMessage::ClosePdfPins);
     }

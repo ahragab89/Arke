@@ -544,7 +544,7 @@ fn watch_the_configuration() {
                 ui::preview_window::refresh_pin();
             }
             if before.2 && !after.2 {
-                engines::pdf_viewer::close_the_pins();
+                engines::document_road::close_the_pins();
                 // The pin's own document fact goes with the viewer: this window's loop
                 // is sent no `ConfigChanged` for an external edit, so nothing there
                 // puts the standing pin back to the page, and a fact left whole would
