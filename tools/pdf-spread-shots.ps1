@@ -108,6 +108,23 @@ New-Item -ItemType Directory -Force $word | Out-Null
 python tools/make-test-docx.py (Join-Path $word 'word-test.docx')
 if ($LASTEXITCODE -ne 0) { throw 'the test docx was not written' }
 
+# Why the video host refuses, said out loud: the app starts a second copy of itself with
+# --video-host and throws its stderr away, so the one thing that knows why a film will not open is
+# the one thing nobody hears. This runs it on its own and keeps what it says.
+function Probe-VideoHost {
+  $exe = Join-Path $PWD 'target\debug\arke.exe'
+  if (-not (Test-Path $exe)) { Log 'video host probe: no exe'; return }
+  $out = Join-Path $env:RUNNER_TEMP 'host-probe.out'
+  $err = Join-Path $env:RUNNER_TEMP 'host-probe.err'
+  $p = Start-Process $exe -ArgumentList '--video-host' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  Start-Sleep 4
+  if (-not $p.HasExited) { try { $p.Kill() } catch { } }
+  Log "video host probe: exited=$($p.HasExited) code=$($p.ExitCode)"
+  foreach ($f in @($out, $err)) {
+    if (Test-Path $f) { Get-Content $f -ErrorAction SilentlyContinue | Select-Object -First 25 | ForEach-Object { Log "host says: $_" } }
+  }
+}
+
 # The second video engine, put in place before the app starts: the app keeps it under
 # %LOCALAPPDATA%\Arke\mpv\<stamp>\ and uses it when the stamp file says it is that one, so a test
 # machine plays films instead of showing the picture that stands for them. Downloaded once per run.
@@ -408,6 +425,7 @@ Start-Sleep 2
 # runner has no video engine, so what the shots show is the picture that stands for the film - the
 # same shape, and the same card, as when it plays.
 Install-Mpv
+Probe-VideoHost
 $film = Join-Path $root 'film'
 New-Item -ItemType Directory -Force $film | Out-Null
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-tall.mp4') (Join-Path $film 'a-tall.mp4') -Force
