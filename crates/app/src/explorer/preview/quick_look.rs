@@ -580,16 +580,27 @@ impl PreviewPane {
     }
 
     /// The video's own size in logical pixels, when Quick Look is playing one: its card takes the
-    /// video's own frame and size rather than a shape chosen for it.
+    /// video's own frame and size rather than a shape chosen for it. Before it plays, the picture
+    /// that stands for it is the film's own shape, so the card is sized to that.
     fn look_media_size(&self, preview: &Preview, scale: f32) -> Option<(f32, f32)> {
-        let view = self
+        let scale = if scale > 0.1 { scale } else { 1. };
+        if let Some(view) = self
             .previewer
             .video
             .as_ref()
-            .filter(|v| v.path == preview.path)?;
-        let (width, height) = view.frame_size()?;
-        let scale = if scale > 0.1 { scale } else { 1. };
-        Some((width as f32 / scale, height as f32 / scale))
+            .filter(|v| v.path == preview.path)
+            && let Some((width, height)) = view.frame_size()
+        {
+            return Some((width as f32 / scale, height as f32 / scale));
+        }
+        match &preview.body {
+            PreviewBody::Image { width, height, .. }
+                if matches!(known_kind(&preview.path, &preview.entry), FileKind::Video) =>
+            {
+                Some((*width as f32 / scale, *height as f32 / scale))
+            }
+            _ => None,
+        }
     }
 
     /// Quick Look title bar: kind icon, name over a details line (type, size, modified...), then
@@ -610,9 +621,21 @@ impl PreviewPane {
             if let Some((width, height)) = self.look_media_size(preview, 1.) {
                 return width / height.max(1.);
             }
+            if let Some(details) = self.media_shown()
+                && let (Some(width), Some(height)) = (details.width, details.height)
+                && height > 0
+            {
+                return width as f32 / height as f32;
+            }
             if matches!(known_kind(&preview.path, &preview.entry), FileKind::Video) {
                 return 16. / 9.;
             }
+        }
+        // A video the host could not open: the picture standing for it is the film's own shape.
+        if matches!(known_kind(&preview.path, &preview.entry), FileKind::Video)
+            && let Some((width, height)) = self.look_media_size(preview, 1.)
+        {
+            return width / height.max(1.);
         }
         match &preview.body {
             PreviewBody::Pdf(view) => {

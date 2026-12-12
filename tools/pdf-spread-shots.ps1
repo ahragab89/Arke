@@ -374,27 +374,38 @@ Start-Sleep 2
 # ── A video in its own frame, not fitted ────────────────────────────────────────────────────────
 # He asked for every video shown in its own frame: the card a video opens in takes the video's own
 # size, so the picture fills it whole instead of being fitted into a shape chosen for it. Two films,
-# a tall one and a wide one, because a card that is a fixed shape shows the difference plainly.
+# a tall one and a wide one, because a card that is a fixed shape shows the difference plainly. The
+# runner has no video engine, so what the shots show is the picture that stands for the film - the
+# same shape, and the same card, as when it plays.
 $film = Join-Path $root 'film'
 New-Item -ItemType Directory -Force $film | Out-Null
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-tall.mp4') (Join-Path $film 'a-tall.mp4') -Force
 Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $film 'b-wide.mp4') -Force
 $v = Start-Arke $film $false
-# The card refuses the item that is already selected: Down puts the selection on the wide film, which
-# leaves the tall one free to be hovered.
+$vf = [W]::Frame($v.window)
+# The card refuses the item that is already selected: the selection goes to the wide film, and the
+# pointer rests on the tall one's row.
 [W]::SetForegroundWindow($v.window) | Out-Null
 Start-Sleep 1
 [W]::Key(0x28)
 Start-Sleep 2
-$vf = [W]::Frame($v.window)
 [W]::MoveTo([int]($vf.l + ($vf.r - $vf.l) * 0.16), [int]($vf.t + ($vf.b - $vf.t) * 0.29))
 Start-Sleep 5
 RawShot $v.window '40-hover-video-tall'
-# And Quick Look on the same film: the card is the video's own size there too.
+# Quick Look on each film in turn: the card is the film's own size there too.
 ListPoint $v.window
+[W]::Key(0x26)
+Start-Sleep 2
 [W]::Key(0x20)
 Start-Sleep 4
 RawShot $v.window '41-quicklook-video-tall'
+[W]::Key(0x1B)
+Start-Sleep 2
+[W]::Key(0x28)
+Start-Sleep 2
+[W]::Key(0x20)
+Start-Sleep 4
+RawShot $v.window '42-quicklook-video-wide'
 [W]::Key(0x1B)
 Start-Sleep 2
 Stop-Process -Id $v.proc.Id -Force
