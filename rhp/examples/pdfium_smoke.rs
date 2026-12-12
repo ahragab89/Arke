@@ -43,18 +43,26 @@ type FpdfBitmapDestroy = unsafe extern "C" fn(*mut c_void);
 const SHEET_WIDTH: c_int = 300;
 const SHEET_HEIGHT: c_int = 388;
 
-/// One page of Letter, written by hand, so the probe carries its document inside itself: a
-/// checked-in sample file could go missing or be replaced and the probe would still pass on an
-/// empty library.
-const ONE_PAGE_PDF: &[u8] = b"%PDF-1.4\n\
-1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n\
-2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n\
-3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n\
-trailer<</Root 1 0 R>>\n%%EOF\n";
+/// One page of Letter, written by hand, with a black square drawn on it.
+///
+/// The square is the point: a page with no content stream parses, measures and renders perfectly
+/// well, and renders as nothing at all. The first version of this probe had exactly that page and
+/// duly reported a blank sheet, which is a fact about the fixture rather than about the library.
+fn one_page_pdf() -> Vec<u8> {
+    let content = "0 0 0 rg 100 100 300 300 re f\n";
+    let mut pdf = String::from("%PDF-1.4\n");
+    pdf.push_str("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+    pdf.push_str("2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n");
+    pdf.push_str("3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R>>endobj\n");
+    pdf.push_str(&format!(
+        "4 0 obj<</Length {}>>stream\n{}endstream\nendobj\n",
+        content.len(),
+        content
+    ));
+    pdf.push_str("trailer<</Root 1 0 R>>\n%%EOF\n");
+    pdf.into_bytes()
+}
 
-/// One exported function, found by name. `FARPROC` is the loader's own spelling of a function
-/// address, and it is copied into the shape the caller declared: on this target every one of them
-/// is the same call, so what is checked is the name, not the type.
 unsafe fn symbol<T>(library: windows::Win32::Foundation::HMODULE, name: &str) -> Result<T, String> {
     let spelling = CString::new(name).expect("a symbol name has no NUL in it");
     let address = unsafe { GetProcAddress(library, PCSTR(spelling.as_ptr() as *const u8)) }
@@ -94,7 +102,7 @@ fn main() -> Result<(), String> {
 
         init();
         let sample = std::env::temp_dir().join("rhp-pdfium-smoke.pdf");
-        std::fs::write(&sample, ONE_PAGE_PDF).map_err(|error| format!("sample: {error}"))?;
+        std::fs::write(&sample, one_page_pdf()).map_err(|error| format!("sample: {error}"))?;
         let path = CString::new(sample.to_string_lossy().as_bytes())
             .map_err(|error| format!("sample path: {error}"))?;
         let document = load(path.as_ptr(), std::ptr::null(), std::ptr::null_mut());
