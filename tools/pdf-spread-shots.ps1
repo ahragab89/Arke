@@ -347,8 +347,19 @@ $hf = [W]::Frame($h.window)
 [W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.29))
 Start-Sleep 5
 RawShot $h.window '30-hover-card-on-the-book'
-# Off the file and onto empty space, which is where it should go away by itself.
-[W]::MoveTo([int]($hf.l + ($hf.r - $hf.l) * 0.16), [int]($hf.t + ($hf.b - $hf.t) * 0.86))
+# **A hand does not jump.** The pointer is walked in small steps off the row, across the card's own
+# body and out to empty space, which is the path that lets the browser inside the card see the
+# pointer at all: a jump never enters it, and a surface that takes the mouse as the pointer crosses
+# it is exactly the thing that could leave the card with no idea the pointer has gone.
+$rowX = [int]($hf.l + ($hf.r - $hf.l) * 0.16)
+$rowY = [int]($hf.t + ($hf.b - $hf.t) * 0.29)
+$endX = [int]($hf.l + ($hf.r - $hf.l) * 0.16)
+$endY = [int]($hf.t + ($hf.b - $hf.t) * 0.86)
+for ($step = 1; $step -le 12; $step++) {
+  $t = $step / 12.0
+  [W]::MoveTo([int]($rowX + ($endX - $rowX) * $t), [int]($rowY + ($endY - $rowY) * $t))
+  Start-Sleep -Milliseconds 60
+}
 Start-Sleep 1
 RawShot $h.window '31-one-second-after-leaving'
 Start-Sleep 2
