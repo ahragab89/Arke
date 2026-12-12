@@ -146,12 +146,11 @@ impl PreviewPane {
                 .into_any_element(),
             );
         }
-        // Where the card sits, in the middle of the window.
+        // Where the card sits: across the middle of the window, and at its top rather than in the
+        // middle of its height. The user asked for exactly that — the page starts where the screen
+        // starts, and what was above it was a band of the desktop with nothing in it.
         let card_at = Bounds::new(
-            point(
-                (viewport.width - size.width) / 2.,
-                (viewport.height - size.height) / 2.,
-            ),
+            point((viewport.width - size.width) / 2., px(0.)),
             size,
         );
         // The veil covers the whole window (sidebar and title bar too) and occludes everything
@@ -162,7 +161,8 @@ impl PreviewPane {
             .w(viewport.width)
             .h(viewport.height)
             .flex()
-            .items_center()
+            // The card is laid at the top of the window, not in the middle of it (see `card_at`).
+            .items_start()
             .justify_center()
             .bg(theme::scrim_strong())
             // The wheel belongs to Quick Look (it scrolls documents and zooms images); the list
