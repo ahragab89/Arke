@@ -16,7 +16,7 @@ members = [
 default-members = ["crates/app", "crates/indexd"]
 # Patched copies of upstream crates (see third_party/README.md), not workspace members.
 # `preview-app` is a program of its own (its own lockfile, its own workflow): not a member.
-exclude = ["third_party", "preview-app"]
+exclude = ["third_party", "preview-app", "rhp"]
 
 [workspace.package]
 version = "0.12.3"

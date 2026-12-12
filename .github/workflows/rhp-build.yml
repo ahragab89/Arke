@@ -1,0 +1,40 @@
+name: rhp build
+# Builds the fork of cosmokud/rust-hover-preview that lives in rhp/, on its own, the way
+# preview-app does: its own lockfile, its own workflow, nothing here touching Arke's build.
+#
+# The tree is imported whole from that project (MIT, see rhp/LICENSE and rhp/THIRD-PARTY.md) and
+# is meant to stay recognisable as theirs, so this workflow only builds it for now: the first
+# thing it proves is that the import is a working program before any of our roads are added.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rhp
+          shared-key: rhp
+      - name: Build
+        working-directory: rhp
+        run: cargo build --release
+      - name: Which upstream this is
+        working-directory: rhp
+        shell: pwsh
+        run: |
+          Select-String -Path Cargo.toml -Pattern '^version'
+          Get-ChildItem target\release\*.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhp
+          path: rhp/target/release/*.exe
+          if-no-files-found: error
