@@ -27,6 +27,22 @@ jobs:
       - name: Build
         working-directory: rhp
         run: cargo build --release
+      # PDFium is the one thing our own PDF road needs that is not a crate: it is a C library with a
+      # prebuilt Windows binary and no Rust build of its own. The release is named by its tag rather
+      # than by `latest` so the same build comes out of the same tree in a year's time.
+      - name: PDFium
+        working-directory: rhp
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8206/pdfium-win-x64.tgz'
+          Invoke-WebRequest -Uri $url -OutFile pdfium.tgz
+          New-Item -ItemType Directory -Force -Path pdfium | Out-Null
+          tar -xzf pdfium.tgz -C pdfium
+          Copy-Item pdfium\bin\pdfium.dll target\release\
+          Get-ChildItem target\release\pdfium.dll | Select-Object Name, Length
+          # The probe: the dll loads, PDFium parses a document, and a page's size comes back.
+          cargo build --release --example pdfium_smoke
+          .\target\release\examples\pdfium_smoke.exe .\target\release\pdfium.dll
       - name: Which upstream this is
         working-directory: rhp
         shell: pwsh
@@ -36,5 +52,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rhp
-          path: rhp/target/release/*.exe
+          path: |
+            rhp/target/release/*.exe
+            rhp/target/release/pdfium.dll
           if-no-files-found: error
