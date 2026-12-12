@@ -52,6 +52,10 @@ public static extern IntPtr FindWindowW(string lpClassName, string lpWindowName)
 public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
 [DllImport("user32.dll")]
 public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+[DllImport("user32.dll")]
+public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+[StructLayout(LayoutKind.Sequential)]
+public struct POINT { public int X; public int Y; }
 [StructLayout(LayoutKind.Sequential)]
 public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 '@
@@ -92,8 +96,11 @@ function Save-TheWindow([string]$name, $process) {
     # A moment for the first paint: the pages are rasterised on the window's own thread, and a
     # photograph taken before that is a photograph of a dark sheet.
     Start-Sleep -Seconds 3
+    # The client area is what the window paints, so it is what is photographed: the window rect of
+    # a popup can be a few pixels wider than the strip it has drawn, and a picture of that is a
+    # picture with a black edge in it.
     $rect = New-Object RhpShots.Native+RECT
-    [void][RhpShots.Native]::GetWindowRect($hwnd, [ref]$rect)
+    [void][RhpShots.Native]::GetClientRect($hwnd, [ref]$rect)
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
     $bitmap = New-Object System.Drawing.Bitmap $width, $height

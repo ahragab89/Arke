@@ -57,7 +57,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CS_VREDRAW, GWLP_USERDATA,
     HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SW_SHOW, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONUP,
-    WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+    WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WM_SIZE, WM_TIMER, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use crate::engines::webview_host::Area;
@@ -769,6 +769,14 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
         }
         WM_KEYDOWN => {
             viewer.key(wparam.0 as u32);
+            LRESULT(0)
+        }
+        // The bar and the sheet are both laid out from the client rect, so a window that has
+        // changed size is a window with a strip nothing has drawn: the first paint of a window
+        // made at one size and shown at another leaves exactly that (see `paint`).
+        WM_SIZE => {
+            viewer.let_go_of_sheet();
+            viewer.repaint();
             LRESULT(0)
         }
         WM_TIMER => {
