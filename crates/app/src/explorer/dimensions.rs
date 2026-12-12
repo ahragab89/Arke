@@ -28,7 +28,7 @@ use crate::prefs::Col;
 /// Whether `entry` is a film, whose own header says how big its picture is.
 fn is_video(entry: &Entry) -> bool {
     matches!(
-        arke_core::filetype::known_kind(std::path::Path::new(&entry.name), entry),
+        arke_core::filetype::known_kind(std::path::Path::new(entry.name.as_ref()), entry),
         arke_core::filetype::FileKind::Video
     )
 }
@@ -113,7 +113,7 @@ impl Dimensions {
         Arc::clone(&self.cancel)
     }
 
-    fn of(&self, entry: &Entry) -> Option<(u32, u32)> {
+    pub(super) fn of(&self, entry: &Entry) -> Option<(u32, u32)> {
         self.known
             .get(&entry.name)
             .filter(|k| k.fits(entry))
