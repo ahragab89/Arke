@@ -269,6 +269,35 @@ function ClickControl($window, [string] $name, [string] $shot) {
   Shot $window $shot
 }
 
+# A control found by part of its name: the row's buttons name themselves with their tooltip, and a
+# screen reader may report the whole sentence, so an exact name misses them.
+function ClickControlLike($window, [string] $name, [string] $shot) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+    [System.Windows.Automation.Condition]::TrueCondition)
+  $hit = $null
+  foreach ($el in $all) {
+    $n = $el.Current.Name
+    if ($n -and $n -like "*$name*") { $hit = $el; break }
+  }
+  if ($null -eq $hit) { Log "no control like $name"; return }
+  $r = $hit.Current.BoundingRectangle
+  $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  $invoked = $false
+  try {
+    $pattern = $hit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    $pattern.Invoke()
+    $invoked = $true
+  } catch {
+    [W]::MoveTo($x, $y); Start-Sleep 1; [W]::Click()
+  }
+  Start-Sleep 2
+  Log "clicked '$($hit.Current.Name)' at $x,$y invoked=$invoked"
+  RawShot $window $shot
+}
+
 function Press($window, [byte] $vk, [string] $name) {
   [W]::SetForegroundWindow($window) | Out-Null
   Start-Sleep 1
@@ -576,6 +605,9 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-w
 # these shots, between the view buttons and the view options button.
 $m = Start-Arke $media $false @{ group_rows = $true; group_by_kind = $true }
 RawShot $m.window '51-grouped-reels-then-video'
+# The icon itself: once takes the folder back to a plain list, once again groups it.
+ClickControlLike $m.window 'Group' '52-ungrouped-by-the-icon'
+ClickControlLike $m.window 'Group' '53-grouped-again-by-the-icon'
 Stop-Process -Id $m.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
