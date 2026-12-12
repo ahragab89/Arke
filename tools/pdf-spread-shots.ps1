@@ -45,6 +45,10 @@ public static class W {
   [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr l);
   static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static R Frame(IntPtr h) { R r; DwmGetWindowAttribute(h, 9, out r, 16); return r; }
+  // Closing the window, the way he closes it: Alt+F4 on the frame, not a process kill, so the app
+  // gets to write what he set before it goes.
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static void CloseWindow(IntPtr h) { SendMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); }
   public static int HideConsoles() {
     int n = 0;
     EnumWindows((h, l) => { if (IsWindowVisible(h) && Class(h) == "ConsoleWindowClass") { ShowWindow(h, 6); n++; } return true; }, IntPtr.Zero);
@@ -653,8 +657,11 @@ for ($step = 1; $step -le 8; $step++) {
 [W]::Up()
 Start-Sleep 2
 RawShot $k.window '63-card-dragged-bigger'
-Stop-Process -Id $k.proc.Id -Force -ErrorAction SilentlyContinue
-Start-Sleep 3
+# Closed the way he closes it, so the app writes what he set before it goes.
+[W]::CloseWindow($k.window)
+Start-Sleep 6
+if (-not $k.proc.HasExited) { Log 'the window did not close; the app is still running'; Stop-Process -Id $k.proc.Id -Force -ErrorAction SilentlyContinue } else { Log 'closed the way he closes it' }
+Start-Sleep 2
 # The same profile again: nothing set in this launch.
 $k2 = Start-Arke $twelve $false @{} $keep
 ListPoint $k2.window
