@@ -573,6 +573,45 @@ FastShot $n.window 'p58-image-card-closed'
 Stop-Process -Id $n.proc.Id -Force
 Start-Sleep 2
 
+
+# ── His case: a hover card up on a PDF, then Quick Look opened over it
+# The state that shipped him a browser window he could not click away: the card's page surface
+# standing over Quick Look's own card. Nothing of the browser may be left on top here.
+$m = Start-Arke $cardpdf $false
+[W]::SetForegroundWindow($m.window) | Out-Null
+Start-Sleep 3
+$mf = [W]::Frame($m.window)
+[W]::MoveTo([int]($mf.l + ($mf.r - $mf.l) * 0.80), [int]($mf.t + ($mf.b - $mf.t) * 0.40))
+Start-Sleep 1
+$mrow = RowPoint $m.window 'a-twelve.pdf'
+if ($null -ne $mrow) {
+  [W]::MoveTo($mrow.x, $mrow.y)
+  Start-Sleep 4
+  FastShot $m.window 'p60-card-up-then-quicklook'
+}
+ListPoint $m.window
+[W]::Key(0x20)
+Start-Sleep 4
+FastShot $m.window 'p61-quicklook-over-card'
+[W]::Key(0x1B)
+Start-Sleep 3
+FastShot $m.window 'p62-after-escape'
+ListPoint $m.window
+[W]::Key(0x20)
+Start-Sleep 3
+FastShot $m.window 'p63-quicklook-again'
+[W]::Key(0x74)
+Start-Sleep 3
+FastShot $m.window 'p64-after-f5'
+ListPoint $m.window
+[W]::Key(0x20)
+Start-Sleep 3
+FastShot $m.window 'p65-quicklook-for-pin'
+[W]::Key(0x1B)
+Start-Sleep 2
+Stop-Process -Id $m.proc.Id -Force
+Start-Sleep 2
+
 # ── A file Windows' own engine refuses: the second engine is fetched, once ──────────────────────
 # VP9 in Matroska is not something the media engine on Server 2022 plays, which is exactly the
 # case the download exists for: the pane says where the component is, then the file plays.

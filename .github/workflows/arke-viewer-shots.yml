@@ -77,6 +77,17 @@ jobs:
             $env:PATH = "$dir;$env:PATH"
             "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
+      # Three lines that say what is about to run, because two runs came back with shots the
+      # script was not supposed to be taking: which commit is checked out, whether the block that
+      # photographs his card-under-Quick-Look case is in the file, and whether the file parses at
+      # all. A parse error here names its line instead of silently truncating the script.
+      - name: What this run is about to run
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          Select-String -Path tools/arke-viewer-shots.ps1 -Pattern 'p60-card-up'
+          [scriptblock]::Create((Get-Content -Raw tools/arke-viewer-shots.ps1)) | Out-Null
+          Write-Host 'the shots script parses'
       - name: Screenshots
         shell: powershell
         run: ./tools/arke-viewer-shots.ps1
