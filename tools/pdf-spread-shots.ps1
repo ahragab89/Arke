@@ -125,7 +125,7 @@ function Install-Mpv {
     Remove-Item -Recurse -Force $unpacked -ErrorAction SilentlyContinue
     Expand-Archive -Path $zip -DestinationPath $unpacked -Force
     # The archive may keep the DLL in a folder of its own: it goes where the app looks for it.
-    $dll = Get-ChildItem -Path $unpacked -Recurse -Filter 'mpv-2.dll' | Select-Object -First 1
+    $dll = Get-ChildItem -Path $unpacked -Recurse -Filter 'libmpv-2.dll' | Select-Object -First 1
     if ($null -ne $dll) { Copy-Item $dll.FullName (Join-Path $dir 'mpv-2.dll') -Force }
     [IO.File]::WriteAllText((Join-Path $dir 'stamp.txt'), $stamp)
     $script:mpvReady = (Test-Path (Join-Path $dir 'mpv-2.dll'))
@@ -323,21 +323,21 @@ ClickControl $a.window 'One page' '1d-one-page-control'
 ClickControl $a.window 'Two pages' '1e-two-pages-control'
 ClickControl $a.window 'Details under the preview' '1f-details-hidden'
 ClickControl $a.window 'Details under the preview' '1g-details-shown'
-Stop-Process -Id $a.proc.Id -Force
+Stop-Process -Id $a.proc.Id -Force -ErrorAction SilentlyContinue
 
 # One page at a time: the same document, page 1 alone.
 $b = Start-Arke $twelve $true
 Shot $b.window '4-single-page'
-Stop-Process -Id $b.proc.Id -Force
+Stop-Process -Id $b.proc.Id -Force -ErrorAction SilentlyContinue
 
 # The last spread: an even page count ends on a full spread, an odd one leaves the last page on
 # the right, and the 334-page book ends on 333 right, 334 left.
 $c = Start-Arke $even $false
 Turn $c.window 6 '5-last-spread-even-4'
-Stop-Process -Id $c.proc.Id -Force
+Stop-Process -Id $c.proc.Id -Force -ErrorAction SilentlyContinue
 $d = Start-Arke $odd $false
 Turn $d.window 6 '6-last-spread-odd-5'
-Stop-Process -Id $d.proc.Id -Force
+Stop-Process -Id $d.proc.Id -Force -ErrorAction SilentlyContinue
 $e = Start-Arke $book $false
 PanePoint $e.window
 [W]::Key($VK_END)
@@ -352,7 +352,7 @@ Start-Sleep 3
 Shot $e.window '7b-quicklook-334-end'
 [W]::Key(0x1B)
 Start-Sleep 2
-Stop-Process -Id $e.proc.Id -Force
+Stop-Process -Id $e.proc.Id -Force -ErrorAction SilentlyContinue
 
 # ── His stuck card, the way he actually meets it: rest the mouse on the book ────────────────────
 # He never pressed space. The card opens by resting the pointer on the file, and what he photographed
@@ -398,7 +398,7 @@ RawShot $h.window '32-three-seconds-after-leaving'
 [W]::Key(0x28)
 Start-Sleep 2
 RawShot $h.window '33-list-after-down'
-Stop-Process -Id $h.proc.Id -Force
+Stop-Process -Id $h.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
 # ── A video in its own frame, not fitted ────────────────────────────────────────────────────────
@@ -439,7 +439,7 @@ Start-Sleep 4
 RawShot $v.window '42-quicklook-video-wide'
 [W]::Key(0x1B)
 Start-Sleep 2
-Stop-Process -Id $v.proc.Id -Force
+Stop-Process -Id $v.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
 # ── His stuck window: Quick Look opened while the browser is busy with a book ───────────────────
@@ -466,13 +466,13 @@ RawShot $s.window '22-quicklook-after-escape'
 [W]::Key(0x28)
 Start-Sleep 3
 RawShot $s.window '23-list-alive-after-quicklook'
-Stop-Process -Id $s.proc.Id -Force
+Stop-Process -Id $s.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
 # A Word document in the pane, which is where the pencil that edits its text lives.
 $f = Start-Arke $word $false
 Shot $f.window '8-word-in-pane'
-Stop-Process -Id $f.proc.Id -Force
+Stop-Process -Id $f.proc.Id -Force -ErrorAction SilentlyContinue
 
 # The pane's own Close (the x in its corner), then the hover card where the pane was: the two surfaces are separate, and
 # the card's page fills its area instead of sitting in a dark band.
@@ -488,7 +488,7 @@ Shot $g.window '9-pane-closed'
 [W]::MoveTo([int]($gframe.l + ($gframe.r - $gframe.l) * 0.30), [int]($gframe.t + ($gframe.b - $gframe.t) * 0.225))
 Start-Sleep 3
 Shot $g.window '10-hover-pdf-card'
-Stop-Process -Id $g.proc.Id -Force
+Stop-Process -Id $g.proc.Id -Force -ErrorAction SilentlyContinue
 
 # The hover card takes the pane's surface down while it is up, and the pane has to come back to it
 # when the card goes: the same document, still drawn by pdf.js with its toolbar and its spread,
@@ -520,7 +520,7 @@ Start-Sleep 1
 [W]::Key(0x27)
 Start-Sleep 3
 Shot $h.window '13-card-pdf-next-page'
-Stop-Process -Id $h.proc.Id -Force
+Stop-Process -Id $h.proc.Id -Force -ErrorAction SilentlyContinue
 
 # ── Sorting by height, and the group toggle ────────────────────────────────────────────────────
 # He asked for sorting by height so tall media (reels) come out together, and for an icon that
@@ -538,8 +538,6 @@ Copy-Item (Join-Path $PWD 'tools\fixtures\film-wide.mp4') (Join-Path $media 'd-w
 $m = Start-Arke $media $false @{ group_rows = $true; group_by_kind = $true }
 RawShot $m.window '51-grouped-reels-then-video'
 Stop-Process -Id $m.proc.Id -Force -ErrorAction SilentlyContinue
-Start-Sleep 2
-Stop-Process -Id $m.proc.Id -Force
 Start-Sleep 2
 
 Log 'done'
