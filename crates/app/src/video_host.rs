@@ -918,10 +918,21 @@ fn spawn() -> std::io::Result<Host> {
         return Err(std::io::Error::other("blocked (test)"));
     }
     let mut command = host_command()?;
+    // The host's own complaints go nowhere by default: a film that will not open leaves the app
+    // with "it did not open" and nothing else. A test run points this at a file so the reason can
+    // be read instead of guessed.
+    let stderr = match std::env::var_os("ARKE_VIDEO_HOST_LOG") {
+        Some(path) => std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .map_or(Stdio::null(), Stdio::from),
+        None => Stdio::null(),
+    };
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(stderr);
     // Normal priority, unlike the other helpers: it plays sound and keeps time.
     let mut child = crate::platform::sys::without_console(&mut command).spawn()?;
     crate::platform::sys::end_with_arke(&child);

@@ -156,7 +156,7 @@ function Install-Mpv([string] $local) {
   }
 }
 
-function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, [string] $profile = '') {
+function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, [string] $profile = '', [bool] $writePageMode = $true) {
   # A profile given back starts on what the last launch left there: that is how a choice is tested
   # across a restart.
   $dir = if ($profile -eq '') { Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N')) } else { $profile }
@@ -178,12 +178,17 @@ function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, 
   # A block that is about one setting opens with it already on, so the picture is of the behaviour
   # rather than of a click that a screen reader's names may not reach.
   foreach ($key in $extra.Keys) { $settings[$key] = $extra[$key] }
+  # A block that is testing the default must not write the setting at all, or the picture is of the
+  # test's own value rather than of what a new install does.
+  if (-not $writePageMode) { $settings.Remove('pdf_single_page') }
   $settingsPath = "$dir\Roaming\ArkeInstinct\settings.json"
   if (-not (Test-Path $settingsPath)) {
     [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 4))
   }
   $env:APPDATA = "$dir\Roaming"; $env:LOCALAPPDATA = "$dir\Local"
   Install-Mpv "$dir\Local"
+  # The video host's own complaints go to this file, so a film that will not open says why.
+  $env:ARKE_VIDEO_HOST_LOG = "$dir\video-host.log"
   $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'
   $err = Join-Path $env:RUNNER_TEMP ("arke-" + [guid]::NewGuid().ToString('N') + ".err")
   $outf = "$err.out"
@@ -464,6 +469,13 @@ Start-Sleep 2
 [W]::Key(0x20)
 Start-Sleep 4
 RawShot $v.window '42-quicklook-video-wide'
+# What the host said when the film would not open, if it would not.
+$hostLog = Join-Path $env:APPDATA '..\Local\video-host.log'
+if (Test-Path $hostLog) {
+  Get-Content $hostLog -ErrorAction SilentlyContinue | Select-Object -First 30 | ForEach-Object { Log "video host says: $_" }
+} else {
+  Log 'video host says: nothing (no log written)'
+}
 [W]::Key(0x1B)
 Start-Sleep 2
 Stop-Process -Id $v.proc.Id -Force -ErrorAction SilentlyContinue
@@ -575,7 +587,7 @@ Start-Sleep 2
 $keep = Join-Path $env:RUNNER_TEMP ("arke-keep-" + [guid]::NewGuid().ToString('N'))
 # Fresh settings, one page: the app's own default, and the block sets it explicitly so the shot
 # does not depend on what the default happens to be.
-$k = Start-Arke $twelve $true @{} $keep
+$k = Start-Arke $twelve $true @{} $keep $false
 ListPoint $k.window
 [W]::Key(0x20)
 Start-Sleep 4
