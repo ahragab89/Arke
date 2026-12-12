@@ -574,6 +574,32 @@ Stop-Process -Id $n.proc.Id -Force
 Start-Sleep 2
 
 
+
+# Space belongs to the file list, not to the browser page: the list is given the focus through
+# the accessibility tree, not by a click - a click on the row that is already selected opens its
+# rename box, and the Space that follows renames the file.
+function ListPoint($window) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+  $cond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::List)
+  $list = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($null -eq $list) {
+    $f = [W]::Frame($window)
+    [W]::MoveTo([int]($f.l + ($f.r - $f.l) * 0.18), [int]($f.t + ($f.b - $f.t) * 0.80))
+    Start-Sleep 1
+    [W]::Click()
+    Start-Sleep 1
+    Log 'no list control: the pointer went into the empty part of the listing'
+    return
+  }
+  try { $list.SetFocus() } catch { Log "the list would not take the focus: $_" }
+  Start-Sleep 1
+  Log "the list has the focus: $($list.Current.Name)"
+}
+
 # ── His case: a hover card up on a PDF, then Quick Look opened over it
 # The state that shipped him a browser window he could not click away: the card's page surface
 # standing over Quick Look's own card. Nothing of the browser may be left on top here.
