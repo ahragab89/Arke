@@ -23,7 +23,7 @@ use super::migrate;
 use super::setting_types::{
     sanitize_afk_timer_secs, sanitize_dds_background, sanitize_html_background,
     sanitize_zoom_background, AudioSeek, AvoidMode, BeatHz, EngineIdle, MarkdownMode, OfficeEngine,
-    OfficeFallback, PdfRoad, PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode,
+    OfficeFallback, PdfPages, PdfRoad, PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode,
     PreviewMode, PreviewScale, TextTheme, ToggleKeyTarget, TransparentBackground, TriggerKeyMode,
     VideoEngine,
 };
@@ -723,6 +723,11 @@ impl AppConfig {
             CONFIG_SECTION,
             "pdf_road",
             Some(self.pdf_road.as_str().to_string()),
+        );
+        ini.set(
+            CONFIG_SECTION,
+            "pdf_pages",
+            Some(self.pdf_pages.as_str().to_string()),
         );
         ini.set(
             CONFIG_SECTION,
@@ -1601,6 +1606,14 @@ impl AppConfig {
         if let Some(value) = ini.get(CONFIG_SECTION, "pdf_road") {
             if let Some(road) = PdfRoad::from_str(&value) {
                 self.pdf_road = road;
+            }
+        }
+        // How many pages our own viewer stands side by side, read the way every named choice is.
+        // A file written before the key existed has no value for it and leaves the viewer at one
+        // page, which is where the user asked it to start.
+        if let Some(value) = ini.get(CONFIG_SECTION, "pdf_pages") {
+            if let Some(pages) = PdfPages::from_str(&value) {
+                self.pdf_pages = pages;
             }
         }
         if let Ok(Some(value)) = ini.getboolcoerce(CONFIG_SECTION, "custom_preview_enabled") {

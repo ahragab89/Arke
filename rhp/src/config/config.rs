@@ -94,7 +94,7 @@ pub use defaults::{
 #[allow(unused_imports)]
 pub use setting_types::{
     sanitize_dds_background, sanitize_html_background, sanitize_zoom_background, AudioSeek,
-    AvoidMode, BeatHz, EngineIdle, MarkdownMode, OfficeEngine, OfficeFallback, PdfRoad,
+    AvoidMode, BeatHz, EngineIdle, MarkdownMode, OfficeEngine, OfficeFallback, PdfPages, PdfRoad,
     PinEndOfFile, PinMinimizeTo, PinNavFileTypes, PinScalingMode, PreviewMode, PreviewScale,
     PreviewType,
     TextTheme, ToggleKeyTarget, TransparentBackground, TriggerKeyMode, VideoEngine,
@@ -107,7 +107,7 @@ pub use setting_types::{
     DEFAULT_PIN_DOUBLE_CLICK_RESET_SIZE, DEFAULT_PIN_MINIMIZE_TO,
     DEFAULT_PIN_MODE_AUDIO_CAMERA_FOLLOWS, DEFAULT_PIN_MODE_AUDIO_END_OF_FILE,
     DEFAULT_PIN_MODE_AUDIO_PLAYLIST_ALWAYS_OPEN, DEFAULT_PIN_MODE_AUDIO_SEEK,
-    DEFAULT_PDF_ROAD, DEFAULT_PIN_MODE_AUDIO_SHUFFLE, DEFAULT_PIN_MODE_IMAGE_SHUFFLE,
+    DEFAULT_PDF_PAGES, DEFAULT_PDF_ROAD, DEFAULT_PIN_MODE_AUDIO_SHUFFLE, DEFAULT_PIN_MODE_IMAGE_SHUFFLE,
     DEFAULT_PIN_MODE_VIDEO_END_OF_FILE, DEFAULT_PIN_MODE_VIDEO_SHUFFLE, DEFAULT_PIN_NAV_AUDIO,
     DEFAULT_PIN_NAV_IMAGE, DEFAULT_PIN_NAV_OTHERS, DEFAULT_PIN_NAV_VIDEO, DEFAULT_PIN_OPEN_KEY,
     DEFAULT_PIN_PAUSE_AUDIO, DEFAULT_PIN_PAUSE_VIDEO, DEFAULT_PIN_SCALING_MODE,

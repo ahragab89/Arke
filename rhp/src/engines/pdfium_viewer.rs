@@ -220,6 +220,29 @@ fn seat_cleared(id: u64) {
     }
 }
 
+/// How many pages our own viewer stands side by side, as the configuration has it: one, which is
+/// where the user asked it to start (see `DEFAULT_PDF_PAGES`).
+fn two_pages_wanted() -> bool {
+    crate::CONFIG
+        .lock()
+        .map(|config| config.pdf_pages == crate::config::config::PdfPages::Two)
+        .unwrap_or(false)
+}
+
+/// Remember the count a hand has just asked for, so the next document opens the way this one was
+/// left. Written under the configuration's lock and saved, the way every setting this app's own
+/// controls write is.
+fn remember_two_pages(two: bool) {
+    if let Ok(mut config) = crate::CONFIG.lock() {
+        config.pdf_pages = if two {
+            crate::config::config::PdfPages::Two
+        } else {
+            crate::config::config::PdfPages::One
+        };
+        config.save();
+    }
+}
+
 /// Open our window over `path` for a photograph, and nothing else: no pin, no tray, no hook.
 ///
 /// This is how the window is seen at all on a machine with nobody in front of it, which is where
@@ -268,7 +291,7 @@ pub(crate) fn open(path: &Path, owner: isize, area: Area, _full: bool) -> bool {
     let path = path.to_path_buf();
     let spawned = std::thread::Builder::new()
         .name("pdfium-viewer".to_string())
-        .spawn(move || viewer_thread(path, owner, area, id, false, receiving));
+        .spawn(move || viewer_thread(path, owner, area, id, two_pages_wanted(), receiving));
     if spawned.is_err() {
         seat_cleared(id);
         return false;
@@ -859,8 +882,14 @@ impl Viewer {
                 return;
             }
             key if key == b'R' as u32 => self.rtl = !self.rtl,
-            key if key == b'1' as u32 => self.two_page = false,
-            key if key == b'2' as u32 => self.two_page = true,
+            key if key == b'1' as u32 => {
+                self.two_page = false;
+                remember_two_pages(false);
+            }
+            key if key == b'2' as u32 => {
+                self.two_page = true;
+                remember_two_pages(true);
+            }
             _ => return,
         }
         if self.first > ((self.pages - 1).max(0)) {
@@ -890,7 +919,10 @@ impl Viewer {
             Some(Button::Prev) => self.advance(false),
             Some(Button::Next) => self.advance(true),
             Some(Button::Direction) => self.rtl = !self.rtl,
-            Some(Button::Facing) => self.two_page = !self.two_page,
+            Some(Button::Facing) => {
+                self.two_page = !self.two_page;
+                remember_two_pages(self.two_page);
+            }
             Some(Button::Pin) => {
                 self.pinned = !self.pinned;
                 unsafe {

@@ -37,7 +37,7 @@ use super::setting_types::{
     DEFAULT_BEAT_HZ, DEFAULT_BYPASS_PLACEMENT, DEFAULT_DDS_BACKGROUND, DEFAULT_DESIGN_BACKGROUND,
     DEFAULT_DESIGN_SCALE, DEFAULT_DOCUMENT_SCALE, DEFAULT_EBOOK_SCALE, DEFAULT_FOLLOW_CURSOR,
     DEFAULT_FONT_BACKGROUND, DEFAULT_FONT_SCALE, DEFAULT_HTML_BACKGROUND, DEFAULT_IMAGE_BACKGROUND,
-    DEFAULT_MODEL_SCALE, DEFAULT_PDF_ROAD, DEFAULT_PIN_ALWAYS_ON_TOP, DEFAULT_PIN_CTRL_RIGHT_CLICK_MENU,
+    DEFAULT_MODEL_SCALE, DEFAULT_PDF_PAGES, DEFAULT_PDF_ROAD, DEFAULT_PIN_ALWAYS_ON_TOP, DEFAULT_PIN_CTRL_RIGHT_CLICK_MENU,
     DEFAULT_PIN_DOUBLE_CLICK_CENTER, DEFAULT_PIN_DOUBLE_CLICK_RESET_SIZE, DEFAULT_PIN_MINIMIZE_TO,
     DEFAULT_PIN_MODE_AUDIO_CAMERA_FOLLOWS, DEFAULT_PIN_MODE_AUDIO_END_OF_FILE,
     DEFAULT_PIN_MODE_AUDIO_PLAYLIST_ALWAYS_OPEN, DEFAULT_PIN_MODE_AUDIO_SEEK,
@@ -868,6 +868,10 @@ pub struct AppConfig {
     /// Read where a viewer would be asked for, so a row moved under a pin that is up takes effect
     /// the next time a viewer is asked for rather than at the next take-up.
     pub pdf_road: PdfRoad,
+    /// How many pages our own viewer stands side by side — one, which is where the user asked it
+    /// to start, or two facing pages, which he turns it to from the viewer's own bar and which is
+    /// remembered from then on (see `DEFAULT_PDF_PAGES` and `PdfPages`).
+    pub pdf_pages: PdfPages,
     /// Master switch for custom preview presets; false bypasses all presets so built-in previewers handle files.
     pub custom_preview_enabled: bool,
     /// Extensions previewed as images, already normalized for lookup.
@@ -1095,6 +1099,7 @@ impl Default for AppConfig {
             pdf_autofocus: DEFAULT_PDF_AUTOFOCUS,
             pdf_full_mode: DEFAULT_PDF_FULL_MODE,
             pdf_road: DEFAULT_PDF_ROAD,
+            pdf_pages: DEFAULT_PDF_PAGES,
             custom_preview_enabled: DEFAULT_CUSTOM_PREVIEW_ENABLED,
             custom_presets: Vec::new(),
             image_extensions: Vec::new(),

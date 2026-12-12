@@ -1589,3 +1589,38 @@ impl PdfRoad {
 /// what every version before this one did, so a file written by one of those opens the same way it
 /// always has.
 pub const DEFAULT_PDF_ROAD: PdfRoad = PdfRoad::Chromium;
+
+/// How many pages our own viewer stands side by side — the row the viewer's own bar carries while
+/// it is open.
+///
+/// One page is where this starts, and it is what the user asked for: a page that fills the window
+/// is the reading, and two facing pages is the thing a hand asks for when it wants the spread. The
+/// choice is remembered, so the next document opens the way the last one was left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfPages {
+    /// One page at a time, filling the window.
+    One,
+    /// Two facing pages, the earlier one on the right in a right to left reading.
+    Two,
+}
+
+impl PdfPages {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::One => "one",
+            Self::Two => "two",
+        }
+    }
+
+    /// The count a `config.ini` value names, or `None` for one that names neither.
+    pub(super) fn from_str(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "one" | "1" | "single" => Some(Self::One),
+            "two" | "2" | "spread" | "facing" => Some(Self::Two),
+            _ => None,
+        }
+    }
+}
+
+/// One page, unless the configuration says otherwise.
+pub const DEFAULT_PDF_PAGES: PdfPages = PdfPages::One;
