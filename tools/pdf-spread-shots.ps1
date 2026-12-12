@@ -161,6 +161,19 @@ function Shot($window, $name) {
   Log "shot $name ($width x $height)"
 }
 
+# The same picture without waiting for the browser's page. `Shot` waits, because most of these
+# shots are of the browser; this one is of what is on screen while the browser is still loading,
+# which is exactly the state being photographed.
+function RawShot($window, $name) {
+  [W]::SetForegroundWindow($window) | Out-Null
+  $f = [W]::Frame($window); $pad = 24
+  $width = $f.r - $f.l + 2 * $pad; $height = $f.b - $f.t + 2 * $pad
+  $bmp = New-Object Drawing.Bitmap $width, $height; $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($f.l - $pad, $f.t - $pad, 0, 0, $bmp.Size); $bmp.Save("$out\$name.png")
+  $g.Dispose(); $bmp.Dispose()
+  Log "raw shot $name ($width x $height)"
+}
+
 # The pane's own controls, by the name they give a screen reader: the pointer onto the middle of
 # the control's box, one click, then a shot of what the pane does.
 Add-Type -AssemblyName UIAutomationClient
@@ -310,6 +323,33 @@ Shot $e.window '7b-quicklook-334-end'
 [W]::Key(0x1B)
 Start-Sleep 2
 Stop-Process -Id $e.proc.Id -Force
+
+# ── His stuck window: Quick Look opened while the browser is busy with a book ───────────────────
+# What he photographed: the browser standing over Quick Look's own card, every click going into it,
+# the list behind it dead, and the whole thing slow. The surface is a window of its own thread, and
+# a 334-page book read two pages at a time is what keeps that thread busy — so this is that book,
+# and the shots are taken while the browser is still loading it rather than after it has settled.
+$s = Start-Arke $book $false
+PanePoint $s.window
+# The last spread: 334 pages, the longest load the book has.
+[W]::Key($VK_END)
+Start-Sleep -Milliseconds 400
+ListPoint $s.window
+[W]::Key(0x20)
+Start-Sleep -Milliseconds 400
+RawShot $s.window '20-quicklook-the-instant-space-lands'
+Start-Sleep 2
+RawShot $s.window '21-quicklook-two-seconds-later'
+# The card answers its own keys: Escape takes it down, which is what did nothing for him.
+[W]::Key(0x1B)
+Start-Sleep 2
+RawShot $s.window '22-quicklook-after-escape'
+# And the list is alive again behind it: Down moves the selection and the pane follows.
+[W]::Key(0x28)
+Start-Sleep 3
+RawShot $s.window '23-list-alive-after-quicklook'
+Stop-Process -Id $s.proc.Id -Force
+Start-Sleep 2
 
 # A Word document in the pane, which is where the pencil that edits its text lives.
 $f = Start-Arke $word $false
