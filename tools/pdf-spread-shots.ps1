@@ -573,7 +573,9 @@ Start-Sleep 2
 # pages and the other direction and a bigger card, then the app is killed and started again on the
 # same profile, and the same PDF is opened.
 $keep = Join-Path $env:RUNNER_TEMP ("arke-keep-" + [guid]::NewGuid().ToString('N'))
-$k = Start-Arke $twelve $false @{} $keep
+# Fresh settings, one page: the app's own default, and the block sets it explicitly so the shot
+# does not depend on what the default happens to be.
+$k = Start-Arke $twelve $true @{} $keep
 ListPoint $k.window
 [W]::Key(0x20)
 Start-Sleep 4
@@ -589,7 +591,7 @@ ClickControl $k.window 'Reading direction' '62-direction-flipped'
 # The card's bottom edge, dragged down: the size he set.
 $kf = [W]::Frame($k.window)
 $x = [int]($kf.l + ($kf.r - $kf.l) * 0.5)
-$y = [int]($kf.t + ($kf.b - $kf.t) * 0.72)
+$y = [int]($kf.t + ($kf.b - $kf.t) * 0.88)
 [W]::MoveTo($x, $y)
 Start-Sleep 1
 [W]::Down()

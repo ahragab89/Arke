@@ -1432,7 +1432,9 @@ impl Default for Settings {
             icon_gap: IconGap::default(),
             preview_pane: false,
             preview_on_select: true,
-            pdf_single_page: false,
+            // One page the first time, as he asked: two pages is a choice he makes, not a default
+            // that greets him.
+            pdf_single_page: true,
             pdf_rtl: true,
             preview_details: true,
             video_seek_secs: seek_step(),
