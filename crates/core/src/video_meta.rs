@@ -39,7 +39,9 @@ fn scan(buf: &[u8]) -> Option<(u32, u32)> {
             let version = *buf.get(at + 8)?;
             // The fields after the version and flags, then the 36-byte matrix.
             let fields = if version == 1 { 32 } else { 20 };
-            let matrix = at + 8 + fields + 8 + 2 + 2 + 2 + 2;
+            // Past the version and its three flag bytes, the fields, then the box's own reserved
+            // bytes, layer, alternate group, volume and its reserved half-word: the matrix.
+            let matrix = at + 12 + fields + 16;
             if matrix + 44 > buf.len() {
                 return None;
             }
@@ -69,4 +71,46 @@ fn scan(buf: &[u8]) -> Option<(u32, u32)> {
         at += 1;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    /// A track header as a phone or ffmpeg writes one: version, flags, the fields, the matrix and
+    /// the picture's size at the end.
+    fn tkhd(width: u32, height: u32, turned: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut body = Vec::new();
+        body.push(0u8); // version 0
+        body.extend_from_slice(&[0, 0, 0]); // flags
+        body.extend_from_slice(&[0u8; 20]); // created, modified, track, reserved, duration
+        body.extend_from_slice(&[0u8; 8]); // reserved
+        body.extend_from_slice(&[0u8; 2]); // layer
+        body.extend_from_slice(&[0u8; 2]); // alternate group
+        body.extend_from_slice(&[0u8; 2]); // volume
+        body.extend_from_slice(&[0u8; 2]); // reserved
+        let fixed = |v: u32| -> [u8; 4] { v.to_be_bytes() };
+        let (a, b, c, d) = if turned {
+            (0, 1, 1, 0)
+        } else {
+            (1, 0, 0, 1)
+        };
+        for v in [a, b, 0, c, d, 0, 0, 0, 0x4000] {
+            body.extend_from_slice(&fixed(v << 16));
+        }
+        body.extend_from_slice(&fixed(width << 16));
+        body.extend_from_slice(&fixed(height << 16));
+        out.extend_from_slice(&u32::try_from(body.len() + 8).unwrap().to_be_bytes());
+        out.extend_from_slice(b"tkhd");
+        out.extend_from_slice(&body);
+        out
+    }
+
+    #[test]
+    fn a_films_own_shape_is_read_from_its_track_header() {
+        assert_eq!(super::scan(&tkhd(360, 640, false)), Some((360, 640)));
+        assert_eq!(super::scan(&tkhd(640, 360, false)), Some((640, 360)));
+        // Held upright: stored one way, shown turned, and read as the tall film it is.
+        assert_eq!(super::scan(&tkhd(640, 360, true)), Some((360, 640)));
+        assert_eq!(super::scan(b"nothing here"), None);
+    }
 }
