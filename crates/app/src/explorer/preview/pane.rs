@@ -569,6 +569,7 @@ impl PreviewPane {
                         !spread,
                         t!("preview.one_page"),
                         cx.listener(|_, _: &ClickEvent, _, cx| {
+                            log::info!("pane: one page pressed");
                             set_preview_setting(|st| st.pdf_single_page = true, cx)
                         }),
                     ))
@@ -578,6 +579,7 @@ impl PreviewPane {
                         spread,
                         t!("preview.two_pages"),
                         cx.listener(|_, _: &ClickEvent, _, cx| {
+                            log::info!("pane: two pages pressed");
                             set_preview_setting(|st| st.pdf_single_page = false, cx)
                         }),
                     ))

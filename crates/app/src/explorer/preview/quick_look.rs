@@ -277,8 +277,9 @@ impl PreviewPane {
         // What the card decided by, so a card that draws one page when two were asked for says
         // which of the three it failed on.
         log::info!(
-            "ql pdf: spread={} pages={} zoom={} card={} look_open={}",
+            "ql pdf: spread={} single_page={} pages={} zoom={} card={} look_open={}",
             crate::prefs::pdf_spread(),
+            crate::settings::SettingsStore::global(cx).read(cx).settings.pdf_single_page,
             view.render.pages,
             self.doc_zoom(),
             self.props.card,
