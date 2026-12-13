@@ -69,6 +69,8 @@ pub(crate) struct PreviewProps {
     /// The hover card draws this preview: its picture or page covers the card's area instead of
     /// fitting inside it, so no dark band shows around the content.
     pub(crate) card: bool,
+    /// The card's own window draws this pane: the card is here, not in Arke's window.
+    pub(crate) own_window: bool,
 }
 
 /// What the preview asks of the pane it belongs to: the list, navigation and the item's commands

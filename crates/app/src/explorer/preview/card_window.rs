@@ -126,7 +126,8 @@ impl CardWindow {
         pane.update(cx, |pane, cx| {
             pane.set_props(
                 PreviewProps {
-                    card: true,
+                    card: false,
+                    own_window: true,
                     look_open: true,
                     width,
                     screen,
@@ -154,7 +155,8 @@ impl Render for CardWindow {
         let card = self.pane.update(cx, |pane, cx| {
             pane.set_props(
                 PreviewProps {
-                    card: true,
+                    card: false,
+                    own_window: true,
                     look_open: true,
                     width,
                     screen,

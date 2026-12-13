@@ -43,7 +43,7 @@ impl PreviewPane {
     ) -> Option<AnyElement> {
         // The card is drawn in a window of its own (at the top of the screen): Arke's window
         // leaves it out, so one card shows, and the card's own pane draws it.
-        if !self.props.card && super::card_elsewhere() {
+        if !self.props.own_window && super::card_elsewhere() {
             return None;
         }
         let leaving = match &self.props.look_leaving {
