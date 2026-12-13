@@ -247,6 +247,16 @@ public static class W2 {
 }
 '@
 
+# A click at a point on the screen: the card's own bar is drawn inside its own window, which the
+# automation tree does not describe, so its buttons are clicked where they are.
+function ClickAt([int] $x, [int] $y) {
+  [W]::MoveTo($x, $y)
+  Start-Sleep -Milliseconds 300
+  [W]::Click()
+  Start-Sleep -Milliseconds 300
+  Log "clicked $x,$y"
+}
+
 # One of the card's four edges, dragged 40 px outward: the card takes the new size and the window
 # follows it.
 function DragEdge($card, [string] $edge) {
@@ -258,12 +268,14 @@ function DragEdge($card, [string] $edge) {
     'top'    { $x = $mx; $y = $f.t + 2; $dx = 0; $dy = -40 }
     default  { $x = $mx; $y = $f.b - 2; $dx = 0; $dy = 40 }
   }
+  Log "frame before: $($f.l),$($f.t) - $($f.r),$($f.b)"
   [W]::MoveTo($x, $y); Start-Sleep -Milliseconds 400
   [W]::Down(); Start-Sleep -Milliseconds 250
   [W]::MoveTo($x + [int]($dx / 2), $y + [int]($dy / 2)); Start-Sleep -Milliseconds 200
   [W]::MoveTo($x + $dx, $y + $dy); Start-Sleep -Milliseconds 250
   [W]::Up(); Start-Sleep 1
-  Log "dragged the $edge edge"
+  $after = [W]::Frame($card)
+  Log "dragged the $edge edge; frame after: $($after.l),$($after.t) - $($after.r),$($after.b)"
 }
 
 function Shot($window, $name) {
@@ -768,16 +780,18 @@ ListPoint $t.window
 [W]::Key(0x20)
 Start-Sleep 5
 $card = [W2]::CardOf($t.proc.Id, $t.window)
-Log "card window for the pin: $card"
-ClickControl $card 'Pin' '76a-pin-clicked'
+$cf = [W]::Frame($card)
+Log "card window for the pin: $card at $($cf.l),$($cf.t) - $($cf.r),$($cf.b)"
+ClickAt ($cf.r - 60) ($cf.t + 20)
 Start-Sleep 2
 [W]::MoveTo(1014, 420)
 Start-Sleep 3
 DeskShot '76-pinned-card-stays'
 # Close: the x in the same bar.
 $card = [W2]::CardOf($t.proc.Id, $t.window)
-Log "card window for the close: $card"
-ClickControl $card 'Close' '77a-close-clicked'
+$cf = [W]::Frame($card)
+Log "card window for the close: $card at $($cf.l),$($cf.t) - $($cf.r),$($cf.b)"
+ClickAt ($cf.r - 22) ($cf.t + 20)
 Start-Sleep 3
 DeskShot '77-card-closed'
 # Four edges, one drag each.
