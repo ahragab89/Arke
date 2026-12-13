@@ -1332,6 +1332,7 @@ impl Explorer {
         };
 
         let mut this = Self {
+            card_window: None,
             services,
             events_tx,
             dir_service,

@@ -1007,7 +1007,7 @@ impl Explorer {
         let Some((path, entry)) = self
             .preview
             .read(cx)
-            .shown()
+            .item()
             .map(|p| (p.path.clone(), p.entry.clone()))
         else {
             return;

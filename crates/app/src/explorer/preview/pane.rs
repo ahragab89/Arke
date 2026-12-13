@@ -187,6 +187,11 @@ impl PreviewPane {
     }
 
     /// The item on screen, and what was read of it.
+    pub(in crate::explorer) fn item(&self) -> Option<&Preview> {
+        self.preview.as_ref()
+    }
+
+    /// The item on screen, and what was read of it.
     #[cfg(test)]
     pub(crate) fn shown(&self) -> Option<&Preview> {
         self.preview.as_ref()
