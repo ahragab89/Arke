@@ -20,6 +20,37 @@ use crate::explorer::Services;
 /// The card is drawn in its own window: the pane in Arke's window leaves it out, so one card shows.
 static CARD_ELSEWHERE: AtomicBool = AtomicBool::new(false);
 
+/// Where the pointer is on the screen. A window is told nothing when the pointer leaves it, so the
+/// card has to look.
+#[cfg(windows)]
+fn cursor_at() -> Option<(f32, f32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut at = POINT::default();
+    // SAFETY: GetCursorPos writes only the point it is handed.
+    unsafe { GetCursorPos(&mut at).ok()? };
+    Some((at.x as f32, at.y as f32))
+}
+
+/// Whether the left button is down: an edge being dragged takes the pointer outside the card, and
+/// that is not the pointer leaving.
+#[cfg(windows)]
+fn left_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    // SAFETY: no arguments, no memory touched.
+    unsafe { GetAsyncKeyState(0x01) < 0 }
+}
+
+#[cfg(not(windows))]
+fn cursor_at() -> Option<(f32, f32)> {
+    None
+}
+
+#[cfg(not(windows))]
+fn left_button_down() -> bool {
+    false
+}
+
 /// Whether the card is drawn somewhere other than Arke's own window.
 pub(crate) fn card_elsewhere() -> bool {
     CARD_ELSEWHERE.load(Ordering::Relaxed)
@@ -107,6 +138,8 @@ pub(crate) struct CardWindow {
     _subscriptions: Vec<gpui::Subscription>,
     /// The reads of this card's preview: dropped with the window, so they must be kept.
     _reads: Task<()>,
+    /// The pointer watch: the card goes when the pointer has left it for empty space.
+    _watch: Task<()>,
     _pump: Task<()>,
 }
 
@@ -184,6 +217,44 @@ impl CardWindow {
                 _ => {}
             }
         })];
+        let back_for_watch = back.clone();
+        let watch = cx.spawn_in(window, async move |this, cx| {
+            let mut was_inside = false;
+            let mut outside_for = 0u32;
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(150))
+                    .await;
+                let state = this.update_in(cx, |_, window, _| {
+                    let b = window.bounds();
+                    let inside = cursor_at().is_some_and(|(x, y)| {
+                        x >= f32::from(b.origin.x)
+                            && x <= f32::from(b.origin.x + b.size.width)
+                            && y >= f32::from(b.origin.y)
+                            && y <= f32::from(b.origin.y + b.size.height)
+                    });
+                    (inside, left_button_down())
+                });
+                let Ok((inside, pressed)) = state else {
+                    return;
+                };
+                if inside {
+                    was_inside = true;
+                    outside_for = 0;
+                    continue;
+                }
+                if !was_inside || pressed {
+                    outside_for = 0;
+                    continue;
+                }
+                outside_for += 1;
+                // A moment off the card, as leaving the file is in Arke's window.
+                if outside_for >= 3 {
+                    let _ = back_for_watch.send(CardFromWindow::Left);
+                    return;
+                }
+            }
+        });
         Self {
             pane,
             back,
@@ -191,6 +262,7 @@ impl CardWindow {
             position: (None, 0),
             _subscriptions: subscriptions,
             _reads: reads,
+            _watch: watch,
             _pump: pump,
         }
     }

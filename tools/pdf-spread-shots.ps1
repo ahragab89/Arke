@@ -767,12 +767,16 @@ DeskShot '75-card-gone-for-another-file'
 ListPoint $t.window
 [W]::Key(0x20)
 Start-Sleep 5
+$card = [W2]::CardOf($t.proc.Id, $t.window)
+Log "card window for the pin: $card"
 ClickControl $card 'Pin' '76a-pin-clicked'
 Start-Sleep 2
 [W]::MoveTo(1014, 420)
 Start-Sleep 3
 DeskShot '76-pinned-card-stays'
 # Close: the x in the same bar.
+$card = [W2]::CardOf($t.proc.Id, $t.window)
+Log "card window for the close: $card"
 ClickControl $card 'Close' '77a-close-clicked'
 Start-Sleep 3
 DeskShot '77-card-closed'
@@ -780,6 +784,8 @@ DeskShot '77-card-closed'
 ListPoint $t.window
 [W]::Key(0x20)
 Start-Sleep 5
+$card = [W2]::CardOf($t.proc.Id, $t.window)
+Log "card window for the edges: $card"
 DragEdge $card 'left'
 DeskShot '78-edge-left'
 DragEdge $card 'right'
