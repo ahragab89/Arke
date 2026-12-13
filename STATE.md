@@ -6,9 +6,16 @@ with Quick Look. Code: `crates/app/src/explorer/preview/card_window.rs`; opened 
 `CardSignal::Close`; the pane in Arke's window stops drawing the card while it is up
 (`PreviewProps::own_window`, `card_elsewhere()`).
 
+## Done
+
+The page draws in the card's own window (shots run 49116636808, `71-card-at-the-top-of-the-screen.png`:
+the spread on page 1 of 12 with Arke low behind it). The cause was `let _ = reads;` in
+`CardWindow::new`: the task that feeds the preview's read results into the card's pane was dropped
+the moment it was created, so every render result was thrown away. It is kept as `_reads` now.
+
 ## Next step, exactly
 
-1. The stage in the card's window must draw a page. The card's pane is given
+1. ~~The stage in the card's window must draw a page.~~ The card's pane is given
    `PreviewProps { own_window: true, look_open: true, card: false }` and its own read channel, and
    it shows the item's name, size and date, but the page count reads `0 of 0`. Find what the
    Quick Look card in Arke's window has that this pane does not: start at
