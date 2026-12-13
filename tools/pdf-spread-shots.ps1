@@ -275,10 +275,10 @@ function DragEdge($card, [string] $edge) {
   $f = [W]::Frame($card)
   $mx = [int](($f.l + $f.r) / 2); $my = [int](($f.t + $f.b) / 2)
   switch ($edge) {
-    'left'   { $x = $f.l + 6; $y = $my; $dx = -60; $dy = 0 }
-    'right'  { $x = $f.r - 6; $y = $my; $dx = 60;  $dy = 0 }
-    'top'    { $x = $mx; $y = $f.t + 6; $dx = 0; $dy = -60 }
-    default  { $x = $mx; $y = $f.b - 6; $dx = 0; $dy = 60 }
+    'left'   { $x = [int]($f.l + ($f.r - $f.l) * 0.07); $y = $my; $dx = 60;  $dy = 0 }
+    'right'  { $x = [int]($f.r - ($f.r - $f.l) * 0.07); $y = $my; $dx = -60; $dy = 0 }
+    'top'    { $x = $mx; $y = [int]($f.t + ($f.b - $f.t) * 0.02); $dx = 0; $dy = 60 }
+    default  { $x = $mx; $y = [int]($f.b - ($f.b - $f.t) * 0.16); $dx = 0; $dy = -60 }
   }
   Log "frame before: $($f.l),$($f.t) - $($f.r),$($f.b)"
   [W]::MoveTo($x, $y); Start-Sleep -Milliseconds 400
@@ -794,7 +794,7 @@ Start-Sleep 5
 $card = [W2]::CardOf($t.proc.Id, $t.window)
 $cf = [W]::Frame($card)
 Log "card window for the pin: $card at $($cf.l),$($cf.t) - $($cf.r),$($cf.b)"
-ClickAt ($cf.r - 60) ($cf.t + 20)
+ClickAt ([int]($cf.l + ($cf.r - $cf.l) * 0.87)) ([int]($cf.t + 24))
 Start-Sleep 2
 [W]::MoveTo(1014, 420)
 Start-Sleep 3
@@ -803,7 +803,7 @@ DeskShot '76-pinned-card-stays'
 $card = [W2]::CardOf($t.proc.Id, $t.window)
 $cf = [W]::Frame($card)
 Log "card window for the close: $card at $($cf.l),$($cf.t) - $($cf.r),$($cf.b)"
-ClickAt ($cf.r - 22) ($cf.t + 20)
+ClickAt ([int]($cf.l + ($cf.r - $cf.l) * 0.925)) ([int]($cf.t + 24))
 Start-Sleep 3
 DeskShot '77-card-closed'
 # Four edges, one drag each.
