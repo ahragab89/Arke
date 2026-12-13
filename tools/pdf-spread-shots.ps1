@@ -703,6 +703,15 @@ ListPoint $t.window
 [W]::Key(0x20)
 Start-Sleep 4
 DeskShot '71-card-at-the-top-of-the-screen'
+# The pointer to empty space: the card goes, as it did inside Arke's window.
+[W]::MoveTo(500, 700)
+Start-Sleep 3
+DeskShot '73-card-gone-for-empty-space'
+# Up again, and Escape takes it down.
+ListPoint $t.window
+[W]::Key(0x20)
+Start-Sleep 4
+DeskShot '74-card-up-again'
 [W]::Key(0x1B)
 Start-Sleep 3
 DeskShot '72-card-gone-with-quick-look'
