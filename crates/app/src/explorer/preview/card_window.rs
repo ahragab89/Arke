@@ -30,6 +30,9 @@ pub(crate) fn card_elsewhere() -> bool {
 pub(crate) enum CardSignal {
     /// Quick Look is closed: take the window down.
     Close,
+    /// The cursor's place in the list and the list's length: the card's bottom bar says where the
+    /// item is, and the card in its own window was saying "0 of 0".
+    Position(Option<usize>, usize),
 }
 
 /// What the card's window tells the Explorer: its own buttons, and the pointer leaving it, which
@@ -99,6 +102,8 @@ pub(crate) struct CardWindow {
     back: flume::Sender<CardFromWindow>,
     /// The pointer is on the card: only a pointer that was on it and left dismisses it.
     hovered: bool,
+    /// Where the item is in the list, from the Explorer: the bottom bar's "n of m".
+    position: (Option<usize>, usize),
     _subscriptions: Vec<gpui::Subscription>,
     /// The reads of this card's preview: dropped with the window, so they must be kept.
     _reads: Task<()>,
@@ -133,6 +138,12 @@ impl CardWindow {
         let pump = cx.spawn(async move |this, cx| {
             while let Ok(signal) = signals.recv_async().await {
                 match signal {
+                    CardSignal::Position(at, len) => {
+                        let _ = this.update(cx, |this, cx| {
+                            this.position = (at, len);
+                            cx.notify();
+                        });
+                    }
                     CardSignal::Close => {
                         CARD_ELSEWHERE.store(false, Ordering::Relaxed);
                         let _ = this.update_in(cx, |_, window, _| window.remove_window());
@@ -177,6 +188,7 @@ impl CardWindow {
             pane,
             back,
             hovered: false,
+            position: (None, 0),
             _subscriptions: subscriptions,
             _reads: reads,
             _pump: pump,
@@ -195,6 +207,7 @@ impl Render for CardWindow {
                     card: false,
                     own_window: true,
                     look_open: true,
+                    position: self.position,
                     width,
                     screen,
                     bordered: false,

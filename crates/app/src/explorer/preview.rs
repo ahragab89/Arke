@@ -606,6 +606,11 @@ impl Explorer {
     /// Hands the preview this pane's state; it redraws only if that changed.
     pub(super) fn push_preview_props(&mut self, cx: &mut Context<Self>) {
         let props = self.preview_props(cx);
+        // The card's own window keeps its own pane: it is told where the item is in the list, or
+        // its bottom bar reads "0 of 0".
+        if let Some(tx) = &self.card_window {
+            let _ = tx.send(CardSignal::Position(props.position.0, props.position.1));
+        }
         self.preview.update(cx, |p, cx| p.set_props(props, cx));
     }
 
