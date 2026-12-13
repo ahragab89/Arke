@@ -63,6 +63,7 @@ use rust_i18n::t;
 use super::{AppEvent, Explorer, kind_icon, spawn_thread};
 use office::{SlidesView, WorkbookView};
 
+mod card_window;
 mod docx_editor;
 mod hover_card;
 mod image_stage;
@@ -83,6 +84,7 @@ mod zoom;
 use crate::splitter::{DragEnd, Splitter};
 use crate::theme;
 pub(super) use pane::preview_frame;
+pub(crate) use card_window::CardWindow;
 pub(crate) use pane::{PreviewEvent, PreviewPane, PreviewProps};
 pub(crate) use pdf_pane::RenderedPage;
 pub(super) use select::{TextSelect, select_runs, text_piece};
