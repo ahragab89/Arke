@@ -639,7 +639,14 @@ RawShot $k.window '60-fresh-quicklook-one-page'
 # it, and the card is opened again on the same document.
 [W]::Key(0x1B)
 Start-Sleep 2
-ClickControl $k.window 'Two pages' '61-two-pages-chosen-in-pane'
+# The pane's own two-pages button, under the preview: the browser's toolbar has a button with the
+# same name, and that one only changes the page in the browser, not what Arke saves.
+$kf0 = [W]::Frame($k.window)
+[W]::MoveTo([int]($kf0.l + ($kf0.r - $kf0.l) * 0.833), [int]($kf0.t + ($kf0.b - $kf0.t) * 0.742))
+Start-Sleep 1
+[W]::Click()
+Start-Sleep 2
+RawShot $k.window '61-two-pages-chosen-in-pane'
 [W]::Key(0x20)
 Start-Sleep 4
 # The card itself, reopened on the same document: it must draw the two pages the pane was set to.
