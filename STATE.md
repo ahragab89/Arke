@@ -1,5 +1,22 @@
 # Where the card's own window stands
 
+## Released
+
+5.4.0 published from the proven commit (bd0da92 + version bump): tag windows-v5.4.0-up0.12.3,
+arke-v5.4.0-up0.12.3.exe, 65,081,856 bytes, sha256
+8c18076ddaa488e4a738e1540c2fac2fb139c426ae47cce474acb45825e083d8.
+
+## Still open
+
+- Pin, close and the four edge drags in the card's own window are NOT proven. Clicking the pin's
+  position in the bar did not hold the card, so the bar's buttons in that window are suspect:
+  check `PreviewEvent::PinLook`/`CloseLook` reaching the Explorer from the card window's pane
+  (`CardWindow`'s `cx.subscribe_in(&pane, ...)`), and whether the harness clicks the bar's real
+  positions (the card is drawn with a margin inside its window: the bar's buttons sit at about
+  0.87 and 0.925 of the window's width, 24 px down).
+- Edge drags: the card's edges are inside the window by that same margin; the watch ignores up to
+  64 px outside so a drag is not read as the pointer leaving.
+
 The card draws in its own borderless window at the top of the screen Arke's window is on, and leaves
 with Quick Look. Code: `crates/app/src/explorer/preview/card_window.rs`; opened from
 `Explorer::open_card_window` in `crates/app/src/explorer/preview.rs`, closed through
