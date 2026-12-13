@@ -226,6 +226,46 @@ function DeskShot($name) {
   Log "desk shot $name ($($b.Width) x $($b.Height))"
 }
 
+# The card's own window is not Arke's: find it as the process's other visible top-level window.
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class W2 {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  public static IntPtr CardOf(int pid, IntPtr main) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p == (uint)pid && h != main && IsWindowVisible(h)) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+}
+'@
+
+# One of the card's four edges, dragged 40 px outward: the card takes the new size and the window
+# follows it.
+function DragEdge($card, [string] $edge) {
+  $f = [W]::Frame($card)
+  $mx = [int](($f.l + $f.r) / 2); $my = [int](($f.t + $f.b) / 2)
+  switch ($edge) {
+    'left'   { $x = $f.l + 2; $y = $my; $dx = -40; $dy = 0 }
+    'right'  { $x = $f.r - 2; $y = $my; $dx = 40;  $dy = 0 }
+    'top'    { $x = $mx; $y = $f.t + 2; $dx = 0; $dy = -40 }
+    default  { $x = $mx; $y = $f.b - 2; $dx = 0; $dy = 40 }
+  }
+  [W]::MoveTo($x, $y); Start-Sleep -Milliseconds 400
+  [W]::Down(); Start-Sleep -Milliseconds 250
+  [W]::MoveTo($x + [int]($dx / 2), $y + [int]($dy / 2)); Start-Sleep -Milliseconds 200
+  [W]::MoveTo($x + $dx, $y + $dy); Start-Sleep -Milliseconds 250
+  [W]::Up(); Start-Sleep 1
+  Log "dragged the $edge edge"
+}
+
 function Shot($window, $name) {
   Wait-Page 0
   [W]::SetForegroundWindow($window) | Out-Null
@@ -695,23 +735,60 @@ RawShot $k2.window '64-after-restart-his-choices-back'
 Stop-Process -Id $k2.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
-# The card in a window of its own: Arke sits low on the screen, and the card starts at the top of
-# the screen, above Arke's window.
-$t = Start-Arke $twelve $false @{} '' $true 220
+# ---- The card in a window of its own, at the top of the screen ----
+# Arke sits low on the screen, so the top of the screen and the top of Arke's window are different
+# places: the card must start at the screen's top.
+$t = Start-Arke $pair $false @{} '' $true 220
 Shot $t.window '70-arke-low-on-the-screen'
 ListPoint $t.window
 [W]::Key(0x20)
-Start-Sleep 4
+Start-Sleep 5
 DeskShot '71-card-at-the-top-of-the-screen'
-# The pointer to empty space: the card goes, as it did inside Arke's window.
-[W]::MoveTo(500, 700)
+$card = [W2]::CardOf($t.proc.Id, $t.window)
+Log "card window: $card"
+$cf = [W]::Frame($card)
+Log "card frame $($cf.l),$($cf.t) - $($cf.r),$($cf.b)"
+# Onto the card, then out to the desktop: the card goes, as it does in Arke's window.
+[W]::MoveTo([int](($cf.l + $cf.r) / 2), [int](($cf.t + $cf.b) / 2))
+Start-Sleep 1
+[W]::MoveTo(1014, 420)
 Start-Sleep 3
 DeskShot '73-card-gone-for-empty-space'
-# Up again, and Escape takes it down.
+# Up again, and the pointer onto the other file: the card goes too.
 ListPoint $t.window
 [W]::Key(0x20)
-Start-Sleep 4
+Start-Sleep 5
 DeskShot '74-card-up-again'
+$tf = [W]::Frame($t.window)
+[W]::MoveTo([int]($tf.l + ($tf.r - $tf.l) * 0.16), [int]($tf.t + ($tf.b - $tf.t) * 0.36))
+Start-Sleep 3
+DeskShot '75-card-gone-for-another-file'
+# Pin: its button in the card's own bar, then the pointer to the desktop; a pinned card stays.
+ListPoint $t.window
+[W]::Key(0x20)
+Start-Sleep 5
+ClickControl $card 'Pin' '76a-pin-clicked'
+Start-Sleep 2
+[W]::MoveTo(1014, 420)
+Start-Sleep 3
+DeskShot '76-pinned-card-stays'
+# Close: the x in the same bar.
+ClickControl $card 'Close' '77a-close-clicked'
+Start-Sleep 3
+DeskShot '77-card-closed'
+# Four edges, one drag each.
+ListPoint $t.window
+[W]::Key(0x20)
+Start-Sleep 5
+DragEdge $card 'left'
+DeskShot '78-edge-left'
+DragEdge $card 'right'
+DeskShot '79-edge-right'
+DragEdge $card 'top'
+DeskShot '80-edge-top'
+DragEdge $card 'bottom'
+DeskShot '81-edge-bottom'
+# Escape, last: the card leaves with Quick Look.
 [W]::Key(0x1B)
 Start-Sleep 3
 DeskShot '72-card-gone-with-quick-look'
