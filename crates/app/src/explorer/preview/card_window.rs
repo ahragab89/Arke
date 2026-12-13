@@ -179,6 +179,11 @@ impl CardWindow {
                     }
                     CardSignal::Close => {
                         CARD_ELSEWHERE.store(false, Ordering::Relaxed);
+                        // Nothing this window put on the screen outlives it: the card is down, and
+                        // any surface asked for while it was up goes with it.
+                        crate::pdf_surface::set_card_up(false);
+                        crate::pdf_surface::hide_card();
+                        crate::pdf_surface::hide();
                         let _ = this.update_in(cx, |_, window, _| window.remove_window());
                         return;
                     }
