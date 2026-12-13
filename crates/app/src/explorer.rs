@@ -896,6 +896,8 @@ impl RowFold {
 
 pub(crate) struct Explorer {
     pub(crate) services: Services,
+    /// The card's own window, when it is open: Quick Look is drawn there, at the top of the screen.
+    card_window: Option<flume::Sender<preview::CardSignal>>,
     events_tx: flume::Sender<AppEvent>,
     dir_service: DirService,
     /// The search below this folder or across the PC (`search.rs` keeps it).

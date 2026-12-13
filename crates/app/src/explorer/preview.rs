@@ -84,7 +84,7 @@ mod zoom;
 use crate::splitter::{DragEnd, Splitter};
 use crate::theme;
 pub(super) use pane::preview_frame;
-pub(crate) use card_window::CardWindow;
+pub(crate) use card_window::{CardSignal, CardWindow, card_elsewhere, open as open_card_window};
 pub(crate) use pane::{PreviewEvent, PreviewPane, PreviewProps};
 pub(crate) use pdf_pane::RenderedPage;
 pub(super) use select::{TextSelect, select_runs, text_piece};
@@ -969,6 +969,7 @@ impl Explorer {
     pub(super) fn toggle_quick_look(&mut self, cx: &mut Context<Self>) {
         self.quick_look.open = !self.quick_look.open;
         if self.quick_look.open {
+            self.open_card_window(cx);
             // Quick Look's card is drawn inside this window, and the browser's own window stands
             // above everything this window draws: the pane's PDF surface goes down at once, and a
             // pane frame built before this that still asks for it is refused. Waiting for the
@@ -976,6 +977,7 @@ impl Explorer {
             crate::pdf_surface::set_look_up(true);
             self.quick_look.closing = None;
         } else {
+            self.close_card_window();
             self.quick_look.pinned = None;
             self.quick_look.held = false;
             crate::motion::Leaving::start(self, (), |this| &mut this.quick_look.closing, cx);
@@ -997,6 +999,37 @@ impl Explorer {
         }
         self.push_preview_props(cx);
         cx.notify();
+    }
+
+    /// Opens the card in a window of its own, at the top of the screen Arke's window is on, so the
+    /// card reaches the screen's top instead of stopping at the top of Arke's window.
+    fn open_card_window(&mut self, cx: &mut Context<Self>) {
+        let Some((path, entry)) = self
+            .preview
+            .read(cx)
+            .shown()
+            .map(|p| (p.path.clone(), p.entry.clone()))
+        else {
+            return;
+        };
+        let area = cx.primary_display().map_or(
+            gpui::Bounds::new(
+                gpui::point(gpui::px(0.), gpui::px(0.)),
+                gpui::size(gpui::px(1280.), gpui::px(800.)),
+            ),
+            |d| d.bounds(),
+        );
+        let (tx, rx) = flume::unbounded();
+        if open_card_window(self.services.clone(), path, entry, area, rx, cx).is_some() {
+            self.card_window = Some(tx);
+        }
+    }
+
+    /// Takes the card's window down with Quick Look, so the card leaves the screen when it closes.
+    fn close_card_window(&mut self) {
+        if let Some(tx) = self.card_window.take() {
+            let _ = tx.send(CardSignal::Close);
+        }
     }
 
     /// Quick Look is closed (and done fading): back to normal zoom, and drop the item unless the
