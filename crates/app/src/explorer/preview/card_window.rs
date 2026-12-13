@@ -100,6 +100,8 @@ pub(crate) struct CardWindow {
     /// The pointer is on the card: only a pointer that was on it and left dismisses it.
     hovered: bool,
     _subscriptions: Vec<gpui::Subscription>,
+    /// The reads of this card's preview: dropped with the window, so they must be kept.
+    _reads: Task<()>,
     _pump: Task<()>,
 }
 
@@ -171,15 +173,14 @@ impl CardWindow {
                 _ => {}
             }
         })];
-        let this = Self {
+        Self {
             pane,
             back,
             hovered: false,
             _subscriptions: subscriptions,
+            _reads: reads,
             _pump: pump,
-        };
-        let _ = reads;
-        this
+        }
     }
 }
 
