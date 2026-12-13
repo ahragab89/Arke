@@ -84,7 +84,7 @@ mod zoom;
 use crate::splitter::{DragEnd, Splitter};
 use crate::theme;
 pub(super) use pane::preview_frame;
-pub(crate) use card_window::{CardSignal, CardWindow, card_elsewhere, open as open_card_window};
+pub(crate) use card_window::{CardFromWindow, CardSignal, CardWindow, card_elsewhere, open as open_card_window};
 pub(crate) use pane::{PreviewEvent, PreviewPane, PreviewProps};
 pub(crate) use pdf_pane::RenderedPage;
 pub(super) use select::{TextSelect, select_runs, text_piece};
@@ -1020,8 +1020,22 @@ impl Explorer {
             |d| d.bounds(),
         );
         let (tx, rx) = flume::unbounded();
-        if open_card_window(self.services.clone(), path, entry, area, rx, cx).is_some() {
+        let (back_tx, back_rx) = flume::unbounded();
+        if open_card_window(self.services.clone(), path, entry, area, rx, back_tx, cx).is_some() {
             self.card_window = Some(tx);
+            // Its own bar's buttons and the pointer leaving it are the Explorer's to act on.
+            cx.spawn(async move |this, cx| {
+                while let Ok(said) = back_rx.recv_async().await {
+                    let done = this.update(cx, |this, cx| match said {
+                        CardFromWindow::Left | CardFromWindow::Close => this.close_quick_look(cx),
+                        CardFromWindow::Pin => this.toggle_quick_look_pin(cx),
+                    });
+                    if done.is_err() {
+                        return;
+                    }
+                }
+            })
+            .detach();
         }
     }
 

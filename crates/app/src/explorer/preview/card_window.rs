@@ -14,7 +14,7 @@ use gpui::{
     div, point, prelude::*,
 };
 
-use super::{AppEvent, PreviewPane, PreviewProps};
+use super::{AppEvent, PreviewEvent, PreviewPane, PreviewProps};
 use crate::explorer::Services;
 
 /// The card is drawn in its own window: the pane in Arke's window leaves it out, so one card shows.
@@ -32,6 +32,18 @@ pub(crate) enum CardSignal {
     Close,
 }
 
+/// What the card's window tells the Explorer: its own buttons, and the pointer leaving it, which
+/// are the Explorer's to act on because Quick Look is its state.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum CardFromWindow {
+    /// The pointer left the card for empty space.
+    Left,
+    /// Its Close button.
+    Close,
+    /// Its Pin button.
+    Pin,
+}
+
 /// Opens the card's window over `area`, at the top of the screen.
 pub(crate) fn open(
     services: Services,
@@ -39,6 +51,7 @@ pub(crate) fn open(
     entry: Entry,
     area: Bounds<gpui::Pixels>,
     signals: flume::Receiver<CardSignal>,
+    back: flume::Sender<CardFromWindow>,
     cx: &mut App,
 ) -> Option<WindowHandle<CardWindow>> {
     let card = super::quick_look::look_card(area.size);
@@ -67,7 +80,7 @@ pub(crate) fn open(
             if let Some(hwnd) = crate::shell::window_ref(window) {
                 crate::platform::sys::label_app_window(hwnd);
             }
-            cx.new(|cx| CardWindow::new(services, path, entry, signals, window, cx))
+            cx.new(|cx| CardWindow::new(services, path, entry, signals, back, window, cx))
         },
     );
     match opened {
@@ -83,6 +96,10 @@ pub(crate) fn open(
 /// One card window: the item, its own preview, and the signal that takes it down.
 pub(crate) struct CardWindow {
     pane: Entity<PreviewPane>,
+    back: flume::Sender<CardFromWindow>,
+    /// The pointer is on the card: only a pointer that was on it and left dismisses it.
+    hovered: bool,
+    _subscriptions: Vec<gpui::Subscription>,
     _pump: Task<()>,
 }
 
@@ -92,6 +109,7 @@ impl CardWindow {
         path: PathBuf,
         entry: Entry,
         signals: flume::Receiver<CardSignal>,
+        back: flume::Sender<CardFromWindow>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -138,8 +156,25 @@ impl CardWindow {
             );
             pane.show(path.clone(), entry, cx);
         });
+        // Its own bar's buttons are the Explorer's: they come back as signals, because Quick Look
+        // and its pin are the Explorer's state.
+        let to_explorer = back.clone();
+        let subscriptions = vec![cx.subscribe_in(&pane, window, move |_, _, event: &PreviewEvent, _, _| {
+            match event {
+                PreviewEvent::CloseLook => {
+                    let _ = to_explorer.send(CardFromWindow::Close);
+                }
+                PreviewEvent::PinLook => {
+                    let _ = to_explorer.send(CardFromWindow::Pin);
+                }
+                _ => {}
+            }
+        })];
         let this = Self {
             pane,
+            back,
+            hovered: false,
+            _subscriptions: subscriptions,
             _pump: pump,
         };
         let _ = reads;
@@ -167,10 +202,24 @@ impl Render for CardWindow {
             );
             pane.render_quick_look(window, cx)
         });
+        // A card edge dragged in this window saves its size for all windows; the window follows it,
+        // so the card is never smaller than the window it sits in.
+        if let (Some(w), Some(h)) = crate::prefs::look_size() {
+            let now = window.viewport_size();
+            if (f32::from(now.width) - f32::from(w)).abs() > 1. || (f32::from(now.height) - f32::from(h)).abs() > 1. {
+                window.resize(gpui::size(w, h));
+            }
+        }
         div()
             .id("card-window")
             .debug_selector(|| "card-window".to_owned())
             .size_full()
+            .on_hover(cx.listener(|this, hovered: &bool, _, _| {
+                if !*hovered && this.hovered {
+                    let _ = this.back.send(CardFromWindow::Left);
+                }
+                this.hovered = *hovered;
+            }))
             .when_some(card, |this, card| this.child(card))
     }
 }
