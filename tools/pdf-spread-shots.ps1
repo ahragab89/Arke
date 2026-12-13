@@ -160,7 +160,7 @@ function Install-Mpv([string] $local) {
   }
 }
 
-function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, [string] $profile = '', [bool] $writePageMode = $true) {
+function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, [string] $profile = '', [bool] $writePageMode = $true, [int] $windowY = 10) {
   # A profile given back starts on what the last launch left there: that is how a choice is tested
   # across a restart.
   $dir = if ($profile -eq '') { Join-Path $env:RUNNER_TEMP ("arke-profile-" + [guid]::NewGuid().ToString('N')) } else { $profile }
@@ -178,7 +178,7 @@ function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, 
     open_folders_in_arke = $false; welcome_seen = $true; theme = 'light'
     preview_pane = $true; preview_on_select = $true; pdf_single_page = $single; preview_details = $true
     sidebar_collapsed = $true; preview_width = 640
-    window = @{ x = 10; y = 10; width = $winW; height = $winH; maximized = $false } }
+    window = @{ x = 10; y = $windowY; width = $winW; height = $winH; maximized = $false } }
   # A block that is about one setting opens with it already on, so the picture is of the behaviour
   # rather than of a click that a screen reader's names may not reach.
   foreach ($key in $extra.Keys) { $settings[$key] = $extra[$key] }
