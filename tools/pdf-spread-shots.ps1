@@ -215,6 +215,17 @@ function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, 
   return @{ proc = $proc; window = $window; err = $err }
 }
 
+# The whole screen, not Arke's window: the card's own window sits at the top of the screen, and a
+# picture cropped to Arke's window cannot show it.
+function DeskShot($name) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size); $bmp.Save("$out\$name.png")
+  $g.Dispose(); $bmp.Dispose()
+  Log "desk shot $name ($($b.Width) x $($b.Height))"
+}
+
 function Shot($window, $name) {
   Wait-Page 0
   [W]::SetForegroundWindow($window) | Out-Null
@@ -682,6 +693,20 @@ ListPoint $k2.window
 Start-Sleep 5
 RawShot $k2.window '64-after-restart-his-choices-back'
 Stop-Process -Id $k2.proc.Id -Force -ErrorAction SilentlyContinue
+Start-Sleep 2
+
+# The card in a window of its own: Arke sits low on the screen, and the card starts at the top of
+# the screen, above Arke's window.
+$t = Start-Arke $twelve $false @{} '' $true 220
+Shot $t.window '70-arke-low-on-the-screen'
+ListPoint $t.window
+[W]::Key(0x20)
+Start-Sleep 4
+DeskShot '71-card-at-the-top-of-the-screen'
+[W]::Key(0x1B)
+Start-Sleep 3
+DeskShot '72-card-gone-with-quick-look'
+Stop-Process -Id $t.proc.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 
 Log 'done'
