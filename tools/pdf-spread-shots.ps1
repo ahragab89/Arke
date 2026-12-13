@@ -212,7 +212,7 @@ function Start-Arke([string] $folder, [bool] $single, [hashtable] $extra = @{}, 
   Start-Sleep 1
   [W]::Key(0x28)
   Start-Sleep 4
-  return @{ proc = $proc; window = $window }
+  return @{ proc = $proc; window = $window; err = $err }
 }
 
 function Shot($window, $name) {
@@ -644,6 +644,10 @@ ClickControl $k.window 'Two pages' '61-two-pages-chosen-in-pane'
 Start-Sleep 4
 # The card itself, reopened on the same document: it must draw the two pages the pane was set to.
 RawShot $k.window '62-card-shows-two-pages'
+# What the card itself said it decided by.
+if (Test-Path $k.err) {
+  Get-Content $k.err -ErrorAction SilentlyContinue | Select-String -Pattern 'ql pdf' | Select-Object -Last 6 | ForEach-Object { Log "card says: $_" }
+}
 ClickControl $k.window 'Reading direction' '63-direction-flipped'
 # The card's bottom edge, dragged down: the size he set.
 $kf = [W]::Frame($k.window)

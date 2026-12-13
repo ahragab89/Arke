@@ -274,6 +274,16 @@ impl PreviewPane {
     /// sits in a scroll view: the wheel scrolls it, then turns the page.
     pub(super) fn pdf_look(&self, view: &PdfView, cx: &mut Context<Self>) -> AnyElement {
         let controls = (view.render.pages > 1).then(|| Self::page_controls(view, cx));
+        // What the card decided by, so a card that draws one page when two were asked for says
+        // which of the three it failed on.
+        log::info!(
+            "ql pdf: spread={} pages={} zoom={} card={} look_open={}",
+            crate::prefs::pdf_spread(),
+            view.render.pages,
+            self.doc_zoom(),
+            self.props.card,
+            self.props.look_open
+        );
         // A book reads right to left: the earlier page of the spread on the right, the next one
         // on the left, the way the pane shows it. One page at a time once zoomed past fitting.
         if crate::prefs::pdf_spread() && view.render.pages > 1 && self.doc_zoom() <= 1. {
