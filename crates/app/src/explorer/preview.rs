@@ -552,6 +552,8 @@ impl Explorer {
     fn preview_props(&self, cx: &mut App) -> PreviewProps {
         PreviewProps {
             look_open: self.quick_look.open,
+            // This pane draws in Arke's window; the card's own window sets this on its own pane.
+            own_window: false,
             look_pinned: self.quick_look.held,
             look_leaving: self
                 .quick_look
