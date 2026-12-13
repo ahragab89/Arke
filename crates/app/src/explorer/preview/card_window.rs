@@ -139,7 +139,8 @@ impl CardWindow {
                 }
             }
         });
-        let width = window.viewport_size().width;
+        // The card's own width, not the window's: the stage is sized from it, as in Arke's window.
+        let width = super::quick_look::look_card(window.viewport_size()).width;
         let screen = (window.viewport_size(), window.scale_factor());
         pane.update(cx, |pane, cx| {
             pane.set_props(
@@ -185,7 +186,7 @@ impl CardWindow {
 impl Render for CardWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The card sizes itself from the window, so a resize lays it out again.
-        let width = window.viewport_size().width;
+        let width = super::quick_look::look_card(window.viewport_size()).width;
         let screen = (window.viewport_size(), window.scale_factor());
         let card = self.pane.update(cx, |pane, cx| {
             pane.set_props(
