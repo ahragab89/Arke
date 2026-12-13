@@ -234,7 +234,7 @@ impl CardWindow {
                     let b = window.bounds();
                     // A drag of an edge ends with the pointer just outside the new edge, which is
                     // not the pointer leaving the card: only a pointer well off it dismisses.
-                    let slack = 32.;
+                    let slack = 64.;
                     let inside = cursor_at().is_some_and(|(x, y)| {
                         x >= f32::from(b.origin.x) - slack
                             && x <= f32::from(b.origin.x + b.size.width) + slack

@@ -235,14 +235,26 @@ public static class W2 {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int l, t, r, b; }
+  // The card, not the pane's pdf surface: the surface is a WebView2 window of the same process, so
+  // it is skipped by its class, and the card is the largest of what is left.
   public static IntPtr CardOf(int pid, IntPtr main) {
-    IntPtr found = IntPtr.Zero;
+    IntPtr best = IntPtr.Zero; long area = 0;
     EnumWindows((h, l) => {
       uint p; GetWindowThreadProcessId(h, out p);
-      if (p == (uint)pid && h != main && IsWindowVisible(h)) { found = h; return false; }
+      if (p != (uint)pid || h == main || !IsWindowVisible(h)) { return true; }
+      var name = new System.Text.StringBuilder(256);
+      GetClassNameW(h, name, 256);
+      string c = name.ToString();
+      if (c.Contains("Chrome") || c.Contains("WebView")) { return true; }
+      RECT r; if (!GetWindowRect(h, out r)) { return true; }
+      long a = (long)(r.r - r.l) * (r.b - r.t);
+      if (a > area) { area = a; best = h; }
       return true;
     }, IntPtr.Zero);
-    return found;
+    return best;
   }
 }
 '@
@@ -263,10 +275,10 @@ function DragEdge($card, [string] $edge) {
   $f = [W]::Frame($card)
   $mx = [int](($f.l + $f.r) / 2); $my = [int](($f.t + $f.b) / 2)
   switch ($edge) {
-    'left'   { $x = $f.l + 2; $y = $my; $dx = -40; $dy = 0 }
-    'right'  { $x = $f.r - 2; $y = $my; $dx = 40;  $dy = 0 }
-    'top'    { $x = $mx; $y = $f.t + 2; $dx = 0; $dy = -40 }
-    default  { $x = $mx; $y = $f.b - 2; $dx = 0; $dy = 40 }
+    'left'   { $x = $f.l + 6; $y = $my; $dx = -60; $dy = 0 }
+    'right'  { $x = $f.r - 6; $y = $my; $dx = 60;  $dy = 0 }
+    'top'    { $x = $mx; $y = $f.t + 6; $dx = 0; $dy = -60 }
+    default  { $x = $mx; $y = $f.b - 6; $dx = 0; $dy = 60 }
   }
   Log "frame before: $($f.l),$($f.t) - $($f.r),$($f.b)"
   [W]::MoveTo($x, $y); Start-Sleep -Milliseconds 400
